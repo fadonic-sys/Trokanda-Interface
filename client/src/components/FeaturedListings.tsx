@@ -1,83 +1,30 @@
-import { ListingCard, type Listing } from "./ListingCard";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { ListingCard } from "./ListingCard";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight } from "lucide-react";
 import { Link } from "wouter";
+import type { Listing as DBListing } from "@shared/schema";
 import flightImage from "@assets/generated_images/airplane_window_sunset_view.png";
 import hotelImage from "@assets/generated_images/luxury_hotel_room_ocean.png";
 import activityImage from "@assets/generated_images/adventure_kayaking_crystal_water.png";
-import beachImage from "@assets/generated_images/tropical_beach_paradise_hero.png";
 
-// todo: remove mock functionality
-const mockListings: Listing[] = [
-  {
-    id: "1",
-    type: "flight",
-    title: "Vol Paris CDG → Bali Denpasar - Classe Affaires",
-    destination: "Bali, Indonésie",
-    imageUrl: flightImage,
-    originalPrice: 2400,
-    sellingPrice: 1450,
-    date: "15-22 Mars 2025",
-    seller: { name: "Marie D." },
-  },
-  {
-    id: "2",
-    type: "hotel",
-    title: "Suite Vue Mer - Four Seasons Resort",
-    destination: "Maldives",
-    imageUrl: hotelImage,
-    originalPrice: 890,
-    sellingPrice: 520,
-    date: "20-25 Avril 2025",
-    seller: { name: "Thomas L." },
-  },
-  {
-    id: "3",
-    type: "activity",
-    title: "Excursion Kayak + Snorkeling Île de Phi Phi",
-    destination: "Thaïlande",
-    imageUrl: activityImage,
-    originalPrice: 180,
-    sellingPrice: 95,
-    date: "8 Mai 2025",
-    seller: { name: "Sophie B." },
-  },
-  {
-    id: "4",
-    type: "flight",
-    title: "Vol A/R Paris → Cancún - Premium Economy",
-    destination: "Mexique",
-    imageUrl: beachImage,
-    originalPrice: 1650,
-    sellingPrice: 980,
-    date: "1-10 Juin 2025",
-    seller: { name: "Lucas M." },
-  },
-  {
-    id: "5",
-    type: "hotel",
-    title: "Villa Privée avec Piscine - Santorini",
-    destination: "Grèce",
-    imageUrl: hotelImage,
-    originalPrice: 450,
-    sellingPrice: 290,
-    date: "12-16 Juillet 2025",
-    seller: { name: "Emma R." },
-  },
-  {
-    id: "6",
-    type: "activity",
-    title: "Safari Photo 3 jours - Masai Mara",
-    destination: "Kenya",
-    imageUrl: activityImage,
-    originalPrice: 850,
-    sellingPrice: 580,
-    date: "25-28 Août 2025",
-    seller: { name: "Pierre K." },
-  },
-];
+const defaultImages = {
+  flight: flightImage,
+  hotel: hotelImage,
+  activity: activityImage,
+};
 
 export function FeaturedListings() {
+  const [, navigate] = useLocation();
+
+  const { data: listings = [], isLoading } = useQuery<DBListing[]>({
+    queryKey: ["/api/listings", { status: "active" }],
+  });
+
+  const featuredListings = listings.slice(0, 6);
+
   return (
     <section className="py-16 sm:py-24">
       <div className="container mx-auto max-w-7xl px-4">
@@ -98,15 +45,45 @@ export function FeaturedListings() {
           </Link>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {mockListings.map((listing) => (
-            <ListingCard
-              key={listing.id}
-              listing={listing}
-              onViewDetails={(id) => console.log("Voir détails:", id)}
-            />
-          ))}
-        </div>
+        {isLoading ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="space-y-3">
+                <Skeleton className="h-48 w-full rounded-md" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+              </div>
+            ))}
+          </div>
+        ) : featuredListings.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-12 text-center">
+            <p className="mb-4 text-muted-foreground">
+              Aucune offre disponible pour le moment
+            </p>
+            <Link href="/sell">
+              <Button>Créer une annonce</Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredListings.map((listing) => (
+              <ListingCard
+                key={listing.id}
+                listing={{
+                  id: listing.id,
+                  type: listing.type,
+                  title: listing.title,
+                  destination: listing.destination,
+                  imageUrl: listing.imageUrl || defaultImages[listing.type as keyof typeof defaultImages],
+                  originalPrice: parseFloat(listing.originalPrice),
+                  sellingPrice: parseFloat(listing.sellingPrice),
+                  date: listing.travelDate,
+                }}
+                onViewDetails={(id) => navigate(`/listing/${id}`)}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

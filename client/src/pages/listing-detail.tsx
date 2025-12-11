@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useRoute, useLocation } from "wouter";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
@@ -6,50 +8,226 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { 
-  Plane, MapPin, Calendar, Clock, Shield, MessageCircle, 
-  Heart, Share2, ChevronLeft, Check, Info, CreditCard 
+  Plane, Building2, Compass, MapPin, Calendar, Clock, Shield, MessageCircle, 
+  Heart, Share2, ChevronLeft, Check, Info, CreditCard, AlertCircle
 } from "lucide-react";
 import { Link } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Listing, User } from "@shared/schema";
 import flightImage from "@assets/generated_images/airplane_window_sunset_view.png";
+import hotelImage from "@assets/generated_images/luxury_hotel_room_ocean.png";
+import activityImage from "@assets/generated_images/adventure_kayaking_crystal_water.png";
 
-// todo: remove mock functionality
-const mockListing = {
-  id: "1",
-  type: "flight" as const,
-  title: "Vol Paris CDG → Bali Denpasar - Classe Affaires",
-  destination: "Bali, Indonésie",
-  imageUrl: flightImage,
-  originalPrice: 2400,
-  sellingPrice: 1450,
-  date: "15-22 Mars 2025",
-  description: "Billet classe affaires pour Bali avec Singapore Airlines. Vol avec escale à Singapour. Bagages inclus (2x23kg). Modifiable gratuitement jusqu'à 48h avant le départ. Repas gastronomique inclus.",
-  seller: { 
-    name: "Marie D.",
-    memberSince: "Janvier 2024",
-    rating: 4.8,
-    salesCount: 12,
-  },
-  details: {
-    airline: "Singapore Airlines",
-    flightNumber: "SQ333",
-    departure: "Paris CDG, Terminal 2E",
-    arrival: "Denpasar, Terminal International",
-    departureTime: "14:30",
-    arrivalTime: "08:45 (+1)",
-    class: "Affaires",
-    baggage: "2 x 23kg + 1 cabine",
-  },
+const typeIcons = {
+  flight: Plane,
+  hotel: Building2,
+  activity: Compass,
 };
 
+const typeLabels = {
+  flight: "Vol",
+  hotel: "Hôtel",
+  activity: "Activité",
+};
+
+const defaultImages = {
+  flight: flightImage,
+  hotel: hotelImage,
+  activity: activityImage,
+};
+
+interface ListingWithSeller extends Listing {
+  seller?: User;
+}
+
+interface FeesResponse {
+  sellingPrice: number;
+  platformFee: number;
+  sellerFee: number;
+  buyerFee: number;
+  totalBuyerAmount: number;
+  sellerReceives: number;
+}
+
 export default function ListingDetailPage() {
+  const [, params] = useRoute("/listing/:id");
+  const [, navigate] = useLocation();
+  const { user, isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  
   const [isFavorite, setIsFavorite] = useState(false);
   const [isPurchaseDialogOpen, setIsPurchaseDialogOpen] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  const discount = Math.round((1 - mockListing.sellingPrice / mockListing.originalPrice) * 100);
-  const buyerFee = mockListing.sellingPrice * 0.05;
-  const totalPrice = mockListing.sellingPrice + buyerFee;
+  const listingId = params?.id;
+
+  const { data: listing, isLoading } = useQuery<ListingWithSeller>({
+    queryKey: ["/api/listings", listingId],
+    queryFn: async () => {
+      const response = await fetch(`/api/listings/${listingId}`);
+      if (!response.ok) throw new Error("Failed to fetch listing");
+      return response.json();
+    },
+    enabled: !!listingId,
+  });
+
+  const { data: fees } = useQuery<FeesResponse>({
+    queryKey: ["/api/listings", listingId, "fees"],
+    queryFn: async () => {
+      const response = await fetch(`/api/listings/${listingId}/fees`);
+      if (!response.ok) throw new Error("Failed to fetch fees");
+      return response.json();
+    },
+    enabled: !!listingId,
+  });
+
+  const { data: favoriteStatus } = useQuery<{ isFavorite: boolean }>({
+    queryKey: ["/api/favorites", listingId, "check"],
+    queryFn: async () => {
+      const response = await fetch(`/api/favorites/${listingId}/check`);
+      if (!response.ok) return { isFavorite: false };
+      return response.json();
+    },
+    enabled: !!listingId && isAuthenticated,
+  });
+
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async () => {
+      if (isFavorite) {
+        await apiRequest("DELETE", `/api/favorites/${listingId}`);
+      } else {
+        await apiRequest("POST", `/api/favorites/${listingId}`);
+      }
+    },
+    onSuccess: () => {
+      setIsFavorite(!isFavorite);
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
+    },
+  });
+
+  const createPaymentMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/checkout/create-payment-intent", {
+        listingId,
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Paiement initié",
+        description: "Redirection vers la page de paiement...",
+      });
+      setIsPurchaseDialogOpen(false);
+      // In a full implementation, we would use Stripe Elements here
+      // For now, just show success and navigate
+      navigate("/dashboard");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur",
+        description: error.message || "Une erreur est survenue",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Sync favorite status from API
+  if (favoriteStatus && favoriteStatus.isFavorite !== isFavorite) {
+    setIsFavorite(favoriteStatus.isFavorite);
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30">
+          <div className="container mx-auto max-w-7xl px-4 py-8">
+            <Skeleton className="mb-4 h-10 w-48" />
+            <div className="grid gap-8 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <Skeleton className="mb-6 aspect-video w-full rounded-xl" />
+                <Skeleton className="mb-2 h-8 w-3/4" />
+                <Skeleton className="mb-6 h-4 w-1/2" />
+                <Skeleton className="h-48 w-full rounded-lg" />
+              </div>
+              <div>
+                <Skeleton className="mb-6 h-64 rounded-lg" />
+                <Skeleton className="h-40 rounded-lg" />
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!listing) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Header />
+        <main className="flex-1 bg-muted/30">
+          <div className="container mx-auto max-w-7xl px-4 py-16 text-center">
+            <AlertCircle className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+            <h1 className="mb-2 text-2xl font-bold">Annonce non trouvée</h1>
+            <p className="mb-6 text-muted-foreground">
+              Cette annonce n'existe plus ou a été supprimée.
+            </p>
+            <Link href="/search">
+              <Button>Retour aux recherches</Button>
+            </Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const sellingPrice = parseFloat(listing.sellingPrice);
+  const originalPrice = parseFloat(listing.originalPrice);
+  const discount = Math.round((1 - sellingPrice / originalPrice) * 100);
+  const buyerFee = fees?.buyerFee ?? sellingPrice * 0.05;
+  const totalPrice = fees?.totalBuyerAmount ?? sellingPrice + buyerFee;
+
+  const TypeIcon = typeIcons[listing.type as keyof typeof typeIcons] || Plane;
+  const typeLabel = typeLabels[listing.type as keyof typeof typeLabels] || "Voyage";
+  const imageUrl = listing.imageUrl || defaultImages[listing.type as keyof typeof defaultImages] || flightImage;
+
+  const isOwnListing = user?.id === listing.sellerId;
+
+  const handleBuy = () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Connexion requise",
+        description: "Veuillez vous connecter pour effectuer un achat",
+      });
+      navigate("/api/login");
+      return;
+    }
+    setIsPurchaseDialogOpen(true);
+  };
+
+  const handleConfirmPurchase = () => {
+    setIsProcessing(true);
+    createPaymentMutation.mutate();
+  };
+
+  const handleContactSeller = () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Connexion requise",
+        description: "Veuillez vous connecter pour contacter le vendeur",
+      });
+      navigate("/api/login");
+      return;
+    }
+    navigate(`/dashboard?tab=messages&userId=${listing.sellerId}&listingId=${listing.id}`);
+  };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -67,25 +245,27 @@ export default function ListingDetailPage() {
             <div className="lg:col-span-2">
               <div className="relative mb-6 overflow-hidden rounded-xl">
                 <img
-                  src={mockListing.imageUrl}
-                  alt={mockListing.title}
+                  src={imageUrl}
+                  alt={listing.title}
                   className="aspect-video w-full object-cover"
                 />
                 <div className="absolute left-4 top-4 flex gap-2">
                   <Badge className="bg-primary">
-                    <Plane className="mr-1 h-3 w-3" />
-                    Vol
+                    <TypeIcon className="mr-1 h-3 w-3" />
+                    {typeLabel}
                   </Badge>
-                  <Badge className="bg-green-500 text-white">
-                    -{discount}%
-                  </Badge>
+                  {discount > 0 && (
+                    <Badge className="bg-green-500 text-white">
+                      -{discount}%
+                    </Badge>
+                  )}
                 </div>
                 <div className="absolute right-4 top-4 flex gap-2">
                   <Button
                     size="icon"
                     variant="secondary"
                     className="bg-white/90 backdrop-blur-sm"
-                    onClick={() => setIsFavorite(!isFavorite)}
+                    onClick={() => isAuthenticated && toggleFavoriteMutation.mutate()}
                     data-testid="button-favorite"
                   >
                     <Heart className={`h-5 w-5 ${isFavorite ? "fill-red-500 text-red-500" : ""}`} />
@@ -94,6 +274,7 @@ export default function ListingDetailPage() {
                     size="icon"
                     variant="secondary"
                     className="bg-white/90 backdrop-blur-sm"
+                    onClick={() => navigator.share?.({ title: listing.title, url: window.location.href })}
                     data-testid="button-share"
                   >
                     <Share2 className="h-5 w-5" />
@@ -102,77 +283,42 @@ export default function ListingDetailPage() {
               </div>
 
               <div className="mb-6">
-                <h1 className="mb-2 font-serif text-2xl font-bold sm:text-3xl">
-                  {mockListing.title}
+                <h1 className="mb-2 font-serif text-2xl font-bold sm:text-3xl" data-testid="text-listing-title">
+                  {listing.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
                   <div className="flex items-center gap-1">
                     <MapPin className="h-4 w-4" />
-                    {mockListing.destination}
+                    {listing.destination}
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
-                    {mockListing.date}
+                    {listing.travelDate}
                   </div>
                 </div>
               </div>
 
-              <Card className="mb-6">
-                <CardHeader>
-                  <CardTitle className="text-lg">Description</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground">{mockListing.description}</p>
-                </CardContent>
-              </Card>
+              {listing.description && (
+                <Card className="mb-6">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Description</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-muted-foreground">{listing.description}</p>
+                  </CardContent>
+                </Card>
+              )}
 
-              <Card className="mb-6">
-                <CardHeader>
-                  <CardTitle className="text-lg">Détails du vol</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="flex items-center gap-3">
-                      <Plane className="h-5 w-5 text-muted-foreground" />
-                      <div>
-                        <p className="text-sm text-muted-foreground">Compagnie</p>
-                        <p className="font-medium">{mockListing.details.airline}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Clock className="h-5 w-5 text-muted-foreground" />
-                      <div>
-                        <p className="text-sm text-muted-foreground">Numéro de vol</p>
-                        <p className="font-medium">{mockListing.details.flightNumber}</p>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Départ</p>
-                      <p className="font-medium">{mockListing.details.departure}</p>
-                      <p className="text-sm text-primary">{mockListing.details.departureTime}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Arrivée</p>
-                      <p className="font-medium">{mockListing.details.arrival}</p>
-                      <p className="text-sm text-primary">{mockListing.details.arrivalTime}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="h-5 w-5" />
-                      <div>
-                        <p className="text-sm text-muted-foreground">Classe</p>
-                        <p className="font-medium">{mockListing.details.class}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="h-5 w-5" />
-                      <div>
-                        <p className="text-sm text-muted-foreground">Bagages</p>
-                        <p className="font-medium">{mockListing.details.baggage}</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              {listing.details && (
+                <Card className="mb-6">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Détails</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="whitespace-pre-wrap text-muted-foreground">{listing.details}</p>
+                  </CardContent>
+                </Card>
+              )}
             </div>
 
             <div className="lg:sticky lg:top-24 lg:self-start">
@@ -180,24 +326,26 @@ export default function ListingDetailPage() {
                 <CardContent className="p-6">
                   <div className="mb-4 flex items-baseline gap-2">
                     <span className="text-sm text-muted-foreground line-through">
-                      {mockListing.originalPrice.toLocaleString("fr-FR")} €
+                      {originalPrice.toLocaleString("fr-FR")} €
                     </span>
-                    <span className="text-3xl font-bold text-primary">
-                      {mockListing.sellingPrice.toLocaleString("fr-FR")} €
+                    <span className="text-3xl font-bold text-primary" data-testid="text-selling-price">
+                      {sellingPrice.toLocaleString("fr-FR")} €
                     </span>
                   </div>
 
-                  <div className="mb-4 rounded-lg bg-green-500/10 p-3 text-sm text-green-600 dark:text-green-400">
-                    <Check className="mb-1 inline h-4 w-4" /> Économisez{" "}
-                    <span className="font-bold">
-                      {(mockListing.originalPrice - mockListing.sellingPrice).toLocaleString("fr-FR")} €
-                    </span>
-                  </div>
+                  {discount > 0 && (
+                    <div className="mb-4 rounded-lg bg-green-500/10 p-3 text-sm text-green-600 dark:text-green-400">
+                      <Check className="mb-1 inline h-4 w-4" /> Économisez{" "}
+                      <span className="font-bold">
+                        {(originalPrice - sellingPrice).toLocaleString("fr-FR")} €
+                      </span>
+                    </div>
+                  )}
 
                   <div className="mb-6 space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Prix de vente</span>
-                      <span>{mockListing.sellingPrice.toLocaleString("fr-FR")} €</span>
+                      <span>{sellingPrice.toLocaleString("fr-FR")} €</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Frais de service (5%)</span>
@@ -206,24 +354,41 @@ export default function ListingDetailPage() {
                     <Separator />
                     <div className="flex justify-between text-base font-semibold">
                       <span>Total</span>
-                      <span className="text-primary">{totalPrice.toFixed(2)} €</span>
+                      <span className="text-primary" data-testid="text-total-price">{totalPrice.toFixed(2)} €</span>
                     </div>
                   </div>
 
-                  <Button
-                    className="mb-4 w-full gap-2"
-                    size="lg"
-                    onClick={() => setIsPurchaseDialogOpen(true)}
-                    data-testid="button-buy"
-                  >
-                    <CreditCard className="h-5 w-5" />
-                    Acheter maintenant
-                  </Button>
+                  {isOwnListing ? (
+                    <div className="mb-4 rounded-lg bg-muted p-3 text-center text-sm text-muted-foreground">
+                      C'est votre annonce
+                    </div>
+                  ) : listing.status !== "active" ? (
+                    <div className="mb-4 rounded-lg bg-orange-500/10 p-3 text-center text-sm text-orange-600">
+                      Cette annonce n'est plus disponible
+                    </div>
+                  ) : (
+                    <>
+                      <Button
+                        className="mb-4 w-full gap-2"
+                        size="lg"
+                        onClick={handleBuy}
+                        data-testid="button-buy"
+                      >
+                        <CreditCard className="h-5 w-5" />
+                        Acheter maintenant
+                      </Button>
 
-                  <Button variant="outline" className="w-full gap-2" data-testid="button-contact-seller">
-                    <MessageCircle className="h-5 w-5" />
-                    Contacter le vendeur
-                  </Button>
+                      <Button 
+                        variant="outline" 
+                        className="w-full gap-2" 
+                        onClick={handleContactSeller}
+                        data-testid="button-contact-seller"
+                      >
+                        <MessageCircle className="h-5 w-5" />
+                        Contacter le vendeur
+                      </Button>
+                    </>
+                  )}
 
                   <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
                     <Shield className="h-4 w-4 text-primary" />
@@ -232,30 +397,28 @@ export default function ListingDetailPage() {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-14 w-14">
-                      <AvatarFallback>{mockListing.seller.name.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-semibold">{mockListing.seller.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Membre depuis {mockListing.seller.memberSince}
-                      </p>
+              {listing.seller && (
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-14 w-14">
+                        <AvatarImage src={listing.seller.avatarUrl || undefined} />
+                        <AvatarFallback>
+                          {listing.seller.name?.charAt(0) || "U"}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-semibold" data-testid="text-seller-name">
+                          {listing.seller.name || "Vendeur"}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Membre depuis {new Date(listing.seller.createdAt || Date.now()).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <Separator className="my-4" />
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Note</span>
-                    <span className="font-medium">{mockListing.seller.rating}/5</span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Ventes réalisées</span>
-                    <span className="font-medium">{mockListing.seller.salesCount}</span>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </div>
         </div>
@@ -272,13 +435,13 @@ export default function ListingDetailPage() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="rounded-lg bg-muted p-4">
-              <h4 className="mb-2 font-semibold">{mockListing.title}</h4>
-              <p className="text-sm text-muted-foreground">{mockListing.date}</p>
+              <h4 className="mb-2 font-semibold">{listing.title}</h4>
+              <p className="text-sm text-muted-foreground">{listing.travelDate}</p>
             </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span>Prix</span>
-                <span>{mockListing.sellingPrice.toLocaleString("fr-FR")} €</span>
+                <span>{sellingPrice.toLocaleString("fr-FR")} €</span>
               </div>
               <div className="flex justify-between">
                 <span>Frais de service</span>
@@ -298,11 +461,15 @@ export default function ListingDetailPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPurchaseDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setIsPurchaseDialogOpen(false)} disabled={isProcessing}>
               Annuler
             </Button>
-            <Button onClick={() => console.log("Procéder au paiement")} data-testid="button-confirm-purchase">
-              Confirmer et payer
+            <Button 
+              onClick={handleConfirmPurchase} 
+              disabled={isProcessing || createPaymentMutation.isPending}
+              data-testid="button-confirm-purchase"
+            >
+              {createPaymentMutation.isPending ? "Traitement..." : "Confirmer et payer"}
             </Button>
           </DialogFooter>
         </DialogContent>

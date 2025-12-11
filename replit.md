@@ -1,0 +1,128 @@
+# TROKANDA - Travel Marketplace
+
+## Overview
+
+TROKANDA is a B2C travel marketplace that allows users to resell or buy unused travel bookings including flight tickets, hotel nights, and activities. The platform's tagline is "Ton voyage ne se perd jamais" (Your trip is never lost). The business model includes a 20% platform commission plus 5% buyer fee and 5% seller fee on transactions.
+
+Key features include:
+- User authentication via Replit OpenID Connect
+- Listing creation for flights, hotels, and activities with document upload
+- Search and filtering by type, destination, and price
+- Secure payment processing via Stripe with escrow-style transactions
+- Internal messaging between buyers and sellers
+- User dashboard with transaction history and statistics
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight router)
+- **State Management**: TanStack React Query for server state
+- **Styling**: Tailwind CSS with shadcn/ui component library (New York style)
+- **Build Tool**: Vite with custom plugins for Replit integration
+- **Fonts**: Inter (UI), Plus Jakarta Sans (headlines) via Google Fonts
+
+The frontend follows a component-based architecture with:
+- Page components in `client/src/pages/`
+- Reusable components in `client/src/components/`
+- UI primitives from shadcn/ui in `client/src/components/ui/`
+- Custom hooks in `client/src/hooks/`
+
+### Backend Architecture
+- **Runtime**: Node.js with Express
+- **Language**: TypeScript with ESM modules
+- **API Style**: REST endpoints under `/api/`
+- **Authentication**: Replit OpenID Connect with Passport.js
+- **Session Management**: express-session with PostgreSQL store (connect-pg-simple)
+
+The server is organized as:
+- `server/index.ts` - Application entry point and middleware setup
+- `server/routes.ts` - API route definitions
+- `server/storage.ts` - Data access layer interface
+- `server/db.ts` - Database connection (Drizzle ORM with PostgreSQL)
+
+### Data Storage
+- **Database**: PostgreSQL via Drizzle ORM
+- **Schema Location**: `shared/schema.ts` (shared between client and server)
+- **Migrations**: Drizzle Kit with output to `./migrations`
+
+Core entities:
+- `users` - User profiles with Replit auth integration
+- `listings` - Travel items for sale (flights, hotels, activities)
+- `transactions` - Purchase records with status tracking
+- `messages` - Internal messaging between users
+- `favorites` - User saved listings
+- `sessions` - Express session storage
+
+### Payment Processing
+- **Provider**: Stripe with Replit connector integration
+- **Features**: Payment intents, webhook handling, escrow-style flow
+- **Fee Calculation**: Platform fee (20%) + seller fee (5%) + buyer fee (5%)
+
+### Build System
+- **Development**: Vite dev server with HMR
+- **Production**: esbuild bundles server, Vite builds client
+- **Output**: `dist/` directory with `index.cjs` (server) and `public/` (client assets)
+
+## External Dependencies
+
+### Third-Party Services
+- **Stripe**: Payment processing via Replit connector (`stripe-replit-sync`)
+- **Replit Auth**: OpenID Connect authentication (`openid-client`)
+- **PostgreSQL**: Database (provisioned via Replit, connection via `DATABASE_URL`)
+
+### Key NPM Packages
+- `drizzle-orm` / `drizzle-kit` - Database ORM and migrations
+- `@tanstack/react-query` - Server state management
+- `express` / `express-session` - Web server and sessions
+- `passport` / `passport-local` - Authentication middleware
+- `zod` / `drizzle-zod` - Schema validation
+- `wouter` - Client-side routing
+- Full shadcn/ui component suite via Radix UI primitives
+
+### Environment Variables Required
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Express session encryption key
+- `ISSUER_URL` - Replit OIDC issuer (defaults to https://replit.com/oidc)
+- `REPL_ID` - Replit environment identifier
+- Stripe credentials via Replit connector system
+
+## Recent Changes
+
+### December 2024 - Frontend-Backend Integration Complete
+- **FeaturedListings**: Now fetches real listings from `/api/listings` with status=active filter
+- **DashboardStats**: Fetches user statistics from `/api/dashboard/stats` (active listings, sales, purchases, pending)
+- **Dashboard Page**: Full integration with:
+  - `/api/my-listings` for seller's listings
+  - `/api/transactions` for transaction history
+  - `/api/conversations` for message threads
+  - `/api/favorites` for saved listings
+- **MessageThread**: Real-time messaging with `/api/messages/:userId` and 5-second polling
+- **CreateListingForm**: Multi-step form that submits to `/api/listings` with validation
+- **ListingCard/TransactionCard**: Updated TypeScript types to support new status fields
+
+### API Routes Available
+- `GET /api/listings` - Public listings with filters (type, destination, price range, status)
+- `GET /api/listings/:id` - Single listing with seller info
+- `POST /api/listings` - Create listing (auth required)
+- `PATCH /api/listings/:id` - Update listing (owner only)
+- `DELETE /api/listings/:id` - Delete listing (owner only)
+- `GET /api/my-listings` - User's own listings (auth required)
+- `GET /api/users/:id` - Public user profile
+- `GET /api/transactions` - User's transactions (auth required)
+- `PATCH /api/transactions/:id/validate` - Seller validates transfer
+- `PATCH /api/transactions/:id/complete` - Buyer confirms receipt
+- `PATCH /api/transactions/:id/dispute` - Open dispute
+- `GET /api/messages/:userId` - Messages between users (auth required)
+- `POST /api/messages` - Send message (auth required)
+- `GET /api/conversations` - List conversations (auth required)
+- `GET /api/favorites` - User's favorites (auth required)
+- `POST /api/favorites/:listingId` - Add favorite (auth required)
+- `DELETE /api/favorites/:listingId` - Remove favorite (auth required)
+- `GET /api/dashboard/stats` - Dashboard statistics (auth required)
+- `POST /api/checkout/create-payment-intent` - Initiate Stripe payment
+- `POST /api/checkout/confirm` - Confirm payment

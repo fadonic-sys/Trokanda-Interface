@@ -1,125 +1,75 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useSearch } from "wouter";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SearchFilters } from "@/components/SearchFilters";
-import { ListingCard, type Listing } from "@/components/ListingCard";
+import { ListingCard } from "@/components/ListingCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Search, SlidersHorizontal } from "lucide-react";
-import flightImage from "@assets/generated_images/airplane_window_sunset_view.png";
-import hotelImage from "@assets/generated_images/luxury_hotel_room_ocean.png";
-import activityImage from "@assets/generated_images/adventure_kayaking_crystal_water.png";
-import beachImage from "@assets/generated_images/tropical_beach_paradise_hero.png";
-
-// todo: remove mock functionality
-const mockListings: Listing[] = [
-  {
-    id: "1",
-    type: "flight",
-    title: "Vol Paris CDG → Bali Denpasar - Classe Affaires",
-    destination: "Bali, Indonésie",
-    imageUrl: flightImage,
-    originalPrice: 2400,
-    sellingPrice: 1450,
-    date: "15-22 Mars 2025",
-    seller: { name: "Marie D." },
-  },
-  {
-    id: "2",
-    type: "hotel",
-    title: "Suite Vue Mer - Four Seasons Resort",
-    destination: "Maldives",
-    imageUrl: hotelImage,
-    originalPrice: 890,
-    sellingPrice: 520,
-    date: "20-25 Avril 2025",
-    seller: { name: "Thomas L." },
-  },
-  {
-    id: "3",
-    type: "activity",
-    title: "Excursion Kayak + Snorkeling Île de Phi Phi",
-    destination: "Thaïlande",
-    imageUrl: activityImage,
-    originalPrice: 180,
-    sellingPrice: 95,
-    date: "8 Mai 2025",
-    seller: { name: "Sophie B." },
-  },
-  {
-    id: "4",
-    type: "flight",
-    title: "Vol A/R Paris → Cancún - Premium Economy",
-    destination: "Mexique",
-    imageUrl: beachImage,
-    originalPrice: 1650,
-    sellingPrice: 980,
-    date: "1-10 Juin 2025",
-    seller: { name: "Lucas M." },
-  },
-  {
-    id: "5",
-    type: "hotel",
-    title: "Villa Privée avec Piscine - Santorini",
-    destination: "Grèce",
-    imageUrl: hotelImage,
-    originalPrice: 450,
-    sellingPrice: 290,
-    date: "12-16 Juillet 2025",
-    seller: { name: "Emma R." },
-  },
-  {
-    id: "6",
-    type: "activity",
-    title: "Safari Photo 3 jours - Masai Mara",
-    destination: "Kenya",
-    imageUrl: activityImage,
-    originalPrice: 850,
-    sellingPrice: 580,
-    date: "25-28 Août 2025",
-    seller: { name: "Pierre K." },
-  },
-  {
-    id: "7",
-    type: "flight",
-    title: "Vol Paris → New York JFK - Économie",
-    destination: "New York, USA",
-    imageUrl: flightImage,
-    originalPrice: 680,
-    sellingPrice: 420,
-    date: "5-12 Sept 2025",
-    seller: { name: "Julie F." },
-  },
-  {
-    id: "8",
-    type: "hotel",
-    title: "Chambre Deluxe - Ritz Paris",
-    destination: "Paris, France",
-    imageUrl: hotelImage,
-    originalPrice: 1200,
-    sellingPrice: 780,
-    date: "15-17 Oct 2025",
-    seller: { name: "Marc V." },
-  },
-  {
-    id: "9",
-    type: "activity",
-    title: "Plongée sous-marine - Grande Barrière de Corail",
-    destination: "Australie",
-    imageUrl: activityImage,
-    originalPrice: 350,
-    sellingPrice: 220,
-    date: "10 Nov 2025",
-    seller: { name: "Sarah L." },
-  },
-];
+import type { Listing as DBListing } from "@shared/schema";
 
 export default function SearchPage() {
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchParams = useSearch();
+  const [, navigate] = useLocation();
+  
+  const params = new URLSearchParams(searchParams);
+  const initialType = params.get("type") || "";
+  const initialDestination = params.get("destination") || "";
+  
+  const [searchQuery, setSearchQuery] = useState(initialDestination);
   const [sortBy, setSortBy] = useState("recent");
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<string | null>(initialType || null);
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000]);
+
+  const buildQueryString = () => {
+    const queryParams = new URLSearchParams();
+    if (typeFilter) queryParams.set("type", typeFilter);
+    if (searchQuery) queryParams.set("destination", searchQuery);
+    if (priceRange[0] > 0) queryParams.set("minPrice", priceRange[0].toString());
+    if (priceRange[1] < 5000) queryParams.set("maxPrice", priceRange[1].toString());
+    return queryParams.toString();
+  };
+
+  const { data: listings = [], isLoading } = useQuery<DBListing[]>({
+    queryKey: ["/api/listings", typeFilter, searchQuery, priceRange[0], priceRange[1]],
+    queryFn: async () => {
+      const queryString = buildQueryString();
+      const response = await fetch(`/api/listings?${queryString}`);
+      if (!response.ok) throw new Error("Failed to fetch listings");
+      return response.json();
+    },
+  });
+
+  const sortedListings = [...listings].sort((a, b) => {
+    switch (sortBy) {
+      case "price-asc":
+        return parseFloat(a.sellingPrice) - parseFloat(b.sellingPrice);
+      case "price-desc":
+        return parseFloat(b.sellingPrice) - parseFloat(a.sellingPrice);
+      case "discount":
+        const discountA = (parseFloat(a.originalPrice) - parseFloat(a.sellingPrice)) / parseFloat(a.originalPrice);
+        const discountB = (parseFloat(b.originalPrice) - parseFloat(b.sellingPrice)) / parseFloat(b.originalPrice);
+        return discountB - discountA;
+      default:
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+  });
+
+  const handleSearch = () => {
+    const queryString = buildQueryString();
+    navigate(`/search${queryString ? `?${queryString}` : ""}`);
+  };
+
+  const handleFilterChange = (filters: { type?: string | null; priceRange?: [number, number] }) => {
+    if (filters.type !== undefined) setTypeFilter(filters.type);
+    if (filters.priceRange) setPriceRange(filters.priceRange);
+  };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -137,6 +87,7 @@ export default function SearchPage() {
                   className="h-12 pl-10"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   data-testid="input-search"
                 />
               </div>
@@ -159,7 +110,13 @@ export default function SearchPage() {
                   </Button>
                 </SheetTrigger>
                 <SheetContent side="left" className="w-[300px] p-0">
-                  <SearchFilters isMobile onClose={() => setIsFiltersOpen(false)} />
+                  <SearchFilters 
+                    isMobile 
+                    onClose={() => setIsFiltersOpen(false)}
+                    selectedType={typeFilter}
+                    priceRange={priceRange}
+                    onFilterChange={handleFilterChange}
+                  />
                 </SheetContent>
               </Sheet>
             </div>
@@ -169,31 +126,58 @@ export default function SearchPage() {
         <div className="container mx-auto max-w-7xl px-4 py-8">
           <div className="flex gap-8">
             <aside className="hidden w-[280px] shrink-0 lg:block">
-              <SearchFilters />
+              <SearchFilters 
+                selectedType={typeFilter}
+                priceRange={priceRange}
+                onFilterChange={handleFilterChange}
+              />
             </aside>
 
             <div className="flex-1">
               <div className="mb-6 flex items-center justify-between">
                 <p className="text-muted-foreground">
-                  <span className="font-medium text-foreground">{mockListings.length}</span> offres trouvées
+                  <span className="font-medium text-foreground">{sortedListings.length}</span> offres trouvées
                 </p>
               </div>
 
-              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                {mockListings.map((listing) => (
-                  <ListingCard
-                    key={listing.id}
-                    listing={listing}
-                    onViewDetails={(id) => console.log("Voir détails:", id)}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-8 flex justify-center">
-                <Button variant="outline" size="lg" data-testid="button-load-more">
-                  Charger plus d'offres
-                </Button>
-              </div>
+              {isLoading ? (
+                <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <div key={i} className="space-y-3">
+                      <Skeleton className="h-48 w-full rounded-md" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                  ))}
+                </div>
+              ) : sortedListings.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <Search className="mb-4 h-12 w-12 text-muted-foreground/50" />
+                  <h3 className="mb-2 text-lg font-medium">Aucune offre trouvée</h3>
+                  <p className="text-muted-foreground">
+                    Essayez de modifier vos critères de recherche
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                  {sortedListings.map((listing) => (
+                    <ListingCard
+                      key={listing.id}
+                      listing={{
+                        id: listing.id,
+                        type: listing.type,
+                        title: listing.title,
+                        destination: listing.destination,
+                        imageUrl: listing.imageUrl || undefined,
+                        originalPrice: parseFloat(listing.originalPrice),
+                        sellingPrice: parseFloat(listing.sellingPrice),
+                        date: listing.travelDate,
+                      }}
+                      onViewDetails={(id) => navigate(`/listing/${id}`)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -12,17 +11,11 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
 interface SearchFiltersProps {
-  onFiltersChange?: (filters: FilterState) => void;
+  onFilterChange?: (filters: { type?: string | null; priceRange?: [number, number] }) => void;
   onClose?: () => void;
   isMobile?: boolean;
-}
-
-interface FilterState {
-  types: string[];
-  priceRange: [number, number];
-  destination: string;
-  dateFrom?: Date;
-  dateTo?: Date;
+  selectedType?: string | null;
+  priceRange?: [number, number];
 }
 
 const travelTypes = [
@@ -31,36 +24,44 @@ const travelTypes = [
   { id: "activity", label: "Activités", icon: Compass },
 ];
 
-export function SearchFilters({ onFiltersChange, onClose, isMobile }: SearchFiltersProps) {
-  const [filters, setFilters] = useState<FilterState>({
-    types: [],
-    priceRange: [0, 5000],
-    destination: "",
-  });
+export function SearchFilters({ 
+  onFilterChange, 
+  onClose, 
+  isMobile,
+  selectedType,
+  priceRange: initialPriceRange = [0, 5000],
+}: SearchFiltersProps) {
+  const [localType, setLocalType] = useState<string | null>(selectedType || null);
+  const [localPriceRange, setLocalPriceRange] = useState<[number, number]>(initialPriceRange);
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
 
-  const updateFilters = (updates: Partial<FilterState>) => {
-    const newFilters = { ...filters, ...updates };
-    setFilters(newFilters);
-    onFiltersChange?.(newFilters);
+  useEffect(() => {
+    if (selectedType !== undefined) setLocalType(selectedType);
+  }, [selectedType]);
+
+  useEffect(() => {
+    if (initialPriceRange) setLocalPriceRange(initialPriceRange);
+  }, [initialPriceRange[0], initialPriceRange[1]]);
+
+  const handleTypeChange = (typeId: string) => {
+    const newType = localType === typeId ? null : typeId;
+    setLocalType(newType);
+    onFilterChange?.({ type: newType });
   };
 
-  const toggleType = (typeId: string) => {
-    const newTypes = filters.types.includes(typeId)
-      ? filters.types.filter((t) => t !== typeId)
-      : [...filters.types, typeId];
-    updateFilters({ types: newTypes });
+  const handlePriceChange = (value: number[]) => {
+    const range = value as [number, number];
+    setLocalPriceRange(range);
+    onFilterChange?.({ priceRange: range });
   };
 
   const clearFilters = () => {
-    const clearedFilters: FilterState = {
-      types: [],
-      priceRange: [0, 5000],
-      destination: "",
-      dateFrom: undefined,
-      dateTo: undefined,
-    };
-    setFilters(clearedFilters);
-    onFiltersChange?.(clearedFilters);
+    setLocalType(null);
+    setLocalPriceRange([0, 5000]);
+    setDateFrom(undefined);
+    setDateTo(undefined);
+    onFilterChange?.({ type: null, priceRange: [0, 5000] });
   };
 
   return (
@@ -89,44 +90,30 @@ export function SearchFilters({ onFiltersChange, onClose, isMobile }: SearchFilt
       <CardContent className="space-y-6">
         <div>
           <Label className="mb-3 block text-sm font-medium">Type de voyage</Label>
-          <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
             {travelTypes.map((type) => (
-              <div key={type.id} className="flex items-center gap-3">
-                <Checkbox
-                  id={type.id}
-                  checked={filters.types.includes(type.id)}
-                  onCheckedChange={() => toggleType(type.id)}
-                  data-testid={`checkbox-type-${type.id}`}
-                />
-                <label
-                  htmlFor={type.id}
-                  className="flex cursor-pointer items-center gap-2 text-sm"
-                >
-                  <type.icon className="h-4 w-4 text-muted-foreground" />
-                  {type.label}
-                </label>
-              </div>
+              <Button
+                key={type.id}
+                variant={localType === type.id ? "default" : "outline"}
+                size="sm"
+                className="gap-2"
+                onClick={() => handleTypeChange(type.id)}
+                data-testid={`button-type-${type.id}`}
+              >
+                <type.icon className="h-4 w-4" />
+                {type.label}
+              </Button>
             ))}
           </div>
         </div>
 
         <div>
-          <Label className="mb-3 block text-sm font-medium">Destination</Label>
-          <Input
-            placeholder="Rechercher une destination..."
-            value={filters.destination}
-            onChange={(e) => updateFilters({ destination: e.target.value })}
-            data-testid="input-filter-destination"
-          />
-        </div>
-
-        <div>
           <Label className="mb-3 block text-sm font-medium">
-            Budget: {filters.priceRange[0]}€ - {filters.priceRange[1]}€
+            Budget: {localPriceRange[0]}€ - {localPriceRange[1]}€
           </Label>
           <Slider
-            value={filters.priceRange}
-            onValueChange={(value) => updateFilters({ priceRange: value as [number, number] })}
+            value={localPriceRange}
+            onValueChange={handlePriceChange}
             max={5000}
             min={0}
             step={50}
@@ -145,16 +132,16 @@ export function SearchFilters({ onFiltersChange, onClose, isMobile }: SearchFilt
                 data-testid="button-date-from"
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {filters.dateFrom
-                  ? format(filters.dateFrom, "PPP", { locale: fr })
+                {dateFrom
+                  ? format(dateFrom, "PPP", { locale: fr })
                   : "Sélectionner une date"}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
               <Calendar
                 mode="single"
-                selected={filters.dateFrom}
-                onSelect={(date) => updateFilters({ dateFrom: date })}
+                selected={dateFrom}
+                onSelect={setDateFrom}
                 locale={fr}
               />
             </PopoverContent>
@@ -171,16 +158,16 @@ export function SearchFilters({ onFiltersChange, onClose, isMobile }: SearchFilt
                 data-testid="button-date-to"
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {filters.dateTo
-                  ? format(filters.dateTo, "PPP", { locale: fr })
+                {dateTo
+                  ? format(dateTo, "PPP", { locale: fr })
                   : "Sélectionner une date"}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
               <Calendar
                 mode="single"
-                selected={filters.dateTo}
-                onSelect={(date) => updateFilters({ dateTo: date })}
+                selected={dateTo}
+                onSelect={setDateTo}
                 locale={fr}
               />
             </PopoverContent>

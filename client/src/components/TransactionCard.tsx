@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plane, Building2, Compass, MessageCircle, ChevronRight } from "lucide-react";
 
-type TransactionStatus = "pending" | "validated" | "completed" | "dispute";
+type TransactionStatus = "pending" | "validated" | "completed" | "dispute" | "cancelled" | "refunded";
 type ListingType = "flight" | "hotel" | "activity";
 
 interface Transaction {
@@ -32,6 +32,8 @@ const statusConfig = {
   validated: { label: "Validé", color: "bg-blue-500/10 text-blue-600 dark:text-blue-400" },
   completed: { label: "Terminé", color: "bg-green-500/10 text-green-600 dark:text-green-400" },
   dispute: { label: "Litige", color: "bg-red-500/10 text-red-600 dark:text-red-400" },
+  cancelled: { label: "Annulé", color: "bg-gray-500/10 text-gray-600 dark:text-gray-400" },
+  refunded: { label: "Remboursé", color: "bg-orange-500/10 text-orange-600 dark:text-orange-400" },
 };
 
 const typeConfig = {

@@ -5,20 +5,22 @@ import { Plane, Building2, Compass, MapPin, Calendar, ArrowRight, Heart } from "
 import { useState } from "react";
 
 export type ListingType = "flight" | "hotel" | "activity";
+export type ListingStatus = "active" | "pending" | "sold" | "expired" | "cancelled";
 
 export interface Listing {
   id: string;
   type: ListingType;
   title: string;
   destination: string;
-  imageUrl: string;
+  imageUrl?: string;
   originalPrice: number;
   sellingPrice: number;
   date: string;
-  seller: {
+  seller?: {
     name: string;
     avatar?: string;
   };
+  status?: ListingStatus;
 }
 
 interface ListingCardProps {

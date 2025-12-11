@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertListingSchema, insertMessageSchema } from "@shared/schema";
 import { z } from "zod";
+import { stripeService, calculateFees, COMMISSION } from "./stripeService";
+import { getStripePublishableKey } from "./stripeClient";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -16,6 +18,26 @@ export async function registerRoutes(
       const userId = req.user.claims.sub;
       const user = await storage.getUser(userId);
       res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.get('/api/users/:id', async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      // Return public info only
+      res.json({
+        id: user.id,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        country: user.country,
+        createdAt: user.createdAt,
+      });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
@@ -297,6 +319,143 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching dashboard stats:", error);
       res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Stripe payment routes
+  app.get("/api/stripe/config", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ 
+        publishableKey,
+        commission: COMMISSION,
+      });
+    } catch (error) {
+      console.error("Error getting Stripe config:", error);
+      res.status(500).json({ message: "Failed to get Stripe configuration" });
+    }
+  });
+
+  app.get("/api/listings/:id/fees", async (req, res) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      const fees = calculateFees(parseFloat(listing.sellingPrice));
+      res.json(fees);
+    } catch (error) {
+      console.error("Error calculating fees:", error);
+      res.status(500).json({ message: "Failed to calculate fees" });
+    }
+  });
+
+  app.post("/api/checkout/create-payment-intent", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { listingId } = req.body;
+      
+      if (!listingId) {
+        return res.status(400).json({ message: "Listing ID is required" });
+      }
+
+      const result = await stripeService.createPaymentIntent(listingId, userId);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error creating payment intent:", error);
+      res.status(400).json({ message: error.message || "Failed to create payment" });
+    }
+  });
+
+  app.post("/api/checkout/confirm", isAuthenticated, async (req: any, res) => {
+    try {
+      const { paymentIntentId } = req.body;
+      
+      if (!paymentIntentId) {
+        return res.status(400).json({ message: "Payment intent ID is required" });
+      }
+
+      const result = await stripeService.confirmPayment(paymentIntentId);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error confirming payment:", error);
+      res.status(400).json({ message: error.message || "Failed to confirm payment" });
+    }
+  });
+
+  // Transaction management routes
+  app.patch("/api/transactions/:id/validate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      // Only seller can validate (confirm they will transfer the ticket)
+      if (transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const updated = await storage.updateTransactionStatus(req.params.id, "validated");
+      res.json(updated);
+    } catch (error) {
+      console.error("Error validating transaction:", error);
+      res.status(500).json({ message: "Failed to validate transaction" });
+    }
+  });
+
+  app.patch("/api/transactions/:id/complete", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      // Only buyer can confirm completion (they received the ticket)
+      if (transaction.buyerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      if (transaction.status !== "validated") {
+        return res.status(400).json({ message: "Transaction must be validated first" });
+      }
+      
+      const updated = await storage.updateTransactionStatus(req.params.id, "completed");
+      
+      // Mark listing as sold
+      await storage.updateListingStatus(transaction.listingId, "sold");
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error completing transaction:", error);
+      res.status(500).json({ message: "Failed to complete transaction" });
+    }
+  });
+
+  app.patch("/api/transactions/:id/dispute", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      // Either party can open a dispute
+      if (transaction.buyerId !== userId && transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const updated = await storage.updateTransactionStatus(req.params.id, "dispute");
+      res.json(updated);
+    } catch (error) {
+      console.error("Error disputing transaction:", error);
+      res.status(500).json({ message: "Failed to open dispute" });
     }
   });
 
