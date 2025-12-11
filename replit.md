@@ -24,7 +24,7 @@ Preferred communication style: Simple, everyday language.
 - **State Management**: TanStack React Query for server state
 - **Styling**: Tailwind CSS with shadcn/ui component library (New York style)
 - **Build Tool**: Vite with custom plugins for Replit integration
-- **Fonts**: Inter (UI), Plus Jakarta Sans (headlines) via Google Fonts
+- **Fonts**: Poppins (body text), Bebas Neue (headlines - uppercase display) via Google Fonts
 
 The frontend follows a component-based architecture with:
 - Page components in `client/src/pages/`

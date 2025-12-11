@@ -77,8 +77,8 @@
   --chart-5: 152 69% 42%;
 
   /* Typography */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-serif: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Bebas Neue', 'Impact', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
 
   /* Border Radius */
@@ -418,79 +418,87 @@
      Based on design system scale
      ============================================ */
   
-  /* Display Headlines - Plus Jakarta Sans */
+  /* Display Headlines - Bebas Neue */
   .text-display-xl {
     font-family: var(--font-serif);
-    font-size: 3.5rem;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    font-weight: 700;
+    font-size: 4rem;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    font-weight: 400;
+    text-transform: uppercase;
   }
 
   .text-display-lg {
     font-family: var(--font-serif);
-    font-size: 2.75rem;
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-    font-weight: 700;
+    font-size: 3rem;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    font-weight: 400;
+    text-transform: uppercase;
   }
 
   .text-display-md {
     font-family: var(--font-serif);
-    font-size: 2.25rem;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    font-weight: 700;
+    font-size: 2.5rem;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    font-weight: 400;
+    text-transform: uppercase;
   }
 
   .text-display-sm {
     font-family: var(--font-serif);
-    font-size: 1.75rem;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-    font-weight: 700;
+    font-size: 2rem;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    font-weight: 400;
+    text-transform: uppercase;
   }
 
-  /* Body Text - Inter */
+  /* Body Text - Poppins */
   .text-body-lg {
     font-family: var(--font-sans);
     font-size: 1.125rem;
-    line-height: 1.6;
+    line-height: 1.7;
     letter-spacing: 0;
+    font-weight: 400;
   }
 
   .text-body-md {
     font-family: var(--font-sans);
     font-size: 1rem;
-    line-height: 1.6;
+    line-height: 1.7;
     letter-spacing: 0;
+    font-weight: 400;
   }
 
   .text-body-sm {
     font-family: var(--font-sans);
     font-size: 0.875rem;
-    line-height: 1.5;
+    line-height: 1.6;
     letter-spacing: 0;
+    font-weight: 400;
   }
 
   /* Caption & Small Text */
   .text-caption {
     font-family: var(--font-sans);
     font-size: 0.75rem;
-    line-height: 1.4;
+    line-height: 1.5;
     letter-spacing: 0.01em;
+    font-weight: 400;
   }
 
   /* Responsive Display Sizes */
   @media (max-width: 640px) {
     .text-display-xl {
-      font-size: 2.5rem;
+      font-size: 2.75rem;
     }
     .text-display-lg {
-      font-size: 2rem;
+      font-size: 2.25rem;
     }
     .text-display-md {
-      font-size: 1.75rem;
+      font-size: 1.875rem;
     }
     .text-display-sm {
       font-size: 1.5rem;

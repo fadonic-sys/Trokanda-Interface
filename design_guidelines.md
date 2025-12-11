@@ -73,8 +73,8 @@ Warm, energetic accent for CTAs and highlights.
 ### Font Families
 
 ```css
---font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
---font-serif: 'Plus Jakarta Sans', 'Inter', sans-serif;
+--font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+--font-serif: 'Bebas Neue', 'Impact', sans-serif;
 --font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
 ```
 
@@ -82,20 +82,20 @@ Warm, energetic accent for CTAs and highlights.
 
 | Style | Size | Line Height | Weight | Font | Usage |
 |-------|------|-------------|--------|------|-------|
-| Display XL | 4rem (64px) | 1.1 | 700 | Plus Jakarta Sans | Hero headlines |
-| Display LG | 3rem (48px) | 1.15 | 700 | Plus Jakarta Sans | Page titles |
-| Display MD | 2.25rem (36px) | 1.2 | 600 | Plus Jakarta Sans | Section headers |
-| Display SM | 1.875rem (30px) | 1.25 | 600 | Plus Jakarta Sans | Card titles |
-| Body LG | 1.125rem (18px) | 1.75 | 400 | Inter | Feature descriptions |
-| Body MD | 1rem (16px) | 1.625 | 400 | Inter | Default body text |
-| Body SM | 0.875rem (14px) | 1.5 | 400 | Inter | Metadata, timestamps |
-| Caption | 0.75rem (12px) | 1.4 | 400 | Inter | Legal, fine print |
-| Label | 0.875rem (14px) | 1.25 | 500 | Inter | Form labels, badges |
+| Display XL | 4rem (64px) | 1 | 400 | Bebas Neue | Hero headlines (uppercase) |
+| Display LG | 3rem (48px) | 1.05 | 400 | Bebas Neue | Page titles (uppercase) |
+| Display MD | 2.5rem (40px) | 1.1 | 400 | Bebas Neue | Section headers (uppercase) |
+| Display SM | 2rem (32px) | 1.15 | 400 | Bebas Neue | Card titles (uppercase) |
+| Body LG | 1.125rem (18px) | 1.7 | 400 | Poppins | Feature descriptions |
+| Body MD | 1rem (16px) | 1.7 | 400 | Poppins | Default body text |
+| Body SM | 0.875rem (14px) | 1.6 | 400 | Poppins | Metadata, timestamps |
+| Caption | 0.75rem (12px) | 1.5 | 400 | Poppins | Legal, fine print |
+| Label | 0.875rem (14px) | 1.25 | 500 | Poppins | Form labels, badges |
 
 ### Usage Guidelines
 
-- **Headlines**: Use Plus Jakarta Sans (`font-serif`) for all display text
-- **Body**: Use Inter (`font-sans`) for all UI and body text
+- **Headlines**: Use Bebas Neue (`font-serif`) for all display text - automatically uppercase
+- **Body**: Use Poppins (`font-sans`) for all UI and body text
 - **Hierarchy**: Maintain clear visual hierarchy with weight and size variations
 - **Line Length**: Keep body text at 65-75 characters per line for readability
 
@@ -398,16 +398,16 @@ box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0
 
 | Class | Size | Font | Usage |
 |-------|------|------|-------|
-| `.text-display-xl` | 3.5rem | Plus Jakarta Sans | Hero headlines |
-| `.text-display-lg` | 2.75rem | Plus Jakarta Sans | Page titles |
-| `.text-display-md` | 2.25rem | Plus Jakarta Sans | Section headers |
-| `.text-display-sm` | 1.75rem | Plus Jakarta Sans | Card titles, subheadings |
-| `.text-body-lg` | 1.125rem | Inter | Feature descriptions |
-| `.text-body-md` | 1rem | Inter | Default body text |
-| `.text-body-sm` | 0.875rem | Inter | Metadata, timestamps |
-| `.text-caption` | 0.75rem | Inter | Legal, fine print |
+| `.text-display-xl` | 4rem | Bebas Neue | Hero headlines (uppercase) |
+| `.text-display-lg` | 3rem | Bebas Neue | Page titles (uppercase) |
+| `.text-display-md` | 2.5rem | Bebas Neue | Section headers (uppercase) |
+| `.text-display-sm` | 2rem | Bebas Neue | Card titles (uppercase) |
+| `.text-body-lg` | 1.125rem | Poppins | Feature descriptions |
+| `.text-body-md` | 1rem | Poppins | Default body text |
+| `.text-body-sm` | 0.875rem | Poppins | Metadata, timestamps |
+| `.text-caption` | 0.75rem | Poppins | Legal, fine print |
 
-**Note**: Display utilities automatically scale down on mobile (< 640px).
+**Note**: Display utilities automatically scale down on mobile (< 640px) and are uppercase by default.
 
 ### CSS Variables
 
