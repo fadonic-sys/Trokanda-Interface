@@ -2,11 +2,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, MapPin, Calendar, Plane, Building2, Compass, Shield, Zap, BadgePercent } from "lucide-react";
-import heroImage from "@assets/generated_images/tropical_beach_paradise_hero.png";
+import { useTheme } from "@/components/ThemeProvider";
+import { themeImages } from "@/lib/themeImages";
 
 export function HeroSection() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  
+  const heroImagePair = themeImages[0];
+  const heroImage = isDark ? heroImagePair.night : heroImagePair.day;
 
   const travelTypes = [
     { id: "flight", label: "Vols", icon: Plane },
@@ -21,7 +27,7 @@ export function HeroSection() {
   return (
     <section className="relative min-h-[90vh] w-full overflow-hidden">
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-all duration-500"
         style={{ backgroundImage: `url(${heroImage})` }}
       />
       <div className="hero-overlay absolute inset-0" />

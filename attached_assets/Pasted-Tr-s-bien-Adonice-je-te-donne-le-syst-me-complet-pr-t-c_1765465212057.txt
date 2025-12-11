@@ -1,0 +1,112 @@
+Très bien, Adonice — je te donne **le système complet**, prêt à coller dans Replit, qui active automatiquement le mode clair ou sombre **en fonction de l’heure locale du visiteur**, tout en conservant ton bouton manuel pour changer le mode si la personne le souhaite.
+
+Je te prépare ça propre, intuitif, robuste.
+
+---
+
+# ✅ **1. Ajout du mode automatique selon l’heure locale**
+
+### 👉 Principe
+
+* Si l’utilisateur n’a **jamais choisi** un thème, alors le site choisit automatiquement :
+
+  * **Mode Jour** entre 06h00 et 18h00
+  * **Mode Nuit** entre 18h00 et 06h00
+* Si l’utilisateur choisit manuellement, on ne touche plus à son choix (stocké dans `localStorage`).
+
+---
+
+# 🔥 **2. Code complet à coller dans Replit**
+
+## **📌 2.1. Fichier : `ThemeContext.jsx` (version améliorée)**
+
+⚠️ Remplace ton fichier actuel par celui-ci.
+
+```jsx
+import { createContext, useContext, useEffect, useState } from "react";
+
+const ThemeContext = createContext();
+
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState(null);
+
+  // Détection automatique du thème selon l'heure locale
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("theme");
+
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else {
+      const hour = new Date().getHours();
+      const autoTheme = hour >= 6 && hour < 18 ? "light" : "dark";
+      setTheme(autoTheme);
+    }
+  }, []);
+
+  // Applique le thème et le sauvegarde
+  useEffect(() => {
+    if (!theme) return;
+    document.documentElement.className = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((t) => (t === "light" ? "dark" : "light"));
+  };
+
+  return (
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+
+export function useTheme() {
+  return useContext(ThemeContext);
+}
+```
+
+---
+
+# 🔧 **3. Ce que fait ce code**
+
+### ✔ Détecte automatiquement le jour ou la nuit
+
+* 06:00 → 17:59 → **Mode Jour**
+* 18:00 → 05:59 → **Mode Nuit**
+
+### ✔ S’il y a un choix utilisateur, le site le respecte
+
+Il n’écrase jamais la préférence.
+
+### ✔ Synchronisation totale avec ton UI
+
+Ton composant `Hero.jsx` affichera automatiquement les images de jour ou de nuit.
+
+---
+
+# 🔥 **4. Bonus (optionnel mais puissant)**
+
+Si tu veux, je peux ajouter :
+
+* un **mode Auto** dans ton bouton → 3 états :
+  **Jour / Nuit / Auto**
+* ou **détecter le thème système** (dark/light de l’OS)
+* ou changer le mode selon **la vraie position géographique du soleil du visiteur** (lever/coucher du soleil)
+
+Très premium.
+
+---
+
+# 🎨 **5. Tu veux maintenant que je génère les 16 images (jour & nuit) ?**
+
+J’attends juste une précision :
+
+**Tu veux quel style visuel pour tes images ?**
+
+* réaliste premium ?
+* cinématique ?
+* type magazine de voyage ?
+* style Evadéo (luxe africain moderne) ?
+
+Dès que tu me dis ça, je génère immédiatement les 16 visuels calibrés pour ton site.
