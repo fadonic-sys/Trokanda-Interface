@@ -394,6 +394,21 @@ box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0
 | `.input-premium` | Enhanced input styling |
 | `.transition-premium` | 300ms all ease-out |
 
+### Typography Utilities
+
+| Class | Size | Font | Usage |
+|-------|------|------|-------|
+| `.text-display-xl` | 3.5rem | Plus Jakarta Sans | Hero headlines |
+| `.text-display-lg` | 2.75rem | Plus Jakarta Sans | Page titles |
+| `.text-display-md` | 2.25rem | Plus Jakarta Sans | Section headers |
+| `.text-display-sm` | 1.75rem | Plus Jakarta Sans | Card titles, subheadings |
+| `.text-body-lg` | 1.125rem | Inter | Feature descriptions |
+| `.text-body-md` | 1rem | Inter | Default body text |
+| `.text-body-sm` | 0.875rem | Inter | Metadata, timestamps |
+| `.text-caption` | 0.75rem | Inter | Legal, fine print |
+
+**Note**: Display utilities automatically scale down on mobile (< 640px).
+
 ### CSS Variables
 
 All design tokens are available as CSS custom properties:
