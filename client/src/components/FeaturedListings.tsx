@@ -28,12 +28,12 @@ export function FeaturedListings() {
   return (
     <section className="py-16 sm:py-24">
       <div className="container mx-auto max-w-7xl px-4">
-        <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="mb-2 font-serif text-3xl font-bold sm:text-4xl">
+            <h2 className="mb-2 font-serif text-display-sm font-bold sm:text-display-md">
               Offres populaires
             </h2>
-            <p className="text-muted-foreground">
+            <p className="text-body-md text-muted-foreground">
               Découvrez les meilleures opportunités du moment
             </p>
           </div>

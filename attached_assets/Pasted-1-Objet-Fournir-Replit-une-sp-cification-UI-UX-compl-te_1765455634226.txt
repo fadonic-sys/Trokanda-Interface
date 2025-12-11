@@ -1,0 +1,90 @@
+1. Objet
+Fournir à Replit une spécification UI/UX complète et exécutable visant à :
+livrer une interface pixel-perfect sur toutes les résolutions,
+garantir lisibilité et cohérence en mode clair et sombre,
+fournir un Design System prêt pour intégration (tokens, composants, documentation),
+assurer accessibilité et qualité d’expérience premium.
+2. Destinataires
+Équipe design & dev chez Replit (UI Designers, Front-end Engineers, QA).
+3. Livrables requis (format & exigences)
+Design System complet (Figma + export tokens JSON/SCSS) :
+palette (primaires, secondaires, neutres, états), typos, spacing, radii, shadows, elevations, icons.
+Kit de composants en Figma (Desktop & Mobile) : boutons, inputs, selects, cards, modals, nav, tables, toasts, etc., avec variantes d’état (default, hover, focus, pressed, disabled).
+Maquettes finales (écrans critiques) en Figma + pages responsives : onboarding, listing, détail produit, booking flow, wallet, dashboard utilisateur, dashboard partenaire.
+Prototype interactif (Figma prototyping ou équivalent) couvrant les flows prioritaires.
+Documentation d’intégration (markdown) incluant : tokens, nommage CSS/atomic classes, comportements JS attendus, guidelines animations, et exemples d’usage.
+Pack assets : SVG icons, illustrations optimisées, images de référence (webp/avif), toutes en versions light/dark si nécessaire.
+Rapport QA : checklist tests + capture des points non conformes et corrections proposées.
+Fichiers de remise : lien Figma + export JSON tokens + archive ZIP des assets.
+4. Contraintes & règles obligatoires
+4.1. Lisibilité & contraste
+Respect strict : WCAG AA minimum pour tous les textes ; AAA recommandé pour textes ≤14px.
+Tests obligatoires pour toutes les combinaisons : fond clair/texte sombre, fond sombre/texte clair, surfaces accentuées (couleur marque) / texte.
+Interdiction d’utiliser #000 (noir pur) pour fonds ou textes ; utiliser nuances « UI blacks » (ex. #0F1113, #121316, #1A1A1A) — préciser exactement les codes dans la palette.
+4.2. Typographie
+Fournir famille principale + fallback stack.
+Définir H1→H6, Body (1..3), Caption, Label avec : taille (px/rem), line-height, letter-spacing et font-weight.
+Assurer rendu optimal sur Windows ClearType, macOS Retina et Android.
+4.3. Grille & spacing
+Base grid 8px (desktop) / 4px (mobile) — tous les spacing doivent être multiples de cette base.
+Définir containers (max-width) pour desktop/tablet/mobile.
+Les marges/paddings des composants doivent être fixés en tokens.
+4.4. Pixel-perfect
+Tous les composants doivent respecter les specs Figma au pixel près.
+Fournir un fichier « pixel-diff checklist » pour QA (captures avant/après).
+Utiliser SVG/Font icons pour netteté.
+4.5. Mode sombre
+Fournir une déclinaison complète dark theme : tokens + variantes composants.
+Ne pas inverser mécaniquement la palette ; chaque couleur doit être pensée pour dark (contraste, chaleur, profondeur).
+Tester sur écrans à faible luminosité.
+4.6. Comportements & états
+Tous les composants doivent documenter : states (default/hover/focus/active/disabled), micro-interactions (durée, easing), comportements au clavier, et roles ARIA nécessaires.
+4.7. Accessibilité
+Navigation clavier complète.
+Focus rings visibles et cohérents.
+Roles ARIA et textes alternatifs fournis.
+Tests avec lecteur d’écran (ex. NVDA/VoiceOver) pour les flows critiques.
+5. Composants & priorités de refonte (liste à livrer prioritairement)
+Header / Navigation principale (desktop + mobile responsive)
+Recherche & filtres (UX pour filtrage multi-critères)
+Cards listings (hébergement/échange) — variations list/grid
+Détail produit (galerie, booking block, informations essentielles)
+Booking flow complet (sélection, récap, paiement, confirmation)
+Wallet / Transaction history / Refund flow
+Onboarding utilisateur (signup / social / OTP)
+Dashboard hôte / partenaire (gestion annonces, réservations, calendrier)
+Formulaires (inputs, selects, validations)
+Notifications, toasts et états réseau (loading, empty, error)
+6. Micro-interactions & animation
+Animations subtiles uniquement : durée ≤ 200–300ms, easing standard (cubic-bezier), pas d’animations distrayantes.
+Charger skeletons pour listes longues.
+Feedback instantané pour actions critiques (réservations, paiements).
+7. Tests, QA & critères d’acceptation
+Visuels : pas plus de 1px de différence entre Figma et implémentation (pixel-perfect) sur résolutions cibles.
+Fonctionnels : tous les états composants testés et documentés.
+Accessibilité : checklist WCAG AA validée, navigation clavier fluide, lecteurs d’écran passés sur flows principaux.
+Compatibilité : Chrome (derniers 2), Safari (derniers 2), Firefox (derniers 2), iOS Safari (derniers 2), Android Chrome (derniers 2).
+Performances : page critical paint < 2s sur réseau mobile 3G simulé pour écrans critiques.
+8. Handoff technique (format & exigences)
+Tokens exportés en JSON et SCSS variables.
+Figma avec composants liés aux styles (color/text/spacing tokens).
+Exemples d’intégration : snippets CSS/HTML/React pour 10 composants principaux.
+Documentation API UI (naming conventions, accessible states) en markdown.
+9. Délais & phasage (proposition exécutable pour Replit)
+Note : Les durées ci-dessous servent à planifier l’effort ; Replit doit confirmer les disponibilités.
+Semaine 1 : Kickoff + audit UX actuel + spécifications détaillées.
+Semaine 2–3 : Design System + composants critiques (Header, Cards, Forms).
+Semaine 4 : Maquettes écrans prioritaires + prototype booking flow.
+Semaine 5 : Déclinaison mode sombre + tests internes.
+Semaine 6 : QA pixel-perfect + corrections + remise finale.
+(Adapte si tu veux un calendrier plus court/long — je peux calibrer.)
+10. Critères de livraison finale (acceptation)
+Figma partagé avec droits d’édition + exports tokens.
+Prototype interactif validé par Product Owner (signature numérique ou approbation dans Figma).
+Rapport QA avec issues ≤ 5 bloquantes et ≤ 10 mineures (corrigées ou planifiées).
+Archive assets + documentation intégration fournie.
+11. Annexes (à joindre par Replit)
+Palette et logo source (SVG/AI).
+Brand guidelines si existantes.
+Exemples d’écrans concurrents / inspirations à respecter ou éviter.
+Liste des devices et résolutions prioritaires.

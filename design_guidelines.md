@@ -1,186 +1,409 @@
-# TROKANDA Design Guidelines
+# TROKANDA Design System
 
-## Design Approach
-**Reference-Based Approach** inspired by premium travel marketplaces and fintech platforms:
-- **Airbnb**: Trust-building, clean cards, generous whitespace, quality imagery
-- **Stripe**: Minimalist precision, subtle gradients, confidence through simplicity
-- **Booking.com**: Efficient booking flows, clear pricing, urgency indicators
-- **Linear**: Modern typography hierarchy, subtle interactions
+## Overview
 
-**Core Principle**: Premium marketplace that inspires confidence while maintaining effortless usability.
+TROKANDA is a premium B2C travel marketplace for reselling unused travel bookings. This design system ensures visual consistency, accessibility, and a premium user experience across all touchpoints.
+
+**Design Philosophy**: Inspire confidence through clarity. Every element should feel intentional, premium, and trustworthy—like the best travel experiences themselves.
+
+**Reference Platforms**:
+- **Airbnb**: Trust-building, generous whitespace, quality imagery
+- **Stripe**: Minimalist precision, subtle depth, confidence through simplicity
+- **Booking.com**: Efficient flows, clear pricing, urgency indicators
+- **Linear**: Modern typography, subtle interactions
+
+---
+
+## Color System
+
+### Primary - Sea Teal
+A sophisticated teal that evokes ocean horizons and premium travel.
+
+| Token | Light Mode | Dark Mode | Usage |
+|-------|------------|-----------|-------|
+| `primary` | `hsl(174 50% 40%)` / `#2D9A8C` | `hsl(174 62% 50%)` / `#2DD4BF` | Primary actions, links, focus states |
+| `primary-foreground` | `#FFFFFF` | `hsl(210 24% 10%)` | Text on primary backgrounds |
+
+### Secondary - Slate
+Neutral tones for supporting elements.
+
+| Token | Light Mode | Dark Mode | Usage |
+|-------|------------|-----------|-------|
+| `secondary` | `hsl(210 16% 93%)` | `hsl(215 22% 18%)` | Secondary buttons, backgrounds |
+| `secondary-foreground` | `hsl(210 24% 16%)` | `hsl(210 20% 95%)` | Text on secondary backgrounds |
+
+### Accent - Sunrise Orange
+Warm, energetic accent for CTAs and highlights.
+
+| Token | Light Mode | Dark Mode | Usage |
+|-------|------------|-----------|-------|
+| `accent` | `hsl(24 95% 53%)` / `#F97316` | `hsl(24 95% 58%)` / `#FB923C` | Special CTAs, promotions, badges |
+| `accent-foreground` | `#FFFFFF` | `#FFFFFF` | Text on accent backgrounds |
+
+### Semantic Colors
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| `success` | `hsl(152 69% 31%)` | Completed states, positive feedback |
+| `warning` | `hsl(32 95% 44%)` | Pending states, cautions |
+| `destructive` | `hsl(4 90% 58%)` | Errors, delete actions, disputes |
+
+### Neutral Palette
+
+| Token | Light Mode | Dark Mode | Usage |
+|-------|------------|-----------|-------|
+| `background` | `hsl(210 25% 98%)` | `hsl(215 28% 8%)` | Page background |
+| `foreground` | `hsl(210 24% 10%)` | `hsl(210 20% 95%)` | Primary text |
+| `muted` | `hsl(210 18% 95%)` | `hsl(215 20% 20%)` | Subtle backgrounds |
+| `muted-foreground` | `hsl(210 12% 45%)` | `hsl(210 15% 60%)` | Secondary text |
+| `border` | `hsl(210 20% 88%)` | `hsl(215 22% 18%)` | Borders, dividers |
+
+### Card Surfaces
+
+| Token | Light Mode | Dark Mode |
+|-------|------------|-----------|
+| `card` | `#FFFFFF` | `hsl(215 26% 11%)` |
+| `card-foreground` | `hsl(210 24% 10%)` | `hsl(210 20% 95%)` |
+| `card-border` | `hsl(210 18% 90%)` | `hsl(215 22% 16%)` |
 
 ---
 
 ## Typography
 
-**Font Families** (via Google Fonts CDN):
-- **Primary**: 'Inter' - All UI, body text, buttons
-- **Accent**: 'Plus Jakarta Sans' - Headlines, hero sections
+### Font Families
 
-**Hierarchy**:
-- **Hero Headlines**: 4xl-6xl, font-bold, Plus Jakarta Sans
-- **Section Headlines**: 3xl-4xl, font-semibold, Plus Jakarta Sans  
-- **Subsections**: xl-2xl, font-semibold, Inter
-- **Body Large**: lg, font-normal, Inter (landing pages, feature descriptions)
-- **Body Standard**: base, font-normal, Inter (forms, cards, listings)
-- **Body Small**: sm, font-normal, Inter (metadata, timestamps)
-- **Labels**: sm-xs, font-medium, uppercase tracking-wide
+```css
+--font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+--font-serif: 'Plus Jakarta Sans', 'Inter', sans-serif;
+--font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
+```
 
----
+### Type Scale
 
-## Layout System
+| Style | Size | Line Height | Weight | Font | Usage |
+|-------|------|-------------|--------|------|-------|
+| Display XL | 4rem (64px) | 1.1 | 700 | Plus Jakarta Sans | Hero headlines |
+| Display LG | 3rem (48px) | 1.15 | 700 | Plus Jakarta Sans | Page titles |
+| Display MD | 2.25rem (36px) | 1.2 | 600 | Plus Jakarta Sans | Section headers |
+| Display SM | 1.875rem (30px) | 1.25 | 600 | Plus Jakarta Sans | Card titles |
+| Body LG | 1.125rem (18px) | 1.75 | 400 | Inter | Feature descriptions |
+| Body MD | 1rem (16px) | 1.625 | 400 | Inter | Default body text |
+| Body SM | 0.875rem (14px) | 1.5 | 400 | Inter | Metadata, timestamps |
+| Caption | 0.75rem (12px) | 1.4 | 400 | Inter | Legal, fine print |
+| Label | 0.875rem (14px) | 1.25 | 500 | Inter | Form labels, badges |
 
-**Spacing Primitives** (Tailwind units):
-- **Primary Scale**: 2, 4, 6, 8, 12, 16, 24
-- **Section Padding**: py-16 (mobile) → py-24 (desktop)
-- **Card Padding**: p-6 to p-8
-- **Component Gaps**: gap-4, gap-6, gap-8
-- **Container Max-Widths**: max-w-7xl (main), max-w-6xl (content), max-w-prose (text)
+### Usage Guidelines
 
-**Grid Strategy**:
-- **Listings Grid**: grid-cols-1 md:grid-cols-2 lg:grid-cols-3
-- **Feature Sections**: 2-column layouts for desktop (lg:grid-cols-2)
-- **Dashboard Stats**: 3-4 column metrics (grid-cols-2 lg:grid-cols-4)
-
----
-
-## Component Library
-
-### Navigation
-- **Fixed Header**: Transparent on landing hero, solid white with subtle shadow on scroll
-- **Logo**: Left-aligned, medium weight
-- **Primary CTA**: Right-aligned (e.g., "Créer une annonce", "S'inscrire")
-- **Mobile**: Hamburger menu, full-screen overlay navigation
-
-### Cards (Critical Component)
-**Listing Cards**:
-- Rounded-xl borders with subtle shadow (shadow-md hover:shadow-xl transition)
-- **Image**: aspect-video or aspect-square, rounded-t-xl, object-cover
-- **Content**: p-6 with clear hierarchy
-- **Price**: Large, bold, prominent placement
-- **Metadata**: Small badges (destination, date, type: "Vol", "Hôtel", "Activité")
-- **Commission Badge**: Subtle "Commission incluse" indicator
-
-**Dashboard Cards**:
-- Clean, minimal cards with subtle borders
-- Icon + title + value layout for stats
-- Hover state: subtle lift (translate-y-1) with shadow change
-
-### Forms
-- **Input Fields**: Rounded-lg, border with focus ring, px-4 py-3
-- **Labels**: Above inputs, font-medium, mb-2
-- **File Upload**: Drag-and-drop zone with icon, bordered dashed area
-- **Primary Button**: Rounded-lg, px-6 py-3, font-semibold
-- **Secondary Button**: Rounded-lg, px-6 py-3, border variant
-
-### Messaging
-- **Chat Interface**: WhatsApp-inspired bubbles, rounded corners
-- **Message Bubbles**: Different alignment for sender/receiver
-- **Timestamp**: Small, muted, below messages
-
-### Notifications
-- **Toast Notifications**: Top-right, slide-in animation
-- **Badge Indicators**: Small circular badges for unread counts
-
-### Transaction Status
-- **Status Pills**: Rounded-full px-3 py-1, font-medium text-sm
-- Clear visual states: "En attente", "Validé", "Terminé", "Litige"
+- **Headlines**: Use Plus Jakarta Sans (`font-serif`) for all display text
+- **Body**: Use Inter (`font-sans`) for all UI and body text
+- **Hierarchy**: Maintain clear visual hierarchy with weight and size variations
+- **Line Length**: Keep body text at 65-75 characters per line for readability
 
 ---
 
-## Page-Specific Layouts
+## Spacing System
 
-### Landing Page
-1. **Hero Section** (80vh):
-   - Full-width background image (blurred, overlay for text readability)
-   - Centered headline + tagline + search bar
-   - Primary CTA with blurred background (backdrop-blur-sm bg-white/90)
-   
-2. **How It Works** (3 columns):
-   - Icon + title + description cards
-   - Clear 1-2-3 step visualization
+Based on an **8px grid** with a 4px sub-grid for fine adjustments.
 
-3. **Popular Listings Preview** (Grid):
-   - 3-6 featured cards showcasing real listings
-   - "Voir toutes les offres" CTA
+### Scale
 
-4. **Trust Indicators**:
-   - Commission transparency section
-   - Security badges (Stripe, paiement sécurisé)
-   - User testimonials (2-column)
+| Token | Value | Tailwind | Usage |
+|-------|-------|----------|-------|
+| 1 | 4px | `p-1` | Minimal gaps |
+| 2 | 8px | `p-2` | Component internal spacing |
+| 3 | 12px | `p-3` | Small element gaps |
+| 4 | 16px | `p-4` | Default component padding |
+| 5 | 20px | `p-5` | Medium gaps |
+| 6 | 24px | `p-6` | Card padding, section gaps |
+| 8 | 32px | `p-8` | Large card padding |
+| 10 | 40px | `p-10` | Section margins |
+| 12 | 48px | `p-12` | Major section spacing |
+| 16 | 64px | `p-16` | Page section padding |
+| 24 | 96px | `p-24` | Hero section padding |
 
-5. **Final CTA**:
-   - Split layout: Left (benefits), Right (sign-up form or CTA button)
+### Layout Containers
 
-### Dashboard
-- **Header Stats**: 4-column metrics (voyages actifs, ventes totales, achats, commissions)
-- **Main Grid**: 2-column (voyages actifs left, suggestions right)
-- **Quick Actions**: Prominent "Créer une annonce" floating or sticky button
-
-### Search/Browse
-- **Filter Sidebar**: Left column (desktop), slide-out drawer (mobile)
-- **Results Grid**: 3-column card grid
-- **Sort Controls**: Top-right dropdown
-- **Pagination**: Bottom-center, simple numbered pagination
-
-### Create Listing
-- **Multi-Step Form**: Progress indicator at top
-- **Step 1**: Type selection (large icon cards: Vol, Hôtel, Activité)
-- **Step 2**: Details input with file upload prominent
-- **Step 3**: Pricing with AI recommendation callout box
-- **Step 4**: Preview + publish
+| Breakpoint | Max Width | Usage |
+|------------|-----------|-------|
+| Default | 100% | Mobile-first |
+| `sm` | 640px | Small tablets |
+| `md` | 768px | Tablets |
+| `lg` | 1024px | Laptops |
+| `xl` | 1280px | Desktops |
+| `max-w-7xl` | 1280px | Main content container |
 
 ---
 
-## Images
+## Border Radius
 
-**Hero Section**: 
-- Large, premium travel imagery (airplane window view, tropical destination, hotel luxury)
-- Subtle dark overlay (bg-black/30) for text contrast
-- Dimension: Full viewport width, 80vh height
-
-**Listing Cards**:
-- High-quality destination or activity photos
-- Consistent aspect ratio (aspect-video preferred)
-- All images should convey aspiration and travel excitement
-
-**Trust Section**:
-- Optional: Team photo or user-generated content showing satisfied customers
-- Logos of payment partners (Stripe) for credibility
+| Token | Value | Tailwind | Usage |
+|-------|-------|----------|-------|
+| xs | 4px | `rounded-xs` | Badges, small pills |
+| sm | 8px | `rounded-sm` | Inputs, small buttons |
+| md | 12px | `rounded-md` | Cards, modals, containers |
+| lg | 16px | `rounded-lg` | Large images, hero elements |
+| xl | 20px | `rounded-xl` | Feature sections |
+| full | 9999px | `rounded-full` | Avatars, pills, circular buttons |
 
 ---
 
-## Icons
-**Library**: Heroicons (via CDN)
-- Navigation: Bars-3, X-mark
-- Features: Shield-check, Clock, CurrencyEuro, ChatBubble
-- Listing types: Airplane, Building, MapPin
-- User actions: Plus, Search, Bell, User-circle
+## Shadows & Elevation
+
+### Shadow Scale
+
+| Token | Tailwind | Usage |
+|-------|----------|-------|
+| 2xs | `shadow-2xs` | Subtle lift |
+| xs | `shadow-xs` | Minimal depth |
+| sm | `shadow-sm` | Buttons, badges |
+| DEFAULT | `shadow` | Cards at rest |
+| md | `shadow-md` | Cards hovered |
+| lg | `shadow-lg` | Modals, dropdowns |
+| xl | `shadow-xl` | Floating elements |
+| 2xl | `shadow-2xl` | Full-screen overlays |
+
+### Card Shadows
+
+```css
+/* At rest */
+box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.02);
+
+/* On hover */
+box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+```
 
 ---
 
-## Interactions & Animations
-**Minimal, purposeful animations**:
-- Card hover: Subtle lift (translate-y-1) + shadow change
-- Button hover: Slight scale (scale-105) or brightness change
-- Page transitions: Fade in content on load
-- Search: Smooth dropdown animation for results
-- **NO** heavy parallax, excessive scroll effects, or distracting motion
+## Component Patterns
+
+### Cards
+
+- **Border radius**: `rounded-md` (12px)
+- **Padding**: `p-6` (24px)
+- **Border**: `border border-card-border`
+- **Shadow**: `shadow-card` at rest, `shadow-card-hover` on hover
+- **Transition**: `transition-all duration-300 ease-out`
+- **Hover**: `-translate-y-1` lift effect
+
+### Listing Cards
+
+```tsx
+<Card className="group overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+  <div className="relative aspect-video overflow-hidden">
+    {/* Image with gradient overlay */}
+    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+    {/* Type badge top-left */}
+    {/* Favorite button top-right */}
+    {/* Destination bottom-left */}
+  </div>
+  <CardContent className="p-4">
+    {/* Title, date */}
+  </CardContent>
+  <CardFooter className="flex items-center justify-between gap-4 border-t p-4">
+    {/* Prices, CTA */}
+  </CardFooter>
+</Card>
+```
+
+### Buttons
+
+| Variant | Usage |
+|---------|-------|
+| `default` | Primary actions (Sea Teal) |
+| `secondary` | Secondary actions |
+| `outline` | Tertiary actions |
+| `ghost` | Minimal actions, icons |
+| `destructive` | Delete, cancel |
+
+### Status Badges
+
+| Status | Classes |
+|--------|---------|
+| Pending | `status-pending` (amber) |
+| Validated | `status-validated` (blue) |
+| Completed | `status-completed` (emerald) |
+| Dispute | `status-dispute` (red) |
+
+### Type Badges
+
+| Type | Classes |
+|------|---------|
+| Flight | `type-flight` (sky blue) |
+| Hotel | `type-hotel` (violet) |
+| Activity | `type-activity` (orange) |
 
 ---
 
-## Mobile-First Considerations
-- Stack all multi-column layouts to single column on mobile
-- Touch-friendly button sizes (min h-12)
-- Sticky bottom CTA bar on key pages (create listing, purchase)
-- Simplified navigation with clear hierarchy
-- Swipeable card galleries where appropriate
+## Interactions & Animation
+
+### Principles
+
+- **Duration**: 150-300ms for micro-interactions
+- **Easing**: `ease-out` for entrances, `ease-in` for exits
+- **Subtlety**: Animations should enhance, not distract
+
+### Standard Transitions
+
+```css
+.transition-premium {
+  transition: all 300ms ease-out;
+}
+```
+
+### Card Hover
+
+```css
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+```
+
+### Button States
+
+- **Hover**: Subtle brightness increase via elevation system
+- **Active**: Slight scale down (0.98) or brightness decrease
+- **Focus**: 2px ring with ring-offset
+
+---
+
+## Dark Mode
+
+### Key Differences
+
+1. **Surfaces**: Slightly elevated backgrounds (`#141A24` → `#1A2332`)
+2. **Primary**: Brighter teal for visibility (`#2DD4BF`)
+3. **Shadows**: More subtle, darker rgba values
+4. **Text contrast**: Ensure 4.5:1 minimum ratio
+
+### Implementation
+
+- Toggle via `.dark` class on `<html>`
+- All tokens automatically adapt
+- Test all components in both modes
 
 ---
 
 ## Accessibility
-- Clear focus states on all interactive elements
-- Sufficient contrast ratios for all text
-- Semantic HTML structure throughout
-- Form labels and ARIA attributes
-- Keyboard navigation support
+
+### Contrast Requirements
+
+- **Normal text**: Minimum 4.5:1 ratio (WCAG AA)
+- **Large text**: Minimum 3:1 ratio
+- **UI components**: Minimum 3:1 ratio
+
+### Focus States
+
+```css
+*:focus-visible {
+  outline: none;
+  ring: 2px;
+  ring-color: hsl(var(--ring));
+  ring-offset: 2px;
+  ring-offset-color: hsl(var(--background));
+}
+```
+
+### Keyboard Navigation
+
+- All interactive elements must be focusable
+- Tab order should follow visual order
+- Escape closes modals and dropdowns
+
+---
+
+## Icons
+
+**Library**: Lucide React (primary), React Icons for brand logos
+
+### Common Icons
+
+| Action | Icon |
+|--------|------|
+| Search | `Search` |
+| Menu | `Menu` |
+| Close | `X` |
+| Add | `Plus` |
+| Flight | `Plane` |
+| Hotel | `Building2` |
+| Activity | `Compass` |
+| Heart | `Heart` |
+| User | `User` |
+| Settings | `Settings` |
+| Message | `MessageCircle` |
+
+---
+
+## Image Guidelines
+
+### Hero Images
+
+- Full-width, 80vh height
+- Apply `.hero-overlay` for text contrast
+- Use high-quality travel photography
+
+### Listing Images
+
+- Aspect ratio: `aspect-video` (16:9)
+- Apply gradient overlay for text on image
+- Use `object-cover` for consistency
+
+### Overlay Gradient
+
+```css
+.hero-overlay {
+  background: linear-gradient(
+    180deg,
+    rgba(11, 23, 38, 0.5) 0%,
+    rgba(11, 23, 38, 0.3) 50%,
+    rgba(11, 23, 38, 0.6) 100%
+  );
+}
+```
+
+---
+
+## Responsive Breakpoints
+
+| Breakpoint | Width | Usage |
+|------------|-------|-------|
+| `sm` | 640px | Tablets portrait |
+| `md` | 768px | Tablets landscape |
+| `lg` | 1024px | Small laptops |
+| `xl` | 1280px | Desktops |
+| `2xl` | 1536px | Large screens |
+
+### Grid Patterns
+
+- **Listings**: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3`
+- **Stats**: `grid-cols-2 lg:grid-cols-4`
+- **Features**: `lg:grid-cols-2`
+
+---
+
+## Quick Reference
+
+### Utility Classes
+
+| Class | Effect |
+|-------|--------|
+| `.card-hover` | Card lift + shadow on hover |
+| `.text-gradient` | Primary gradient text |
+| `.hero-overlay` | Dark overlay for hero images |
+| `.glass` | Frosted glass effect |
+| `.input-premium` | Enhanced input styling |
+| `.transition-premium` | 300ms all ease-out |
+
+### CSS Variables
+
+All design tokens are available as CSS custom properties:
+
+```css
+var(--primary)
+var(--background)
+var(--foreground)
+var(--border)
+var(--radius)
+var(--shadow-lg)
+/* etc. */
+```
