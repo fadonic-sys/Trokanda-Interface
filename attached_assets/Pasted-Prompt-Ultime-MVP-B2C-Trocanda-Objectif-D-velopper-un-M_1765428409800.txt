@@ -1,0 +1,74 @@
+Prompt Ultime MVP B2C – Trocanda
+Objectif : Développer un MVP B2C pour Trocanda, marketplace permettant aux utilisateurs de revendre ou acheter des billets d’avion, nuits d’hôtel et activités déjà payés mais non utilisés, avec un parcours simple, paiement sécurisé et notifications.
+1️⃣ Architecture globale
+Front-end mobile : iOS + Android (React Native / Flutter)
+Front-end web : responsive (React / Vue.js)
+Backend : Node.js / Python (Django / FastAPI)
+Base de données : PostgreSQL ou MongoDB
+API : REST pour communication front-back
+Paiement sécurisé : Stripe / PayPal / cartes bancaires
+Cloud scalable : AWS / GCP / Azure
+2️⃣ Modules fonctionnels
+A. Authentification & Profil
+Inscription / connexion : email + mot de passe + SMS OTP
+Option social login : Google, Apple
+Vérification identité (KYC simple)
+Gestion profil utilisateur : infos personnelles, moyens de paiement, historique transaction
+B. Dashboard utilisateur
+Voyages actifs
+Historique ventes / achats
+Suggestions voyages disponibles (IA simple ou filtrage)
+Indicateur de commissions / gains vendus
+C. Création annonce de revente
+Types de produit : billets avion, hôtel, activités
+Upload justificatif (PDF / QR code / confirmation)
+Fixer prix ou utiliser recommandation IA basée sur marché et demande
+Publication instantanée sur marketplace
+Calcul automatique des frais : 20% commission + 5% frais vendeur
+D. Recherche et achat
+Filtres : destination, date, type de voyage, prix
+Affichage prix total (commission + frais inclus)
+Paiement intégré sécurisé
+Confirmation automatique à l’acheteur et au vendeur
+Calcul automatique des 5% frais côté acheteur
+E. Transactions & finances
+Gestion commissions et frais service
+Génération facture PDF pour chaque transaction
+Transfert automatique des fonds vers le vendeur après validation
+Historique des transactions consultable
+F. Notifications & suivi
+Push / email : vente, achat, mise à jour statut
+Statuts : en attente, validé, terminé, litige
+Alertes administratives pour erreurs de paiement
+G. Messagerie interne
+Communication acheteur / vendeur sécurisée
+Historique des messages par transaction
+Possibilité d’ajouter images ou justificatifs simples
+H. Admin MVP
+Tableau de bord : suivi ventes, commissions, utilisateurs actifs
+Gestion litiges / support
+Dashboard analytics simplifié
+3️⃣ Workflow utilisateur – MVP
+Utilisateur s’inscrit → crée profil → ajoute moyen de paiement
+Création annonce : upload justificatif → fixe prix → publication
+Acheteur recherche voyage → filtre → sélection → paiement
+Transaction validée → commission calculée → fonds transférés → notifications
+Messagerie interne disponible pour questions ou litige
+4️⃣ Priorités MVP
+Parcours B2C complet et fonctionnel
+Paiement et commission automatique
+Notifications et messagerie
+UI/UX simple et mobile-first
+Backend scalable pour future intégration B2B ou API
+5️⃣ Livrables attendus
+Code front-end mobile + web fonctionnel
+Backend complet avec API et base de données
+UI/UX design simple et premium
+Prototype déployable pour tests utilisateurs
+6️⃣ Instructions techniques pour Claude 4
+Modulariser code front-end / back-end
+Priorité : simplicité, sécurité, scalabilité
+Commenter code pour faciliter maintenance future
+Utiliser architecture API-first
+Fournir schéma de base de données + diagramme simplifié des relations
+Fournir instructions pour déploiement cloud

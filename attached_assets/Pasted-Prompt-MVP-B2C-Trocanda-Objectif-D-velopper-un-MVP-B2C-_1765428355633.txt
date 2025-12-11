@@ -1,0 +1,62 @@
+Prompt MVP B2C – Trocanda
+Objectif : Développer un MVP B2C pour Trocanda, marketplace permettant aux utilisateurs de revendre ou acheter des billets d’avion, nuits d’hôtel et activités déjà payés mais non utilisés. L’application doit être mobile first, sécurisée, simple et scalable.
+1️⃣ Contexte général
+Nom : Trocanda
+Tagline : “Ton voyage ne se perd jamais”
+Public cible : voyageurs individuels frustrés par les billets non remboursables, les séjours non utilisés, ou cherchant des bons plans last-minute
+Modèle économique :
+20% commission plateforme
+5% frais de service côté vendeur + 5% côté acheteur
+Paiement intégré et sécurisé
+2️⃣ Fonctionnalités principales – B2C MVP
+Inscription / Connexion
+Email, mot de passe
+SMS OTP
+Social login optionnel (Google, Apple)
+Dashboard utilisateur
+Affichage des voyages actifs
+Historique des transactions
+Suggestions de voyages disponibles (IA simple ou filtrage)
+Créer une annonce de revente
+Billets avion, hôtel ou activité
+Upload justificatif (confirmation PDF / QR code)
+Option “recommandation de prix” (IA)
+Publication rapide sur la plateforme
+Recherche et achat
+Filtrage par destination, dates, type de voyage
+Affichage prix final avec commission incluse
+Paiement intégré sécurisé
+Transactions & commissions automatiques
+Calcul automatique 20% commission + 5% frais acheteur + 5% frais vendeur
+Génération automatique facture PDF
+Transfert des fonds vers vendeur après validation de la transaction
+Notifications & suivi
+Push / email pour vente, achat et mise à jour du statut
+Statut transaction : en attente, validé, terminé
+Messagerie interne simplifiée
+Communication entre acheteur et vendeur
+Gestion simple des questions ou clarifications
+3️⃣ Interface / UX
+Mobile first (iOS & Android)
+Web responsive
+Workflow simple : créer annonce / acheter en 3 clics max
+Design épuré et branding premium
+Code couleur : Trocanda (luxueux, confiance, moderne)
+4️⃣ Backend / Tech
+Langages recommandés : Node.js ou Python
+Base de données : PostgreSQL / MongoDB
+Cloud scalable (AWS, GCP ou équivalent)
+API REST pour futur B2B ou intégration OTA
+Sécurité : HTTPS, chiffrement des données, GDPR compliant
+Paiement : Stripe / PayPal / cartes bancaires
+5️⃣ Objectifs du MVP
+Permettre à un utilisateur de créer une annonce, la publier et recevoir une offre
+Permettre à un acheteur de rechercher et acheter un voyage avec paiement sécurisé
+Gestion automatique des commissions et génération de factures
+Notifications push/email pour toutes les étapes
+Messagerie interne pour échanges simples
+6️⃣ Livrables attendus
+Code front-end mobile (iOS + Android) et web
+Backend fonctionnel avec base de données et API
+UI/UX design simple, clair et mobile-first
+Prototype fonctionnel déployable pour tests utilisateurs
