@@ -1,38 +1,271 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  type User, type InsertUser, type UpsertUser,
+  type Listing, type InsertListing,
+  type Transaction, type InsertTransaction,
+  type Message, type InsertMessage,
+  type Favorite, type InsertFavorite,
+  users, listings, transactions, messages, favorites,
+  type ListingStatus, type TransactionStatus
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
+  getListings(filters?: {
+    type?: string;
+    destination?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    status?: ListingStatus;
+  }): Promise<Listing[]>;
+  getListing(id: string): Promise<Listing | undefined>;
+  getListingsBySeller(sellerId: string): Promise<Listing[]>;
+  createListing(listing: InsertListing): Promise<Listing>;
+  updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing | undefined>;
+  updateListingStatus(id: string, status: ListingStatus): Promise<Listing | undefined>;
+  deleteListing(id: string): Promise<boolean>;
+  
+  getTransaction(id: string): Promise<Transaction | undefined>;
+  getTransactionsByUser(userId: string): Promise<Transaction[]>;
+  getTransactionByListing(listingId: string): Promise<Transaction | undefined>;
+  createTransaction(transaction: InsertTransaction): Promise<Transaction>;
+  updateTransactionStatus(id: string, status: TransactionStatus): Promise<Transaction | undefined>;
+  
+  getMessages(userId: string, otherUserId: string, listingId?: string): Promise<Message[]>;
+  getConversations(userId: string): Promise<{userId: string; lastMessage: Message}[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  markMessagesAsRead(userId: string, senderId: string): Promise<void>;
+  
+  getFavorites(userId: string): Promise<Listing[]>;
+  addFavorite(userId: string, listingId: string): Promise<Favorite>;
+  removeFavorite(userId: string, listingId: string): Promise<boolean>;
+  isFavorite(userId: string, listingId: string): Promise<boolean>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async getListings(filters?: {
+    type?: string;
+    destination?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    status?: ListingStatus;
+  }): Promise<Listing[]> {
+    let query = db.select().from(listings);
+    
+    const conditions = [];
+    
+    if (filters?.status) {
+      conditions.push(eq(listings.status, filters.status));
+    } else {
+      conditions.push(eq(listings.status, "active"));
+    }
+    
+    if (filters?.type) {
+      conditions.push(eq(listings.type, filters.type as any));
+    }
+    
+    if (filters?.destination) {
+      conditions.push(ilike(listings.destination, `%${filters.destination}%`));
+    }
+    
+    if (filters?.minPrice) {
+      conditions.push(gte(listings.sellingPrice, filters.minPrice.toString()));
+    }
+    
+    if (filters?.maxPrice) {
+      conditions.push(lte(listings.sellingPrice, filters.maxPrice.toString()));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    return await query.orderBy(desc(listings.createdAt));
+  }
+
+  async getListing(id: string): Promise<Listing | undefined> {
+    const [listing] = await db.select().from(listings).where(eq(listings.id, id));
+    return listing;
+  }
+
+  async getListingsBySeller(sellerId: string): Promise<Listing[]> {
+    return await db.select().from(listings)
+      .where(eq(listings.sellerId, sellerId))
+      .orderBy(desc(listings.createdAt));
+  }
+
+  async createListing(insertListing: InsertListing): Promise<Listing> {
+    const { originalPrice, sellingPrice, ...rest } = insertListing;
+    const [listing] = await db.insert(listings).values({
+      ...rest,
+      originalPrice: String(originalPrice),
+      sellingPrice: String(sellingPrice),
+    } as any).returning();
+    return listing;
+  }
+
+  async updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing | undefined> {
+    const updateData: any = { ...updates };
+    if (updates.originalPrice) updateData.originalPrice = updates.originalPrice.toString();
+    if (updates.sellingPrice) updateData.sellingPrice = updates.sellingPrice.toString();
+    
+    const [listing] = await db.update(listings).set(updateData).where(eq(listings.id, id)).returning();
+    return listing;
+  }
+
+  async updateListingStatus(id: string, status: ListingStatus): Promise<Listing | undefined> {
+    const [listing] = await db.update(listings).set({ status }).where(eq(listings.id, id)).returning();
+    return listing;
+  }
+
+  async deleteListing(id: string): Promise<boolean> {
+    const result = await db.delete(listings).where(eq(listings.id, id));
+    return true;
+  }
+
+  async getTransaction(id: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.select().from(transactions).where(eq(transactions.id, id));
+    return transaction;
+  }
+
+  async getTransactionsByUser(userId: string): Promise<Transaction[]> {
+    return await db.select().from(transactions)
+      .where(or(eq(transactions.buyerId, userId), eq(transactions.sellerId, userId)))
+      .orderBy(desc(transactions.createdAt));
+  }
+
+  async getTransactionByListing(listingId: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.select().from(transactions).where(eq(transactions.listingId, listingId));
+    return transaction;
+  }
+
+  async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
+    const [transaction] = await db.insert(transactions).values(insertTransaction).returning();
+    return transaction;
+  }
+
+  async updateTransactionStatus(id: string, status: TransactionStatus): Promise<Transaction | undefined> {
+    const updateData: any = { status };
+    if (status === "completed") {
+      updateData.completedAt = new Date();
+    }
+    const [transaction] = await db.update(transactions).set(updateData).where(eq(transactions.id, id)).returning();
+    return transaction;
+  }
+
+  async getMessages(userId: string, otherUserId: string, listingId?: string): Promise<Message[]> {
+    const conditions = [
+      or(
+        and(eq(messages.senderId, userId), eq(messages.receiverId, otherUserId)),
+        and(eq(messages.senderId, otherUserId), eq(messages.receiverId, userId))
+      )
+    ];
+    
+    if (listingId) {
+      conditions.push(eq(messages.listingId, listingId));
+    }
+    
+    return await db.select().from(messages)
+      .where(and(...conditions))
+      .orderBy(asc(messages.createdAt));
+  }
+
+  async getConversations(userId: string): Promise<{userId: string; lastMessage: Message}[]> {
+    const allMessages = await db.select().from(messages)
+      .where(or(eq(messages.senderId, userId), eq(messages.receiverId, userId)))
+      .orderBy(desc(messages.createdAt));
+    
+    const conversationsMap = new Map<string, Message>();
+    
+    for (const message of allMessages) {
+      const otherUserId = message.senderId === userId ? message.receiverId : message.senderId;
+      if (!conversationsMap.has(otherUserId)) {
+        conversationsMap.set(otherUserId, message);
+      }
+    }
+    
+    return Array.from(conversationsMap.entries()).map(([otherUserId, lastMessage]) => ({
+      userId: otherUserId,
+      lastMessage,
+    }));
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const [message] = await db.insert(messages).values(insertMessage).returning();
+    return message;
+  }
+
+  async markMessagesAsRead(userId: string, senderId: string): Promise<void> {
+    await db.update(messages)
+      .set({ isRead: true })
+      .where(and(eq(messages.receiverId, userId), eq(messages.senderId, senderId)));
+  }
+
+  async getFavorites(userId: string): Promise<Listing[]> {
+    const userFavorites = await db.select().from(favorites).where(eq(favorites.userId, userId));
+    
+    if (userFavorites.length === 0) return [];
+    
+    const listingIds = userFavorites.map(f => f.listingId);
+    return await db.select().from(listings).where(inArray(listings.id, listingIds));
+  }
+
+  async addFavorite(userId: string, listingId: string): Promise<Favorite> {
+    const [favorite] = await db.insert(favorites).values({ userId, listingId }).returning();
+    return favorite;
+  }
+
+  async removeFavorite(userId: string, listingId: string): Promise<boolean> {
+    await db.delete(favorites).where(and(eq(favorites.userId, userId), eq(favorites.listingId, listingId)));
+    return true;
+  }
+
+  async isFavorite(userId: string, listingId: string): Promise<boolean> {
+    const [favorite] = await db.select().from(favorites)
+      .where(and(eq(favorites.userId, userId), eq(favorites.listingId, listingId)));
+    return !!favorite;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

@@ -1,16 +1,304 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { insertListingSchema, insertMessageSchema } from "@shared/schema";
+import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  await setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.get("/api/listings", async (req, res) => {
+    try {
+      const { type, destination, minPrice, maxPrice, status } = req.query;
+      const filters: any = {};
+      
+      if (type) filters.type = type as string;
+      if (destination) filters.destination = destination as string;
+      if (minPrice) filters.minPrice = parseFloat(minPrice as string);
+      if (maxPrice) filters.maxPrice = parseFloat(maxPrice as string);
+      if (status) filters.status = status as string;
+      
+      const listings = await storage.getListings(filters);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching listings:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  app.get("/api/listings/:id", async (req, res) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      const seller = await storage.getUser(listing.sellerId);
+      res.json({ ...listing, seller });
+    } catch (error) {
+      console.error("Error fetching listing:", error);
+      res.status(500).json({ message: "Failed to fetch listing" });
+    }
+  });
+
+  app.post("/api/listings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertListingSchema.parse({
+        ...req.body,
+        sellerId: userId,
+      });
+      
+      const listing = await storage.createListing(validatedData);
+      res.status(201).json(listing);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      console.error("Error creating listing:", error);
+      res.status(500).json({ message: "Failed to create listing" });
+    }
+  });
+
+  app.patch("/api/listings/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      if (listing.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const updated = await storage.updateListing(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating listing:", error);
+      res.status(500).json({ message: "Failed to update listing" });
+    }
+  });
+
+  app.delete("/api/listings/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      if (listing.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      await storage.deleteListing(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting listing:", error);
+      res.status(500).json({ message: "Failed to delete listing" });
+    }
+  });
+
+  app.get("/api/my-listings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listings = await storage.getListingsBySeller(userId);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching user listings:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  app.get("/api/transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transactions = await storage.getTransactionsByUser(userId);
+      
+      const transactionsWithDetails = await Promise.all(
+        transactions.map(async (t) => {
+          const listing = await storage.getListing(t.listingId);
+          const otherUserId = t.buyerId === userId ? t.sellerId : t.buyerId;
+          const otherUser = await storage.getUser(otherUserId);
+          return {
+            ...t,
+            listing,
+            otherUser,
+            isSeller: t.sellerId === userId,
+          };
+        })
+      );
+      
+      res.json(transactionsWithDetails);
+    } catch (error) {
+      console.error("Error fetching transactions:", error);
+      res.status(500).json({ message: "Failed to fetch transactions" });
+    }
+  });
+
+  app.get("/api/conversations", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const conversations = await storage.getConversations(userId);
+      
+      const conversationsWithDetails = await Promise.all(
+        conversations.map(async (c) => {
+          const user = await storage.getUser(c.userId);
+          let listing;
+          if (c.lastMessage.listingId) {
+            listing = await storage.getListing(c.lastMessage.listingId);
+          }
+          return {
+            user,
+            listing,
+            lastMessage: c.lastMessage,
+          };
+        })
+      );
+      
+      res.json(conversationsWithDetails);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.get("/api/messages/:userId", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user.claims.sub;
+      const otherUserId = req.params.userId;
+      const listingId = req.query.listingId as string | undefined;
+      
+      const messages = await storage.getMessages(currentUserId, otherUserId, listingId);
+      
+      await storage.markMessagesAsRead(currentUserId, otherUserId);
+      
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const senderId = req.user.claims.sub;
+      const validatedData = insertMessageSchema.parse({
+        ...req.body,
+        senderId,
+      });
+      
+      const message = await storage.createMessage(validatedData);
+      res.status(201).json(message);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      console.error("Error creating message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  app.get("/api/favorites", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const favorites = await storage.getFavorites(userId);
+      res.json(favorites);
+    } catch (error) {
+      console.error("Error fetching favorites:", error);
+      res.status(500).json({ message: "Failed to fetch favorites" });
+    }
+  });
+
+  app.post("/api/favorites/:listingId", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listingId = req.params.listingId;
+      
+      const isFavorite = await storage.isFavorite(userId, listingId);
+      if (isFavorite) {
+        return res.status(400).json({ message: "Already in favorites" });
+      }
+      
+      const favorite = await storage.addFavorite(userId, listingId);
+      res.status(201).json(favorite);
+    } catch (error) {
+      console.error("Error adding favorite:", error);
+      res.status(500).json({ message: "Failed to add favorite" });
+    }
+  });
+
+  app.delete("/api/favorites/:listingId", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listingId = req.params.listingId;
+      
+      await storage.removeFavorite(userId, listingId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error removing favorite:", error);
+      res.status(500).json({ message: "Failed to remove favorite" });
+    }
+  });
+
+  app.get("/api/favorites/:listingId/check", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listingId = req.params.listingId;
+      
+      const isFavorite = await storage.isFavorite(userId, listingId);
+      res.json({ isFavorite });
+    } catch (error) {
+      console.error("Error checking favorite:", error);
+      res.status(500).json({ message: "Failed to check favorite" });
+    }
+  });
+
+  app.get("/api/dashboard/stats", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const listings = await storage.getListingsBySeller(userId);
+      const transactions = await storage.getTransactionsByUser(userId);
+      
+      const activeListings = listings.filter(l => l.status === "active").length;
+      const totalSales = transactions
+        .filter(t => t.sellerId === userId && t.status === "completed")
+        .reduce((sum, t) => sum + parseFloat(t.amount || "0"), 0);
+      const totalPurchases = transactions
+        .filter(t => t.buyerId === userId && t.status === "completed")
+        .reduce((sum, t) => sum + parseFloat(t.amount || "0"), 0);
+      const pendingCount = transactions.filter(t => t.status === "pending").length;
+      
+      res.json({
+        activeListings,
+        totalSales,
+        totalPurchases,
+        pendingCount,
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
 
   return httpServer;
 }
