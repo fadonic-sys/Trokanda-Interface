@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, MapPin, Calendar, Plane, Building2, Compass, Shield, Zap, BadgePercent } from "lucide-react";
@@ -8,11 +8,20 @@ import { themeImages } from "@/lib/themeImages";
 export function HeroSection() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  
-  const heroImagePair = themeImages[0];
-  const heroImage = isDark ? heroImagePair.night : heroImagePair.day;
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentImageIndex((prev) => (prev + 1) % themeImages.length);
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const currentImagePair = themeImages[currentImageIndex];
+  const heroImage = isDark ? currentImagePair.night : currentImagePair.day;
 
   const travelTypes = [
     { id: "flight", label: "Vols", icon: Plane },
@@ -26,10 +35,19 @@ export function HeroSection() {
 
   return (
     <section className="relative min-h-[90vh] w-full overflow-hidden">
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-all duration-500"
-        style={{ backgroundImage: `url(${heroImage})` }}
-      />
+      {themeImages.map((pair, index) => {
+        const img = isDark ? pair.night : pair.day;
+        const isActive = index === currentImageIndex;
+        return (
+          <div
+            key={index}
+            className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-1000 ${
+              isActive ? "opacity-100" : "opacity-0"
+            }`}
+            style={{ backgroundImage: `url(${img})` }}
+          />
+        );
+      })}
       <div className="hero-overlay absolute inset-0" />
 
       <div className="relative z-10 flex min-h-[90vh] flex-col items-center justify-center px-4 text-center text-white">
