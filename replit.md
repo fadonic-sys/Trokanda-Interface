@@ -113,10 +113,12 @@ Core entities:
 
 ### December 2024 - Transaction Management System
 - **Transaction Detail Page** (`/transaction/:id`): Complete workflow visualization with role-based actions
-- **Document Upload/Download**: Sellers can upload transfer documents, buyers can download them
+- **Document Upload/Download**: Sellers can upload transfer documents in pending/escrowed status, buyers can download them
 - **Dispute System**: Either party can open disputes with reason and description
-- **Transaction Workflow**: pending → validated (seller confirms) → completed (buyer confirms, funds released)
-- **Automatic Fund Release**: Funds marked as released when buyer confirms receipt
+- **Enhanced Transaction Workflow**: pending → escrowed (payment confirmed) → transfer_declared (seller declares) → receipt_confirmed (buyer confirms with rating) → completed (funds released automatically)
+- **Status History Audit Trail**: Every status transition is logged in transactionStatusHistory table with timestamp, actor, and notes
+- **Automatic Fund Release**: Funds are released to seller's Stripe Connect account when buyer confirms receipt
+- **Buyer Rating System**: Buyers can rate transactions 1-5 stars with optional comments
 
 ### API Routes Available
 - `GET /api/listings` - Public listings with filters (type, destination, price range, status)
@@ -128,8 +130,9 @@ Core entities:
 - `GET /api/users/:id` - Public user profile
 - `GET /api/transactions` - User's transactions (auth required)
 - `GET /api/transactions/:id` - Transaction details with full info (auth required)
-- `PATCH /api/transactions/:id/validate` - Seller validates transfer
-- `PATCH /api/transactions/:id/complete` - Buyer confirms receipt (releases funds)
+- `POST /api/transactions/:id/declare-transfer` - Seller declares transfer with optional notes (seller only, from escrowed/pending)
+- `POST /api/transactions/:id/confirm-receipt` - Buyer confirms receipt with rating (buyer only, from transfer_declared)
+- `GET /api/transactions/:id/status-history` - Get full status history audit trail
 - `POST /api/transactions/:id/upload-document` - Upload transfer document (seller only)
 - `GET /api/transactions/:id/document/:filename` - Download transfer document
 - `POST /api/transactions/:id/dispute` - Create dispute (either party)
