@@ -1002,16 +1002,30 @@ export async function registerRoutes(
   // Get dispute statistics (ADMIN)
   app.get("/api/admin/disputes/stats", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
-      const stats = await storage.getDisputeStats();
+      const { period } = req.query;
+      const periodDays = period ? parseInt(period as string) : 30;
+      
+      const stats = await storage.getDisputeStats(periodDays);
       res.json({
+        period: `${periodDays} jours`,
         overview: {
+          total_disputes: stats.openDisputes + stats.investigating + stats.resolved,
           open_disputes: stats.openDisputes,
           investigating: stats.investigating,
           resolved: stats.resolved,
-          avg_resolution_hours: stats.avgResolutionHours,
-          dispute_rate_pct: stats.disputeRatePct.toFixed(2),
+          resolved_buyer: stats.resolvedBuyer,
+          resolved_seller: stats.resolvedSeller,
+          resolved_partial: stats.resolvedPartial,
+          avg_resolution_hours: stats.avgResolutionHours ? parseFloat(stats.avgResolutionHours.toFixed(1)) : null,
+          dispute_rate_pct: parseFloat(stats.disputeRatePct.toFixed(2)),
           total_refunded: stats.totalRefunded,
         },
+        byReason: stats.byReason.map(r => ({
+          reason: r.reason,
+          count: r.count,
+          percentage: parseFloat(r.percentage.toFixed(1)),
+        })),
+        timeline: stats.timeline,
       });
     } catch (error) {
       console.error("Error fetching dispute stats:", error);
@@ -1110,6 +1124,17 @@ export async function registerRoutes(
         isAdminMessage: true,
       });
 
+      // Audit log
+      await storage.createAuditLog({
+        adminId: userId,
+        action: "dispute_message_added",
+        targetType: "dispute",
+        targetId: req.params.id,
+        details: { messageId: created.id, hasAttachments: !!(attachments?.length) },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
       const sender = await storage.getUser(userId);
 
       res.json({
@@ -1150,6 +1175,17 @@ export async function registerRoutes(
         senderId: userId,
         message: notes || `Statut changé à: ${status}`,
         isAdminMessage: true,
+      });
+
+      // Audit log
+      await storage.createAuditLog({
+        adminId: userId,
+        action: "dispute_status_updated",
+        targetType: "dispute",
+        targetId: req.params.id,
+        details: { previousStatus: dispute.status, newStatus: status, notes },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
       });
 
       res.json({
@@ -1279,6 +1315,24 @@ export async function registerRoutes(
         senderId: userId,
         message: `Litige résolu: ${resolution}. ${refundType !== "none" ? `Remboursement: ${actualRefundAmount}€` : "Aucun remboursement."}${resolutionNotes ? ` Notes: ${resolutionNotes}` : ""}`,
         isAdminMessage: true,
+      });
+
+      // Audit log
+      await storage.createAuditLog({
+        adminId: userId,
+        action: "dispute_resolved",
+        targetType: "dispute",
+        targetId: req.params.id,
+        details: { 
+          resolution, 
+          refundType, 
+          refundAmount: actualRefundAmount,
+          stripeRefundId,
+          transactionId: transaction.id,
+          resolutionNotes,
+        },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
       });
 
       res.json({

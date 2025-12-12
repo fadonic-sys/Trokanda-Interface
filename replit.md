@@ -170,9 +170,16 @@ Core entities:
 - **Dashboard Integration**: Admin users see admin section in Dashboard > Settings with link to dispute management
 - **Admin API Routes**:
   - `GET /api/admin/check` - Check if current user is admin
-  - `GET /api/admin/disputes` - List disputes with filters and pagination
-  - `GET /api/admin/disputes/stats` - Dispute statistics (open, investigating, resolved, refunds)
+  - `GET /api/admin/disputes` - List disputes with filters, pagination, and hoursOpen calculation
+  - `GET /api/admin/disputes/stats?period=30` - Enhanced stats with period filtering, byReason breakdown, timeline data
   - `GET /api/admin/disputes/:id` - Full dispute details with transaction, users, messages, history
-  - `POST /api/admin/disputes/:id/messages` - Add admin message to dispute
-  - `PATCH /api/admin/disputes/:id/status` - Update dispute status
-  - `POST /api/admin/disputes/:id/resolve` - Resolve dispute with optional refund
+  - `POST /api/admin/disputes/:id/messages` - Add admin message to dispute (with audit log)
+  - `PATCH /api/admin/disputes/:id/status` - Update dispute status (with audit log)
+  - `POST /api/admin/disputes/:id/resolve` - Resolve dispute with optional refund (with audit log)
+
+### December 2024 - A3 Advanced Dispute Analytics
+- **Enhanced Stats API**: Period parameter (default 30 days), byReason breakdown, timeline data for trends
+- **Resolution Metrics**: Breakdown by resolved_buyer, resolved_seller, resolved_partial
+- **Urgency Indicators**: Badges based on hours open (Critique > 72h, Urgent > 48h, Prioritaire > 24h)
+- **Admin Audit Logging**: All admin actions logged to admin_audit_log table with adminId, action, targetType, targetId, details, ipAddress, userAgent
+- **Frontend Enhancements**: Enhanced stats cards, reason breakdown display, urgency badges on dispute list

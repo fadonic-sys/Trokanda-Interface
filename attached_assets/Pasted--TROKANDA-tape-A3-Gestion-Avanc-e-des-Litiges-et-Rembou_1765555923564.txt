@@ -1,0 +1,483 @@
+🛡️ TROKANDA - Étape A3 : Gestion Avancée des Litiges et Remboursements
+📋 Vue d'ensemble
+L'étape A3 fournit une interface admin complète pour gérer les litiges, effectuer des remboursements via Stripe, et suivre toutes les métriques de satisfaction. C'est l'outil central pour maintenir la confiance et résoudre les conflits.
+
+🎯 Fonctionnalités Principales
+✅ Interface Admin
+
+Dashboard centralisé avec métriques en temps réel
+Liste des litiges avec filtres et pagination
+Vue détaillée de chaque litige
+Historique complet des conversations
+Statistiques et analytics
+
+💰 Système de Remboursement
+
+Remboursement intégral (100% à l'acheteur)
+Remboursement partiel (montant négocié)
+Remboursement vendeur-frais (vendeur garde tout sauf 25%)
+Aucun remboursement (résolution en faveur vendeur)
+Intégration Stripe automatique
+
+📊 Métriques & Reporting
+
+Taux de litiges
+Temps moyen de résolution
+Répartition par motif
+Montants remboursés
+Évolution temporelle
+
+
+🔧 Architecture Technique
+Backend - Fichiers
+backend/
+├── disputeManagement.js       # Logique principale
+├── routes/
+│   └── admin.js               # Routes admin
+├── middleware/
+│   └── adminAuth.js           # Authentification admin
+└── utils/
+    └── refundHandler.js       # Gestion remboursements Stripe
+Frontend - Composants
+frontend/
+├── components/
+│   └── admin/
+│       ├── AdminDisputeDashboard.jsx
+│       ├── DisputeCard.jsx
+│       ├── DisputeDetailModal.jsx
+│       └── ResolveDisputeForm.jsx
+└── pages/
+    └── admin/
+        ├── dashboard.jsx
+        └── disputes/
+            └── [id].jsx
+
+🚀 Installation & Configuration
+1. Backend Setup
+bash# Copier les fichiers
+cp disputeManagement.js backend/
+cp routes/admin.js backend/routes/
+
+# Intégrer dans server.js
+javascript// Dans server.js
+const adminRoutes = require('./routes/admin');
+
+// Routes admin
+app.use('/api/admin', adminRoutes);
+2. Base de Données
+Les tables nécessaires ont déjà été créées à l'étape A2 :
+
+✅ disputes
+✅ dispute_messages
+✅ transaction_status_history
+
+Vérifier avec :
+sqlSELECT table_name FROM information_schema.tables 
+WHERE table_schema = 'public' 
+AND table_name IN ('disputes', 'dispute_messages');
+3. Frontend Setup
+bash# Copier le composant
+cp AdminDisputeDashboard.jsx frontend/components/admin/
+
+# Créer la page admin
+mkdir -p frontend/pages/admin
+javascript// pages/admin/disputes.jsx
+import AdminDisputeDashboard from '@/components/admin/AdminDisputeDashboard';
+
+export default function AdminDisputesPage() {
+  return <AdminDisputeDashboard />;
+}
+4. Configuration Stripe
+Aucune configuration supplémentaire nécessaire - utilise les clés existantes.
+
+📖 Guide d'Utilisation Admin
+Accéder au Dashboard
+URL: https://votre-domaine.com/admin/disputes
+Auth: Token admin requis
+Workflow de Résolution
+1. Réception du Litige
+📧 Alerte email reçue
+🔔 Notification in-app
+📊 Apparaît dans dashboard avec badge "🚨 Urgent"
+2. Investigation (Status: investigating)
+javascript// Actions disponibles:
+- Lire description acheteur
+- Voir historique transaction
+- Contacter les parties via messages
+- Demander preuves supplémentaires
+3. Communication
+💬 Messages bidirectionnels
+📧 Emails automatiques aux parties
+📎 Pièces jointes supportées
+4. Décision
+Choisir la résolution:
+├─ En faveur acheteur → Remboursement
+├─ En faveur vendeur → Pas de remboursement
+└─ Partielle → Négociation
+5. Exécution
+javascriptPOST /api/admin/disputes/:id/resolve
+{
+  "resolution": "resolved_buyer",
+  "refundType": "full",
+  "resolutionNotes": "Preuves montrent que..."
+}
+
+→ Remboursement Stripe automatique
+→ Mise à jour statuts
+→ Notifications envoyées
+→ Historique enregistré
+
+💳 Types de Remboursement Détaillés
+1. Remboursement Intégral (full)
+Cas d'usage: Fraude avérée, réservation invalide
+Exemple (100€):
+Acheteur a payé: 105€ (100€ + 5€ frais)
+Remboursement: 105€ → Acheteur
+Stripe frais: ~3€ (non récupérable)
+Perte plateforme: 28€ (25€ revenus + 3€ frais Stripe)
+Code:
+javascript{
+  refundType: "full",
+  refundAmount: null // Calculé automatiquement
+}
+2. Remboursement Partiel (partial)
+Cas d'usage: Problème mineur, négociation
+Exemple (50€ remboursé sur 105€):
+Acheteur a payé: 105€
+Remboursement: 50€ → Acheteur
+Vendeur reçoit: 30€ (75€ - 20€ ajusté)
+Plateforme garde: 25€
+Code:
+javascript{
+  refundType: "partial",
+  refundAmount: 50.00
+}
+3. Vendeur-Frais (seller_fee)
+Cas d'usage: Erreur mineure acheteur, vendeur innocent
+Exemple:
+Acheteur a payé: 105€
+Remboursement: 26.25€ (25%) → Acheteur
+Vendeur reçoit: 75€ (montant normal)
+Plateforme: Perd sa commission (25€ - 26.25€ = -1.25€)
+Code:
+javascript{
+  refundType: "seller_fee",
+  refundAmount: null // 25% du total
+}
+4. Aucun Remboursement (none)
+Cas d'usage: Litige infondé, acheteur de mauvaise foi
+Exemple:
+Acheteur a payé: 105€
+Remboursement: 0€
+Vendeur reçoit: 75€
+Plateforme garde: 25€
+Transaction finalisée normalement
+Code:
+javascript{
+  refundType: "none"
+}
+
+📊 API Endpoints Admin
+Liste des Litiges
+httpGET /api/admin/disputes
+Authorization: x-admin-token: <token>
+
+Query params:
+  - status: open|investigating|resolved_buyer|resolved_seller
+  - dateFrom: 2024-12-01
+  - dateTo: 2024-12-31
+  - page: 1
+  - limit: 20
+  - sortBy: created_at|hours_open
+  - order: DESC|ASC
+Réponse:
+json{
+  "disputes": [
+    {
+      "id": 42,
+      "statut": "open",
+      "reason": "transfert_non_effectue",
+      "hours_open": 15.5,
+      "transaction_id": 123,
+      "montant_total": 105.00,
+      "annonce_titre": "Hôtel Paris",
+      "acheteur_nom": "Marie Martin",
+      "vendeur_nom": "Jean Dupont"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5,
+    "totalPages": 1
+  }
+}
+Détails d'un Litige
+httpGET /api/admin/disputes/:id
+Authorization: x-admin-token: <token>
+Réponse:
+json{
+  "dispute": {
+    "id": 42,
+    "statut": "investigating",
+    "reason": "transfert_non_effectue",
+    "description": "Le vendeur n'a pas effectué...",
+    "evidence": ["url1", "url2"],
+    "transaction_id": 123,
+    "montant_total": 105.00,
+    "acheteur_email": "marie@example.com",
+    "vendeur_email": "jean@example.com"
+  },
+  "messages": [
+    {
+      "id": 1,
+      "sender_name": "Admin Support",
+      "message": "Nous examinons votre cas...",
+      "is_admin_message": true,
+      "created_at": "2024-12-12T10:00:00Z"
+    }
+  ],
+  "transactionHistory": [...]
+}
+Ajouter un Message
+httpPOST /api/admin/disputes/:id/messages
+Authorization: x-admin-token: <token>
+Content-Type: application/json
+
+{
+  "message": "Nous avons contacté le prestataire...",
+  "attachments": ["url1", "url2"]
+}
+Changer le Statut
+httpPATCH /api/admin/disputes/:id/status
+Authorization: x-admin-token: <token>
+Content-Type: application/json
+
+{
+  "status": "investigating",
+  "notes": "Mise en investigation suite à..."
+}
+Résoudre avec Remboursement
+httpPOST /api/admin/disputes/:id/resolve
+Authorization: x-admin-token: <token>
+Content-Type: application/json
+
+{
+  "resolution": "resolved_buyer",
+  "refundType": "full",
+  "refundAmount": null,
+  "resolutionNotes": "Après investigation complète, il s'avère que le vendeur n'a pas effectué le transfert comme promis. Preuves fournies par l'acheteur confirmées par le prestataire."
+}
+Réponse succès:
+json{
+  "success": true,
+  "dispute": {
+    "id": 42,
+    "status": "resolved_buyer",
+    "refund": {
+      "success": true,
+      "refundId": "re_1234567890",
+      "amount": 105.00,
+      "status": "succeeded"
+    }
+  },
+  "message": "Litige résolu avec succès"
+}
+Statistiques
+httpGET /api/admin/disputes/stats?period=30
+Authorization: x-admin-token: <token>
+Réponse:
+json{
+  "period": "30 jours",
+  "overview": {
+    "total_disputes": 15,
+    "open_disputes": 3,
+    "investigating": 2,
+    "resolved": 10,
+    "resolved_buyer": 6,
+    "resolved_seller": 4,
+    "avg_resolution_hours": 36.5,
+    "total_refunded": 520.00,
+    "dispute_rate_pct": 2.1
+  },
+  "byReason": [
+    {
+      "reason": "transfert_non_effectue",
+      "count": 8,
+      "percentage": 53.3
+    }
+  ],
+  "timeline": [
+    {
+      "date": "2024-12-12",
+      "disputes_opened": 2,
+      "disputes_resolved": 1
+    }
+  ]
+}
+
+🔐 Sécurité Admin
+Authentification
+javascript// Middleware simple (développement)
+function requireAdmin(req, res, next) {
+  const token = req.headers['x-admin-token'];
+  
+  if (!token) {
+    return res.status(401).json({ error: 'Non autorisé' });
+  }
+  
+  // Vérifier le token (JWT, DB, etc.)
+  // ...
+  
+  next();
+}
+Recommandations Production
+
+JWT avec expiration courte (15 minutes)
+Refresh tokens pour sessions longues
+2FA obligatoire pour actions critiques
+IP Whitelisting pour accès admin
+Logging exhaustif de toutes les actions
+Rate limiting strict sur routes admin
+
+javascript// Exemple rate limiting
+const rateLimit = require('express-rate-limit');
+
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // 100 requêtes max
+  message: 'Trop de requêtes admin'
+});
+
+app.use('/api/admin', adminLimiter);
+Audit Log
+javascript// Logger toutes les actions admin
+async function logAdminAction(userId, action, details) {
+  await pool.query(
+    `INSERT INTO admin_audit_log 
+     (admin_id, action, details, ip_address, user_agent, created_at)
+     VALUES ($1, $2, $3, $4, $5, NOW())`,
+    [userId, action, JSON.stringify(details), req.ip, req.headers['user-agent']]
+  );
+}
+
+📈 Métriques & KPIs
+Indicateurs Clés
+1. Taux de Litiges
+sqlSELECT 
+  COUNT(DISTINCT d.id) * 100.0 / COUNT(DISTINCT t.id) as taux_litige_pct
+FROM transactions t
+LEFT JOIN disputes d ON t.id = d.transaction_id
+WHERE t.created_at > NOW() - INTERVAL '30 days';
+
+✅ Cible: < 2%
+⚠️ Alerte: > 5%
+🚨 Critique: > 10%
+
+2. Temps de Résolution
+sqlSELECT 
+  AVG(EXTRACT(EPOCH FROM (resolved_at - created_at))/3600) as avg_hours
+FROM disputes
+WHERE resolved_at IS NOT NULL
+  AND created_at > NOW() - INTERVAL '30 days';
+
+✅ Cible: < 24h
+⚠️ Alerte: > 48h
+🚨 Critique: > 72h
+
+3. Taux de Résolution Acheteur vs Vendeur
+sqlSELECT 
+  COUNT(CASE WHEN statut = 'resolved_buyer' THEN 1 END) as acheteur,
+  COUNT(CASE WHEN statut = 'resolved_seller' THEN 1 END) as vendeur,
+  COUNT(CASE WHEN statut = 'resolved_partial' THEN 1 END) as partiel
+FROM disputes
+WHERE resolved_at IS NOT NULL;
+
+Équilibre sain: 60% acheteur / 30% vendeur / 10% partiel
+Si déséquilibré: Revoir processus de vérification
+
+4. Coût des Litiges
+sqlSELECT 
+  SUM(refund_amount) as total_refunded,
+  AVG(refund_amount) as avg_refund
+FROM disputes
+WHERE refund_issued = true
+  AND created_at > NOW() - INTERVAL '30 days';
+
+🧪 Tests A3
+Test du Workflow Complet
+javascriptdescribe('Admin Dispute Resolution A3', () => {
+  let admin, dispute;
+  
+  beforeEach(async () => {
+    admin = await createAdminUser();
+    dispute = await createTestDispute({ status: 'open' });
+  });
+  
+  test('Admin peut lister les litiges', async () => {
+    const res = await request(app)
+      .get('/api/admin/disputes')
+      .set('x-admin-token', admin.token);
+      
+    expect(res.status).toBe(200);
+    expect(res.body.disputes).toBeInstanceOf(Array);
+  });
+  
+  test('Admin peut ajouter un message', async () => {
+    const res = await request(app)
+      .post(`/api/admin/disputes/${dispute.id}/messages`)
+      .set('x-admin-token', admin.token)
+      .send({ message: 'Test message from admin' });
+      
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+  });
+  
+  test('Résolution avec remboursement intégral', async () => {
+    const res = await request(app)
+      .post(`/api/admin/disputes/${dispute.id}/resolve`)
+      .set('x-admin-token', admin.token)
+      .send({
+        resolution: 'resolved_buyer',
+        refundType: 'full',
+        resolutionNotes: 'Test notes avec au moins 20 caractères'
+      });
+      
+    expect(res.status).toBe(200);
+    expect(res.body.dispute.refund.success).toBe(true);
+    
+    // Vérifier en DB
+    const updated = await getDispute(dispute.id);
+    expect(updated.statut).toBe('resolved_buyer');
+    expect(updated.refund_issued).toBe(true);
+  });
+  
+  test('Remboursement partiel avec montant custom', async () => {
+    const res = await request(app)
+      .post(`/api/admin/disputes/${dispute.id}/resolve`)
+      .set('x-admin-token', admin.token)
+      .send({
+        resolution: 'resolved_partial',
+        refundType: 'partial',
+        refundAmount: 50.00,
+        resolutionNotes: 'Résolution partielle négociée'
+      });
+      
+    expect(res.status).toBe(200);
+    expect(res.body.dispute.refund.amount).toBe(50.00);
+  });
+  
+  test('Résolution sans remboursement', async () => {
+    const res = await request(app)
+      .post(`/api/admin/disputes/${dispute.id}/resolve`)
+      .set('x-admin-token', admin.token)
+      .send({
+        resolution: 'resolved_seller',
+        refundType: 'none',
+        resolutionNotes: 'Litige infondé après investigation'
+      });
+      
+    expect(res.status).toBe(200);
+    expect(res.body.dispute.refund).toBeUndefined();
+  });
+});

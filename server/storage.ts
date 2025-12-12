@@ -7,7 +7,8 @@ import {
   type Dispute, type InsertDispute,
   type DisputeMessage, type InsertDisputeMessage,
   type TransactionStatusHistory, type InsertTransactionStatusHistory,
-  users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory,
+  type AdminAuditLog, type InsertAdminAuditLog,
+  users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
   type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType
 } from "@shared/schema";
 import { db } from "./db";
@@ -507,20 +508,37 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async getDisputeStats(): Promise<{
+  async getDisputeStats(periodDays?: number): Promise<{
     openDisputes: number;
     investigating: number;
     resolved: number;
+    resolvedBuyer: number;
+    resolvedSeller: number;
+    resolvedPartial: number;
     avgResolutionHours: number | null;
     disputeRatePct: number;
     totalRefunded: string;
+    byReason: { reason: string; count: number; percentage: number }[];
+    timeline: { date: string; disputesOpened: number; disputesResolved: number }[];
   }> {
     const allDisputes = await db.select().from(disputes);
     const allTransactions = await db.select().from(transactions);
+    
+    // Filter by period if specified
+    const cutoffDate = periodDays ? new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000) : null;
+    const periodDisputes = cutoffDate 
+      ? allDisputes.filter(d => new Date(d.createdAt) >= cutoffDate)
+      : allDisputes;
+    const periodTransactions = cutoffDate
+      ? allTransactions.filter(t => new Date(t.createdAt) >= cutoffDate)
+      : allTransactions;
 
-    const openDisputes = allDisputes.filter(d => d.status === 'open').length;
-    const investigating = allDisputes.filter(d => d.status === 'investigating' || d.status === 'awaiting_info').length;
-    const resolvedDisputes = allDisputes.filter(d => 
+    const openDisputes = periodDisputes.filter(d => d.status === 'open').length;
+    const investigating = periodDisputes.filter(d => d.status === 'investigating' || d.status === 'awaiting_info').length;
+    const resolvedBuyer = periodDisputes.filter(d => d.status === 'resolved_buyer').length;
+    const resolvedSeller = periodDisputes.filter(d => d.status === 'resolved_seller').length;
+    const resolvedPartial = periodDisputes.filter(d => d.status === 'resolved_partial').length;
+    const resolvedDisputes = periodDisputes.filter(d => 
       d.status === 'resolved_buyer' || d.status === 'resolved_seller' || d.status === 'resolved_partial' || d.status === 'closed'
     );
     const resolved = resolvedDisputes.length;
@@ -538,24 +556,93 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Dispute rate as percentage of total transactions
-    const disputeRatePct = allTransactions.length > 0 
-      ? (allDisputes.length / allTransactions.length) * 100 
+    const disputeRatePct = periodTransactions.length > 0 
+      ? (periodDisputes.length / periodTransactions.length) * 100 
       : 0;
 
     // Total refunded amount
-    const totalRefunded = allDisputes
+    const totalRefunded = periodDisputes
       .filter(d => d.refundAmount)
       .reduce((sum, d) => sum + parseFloat(d.refundAmount || '0'), 0)
       .toFixed(2);
+
+    // Breakdown by reason
+    const reasonCounts: Record<string, number> = {};
+    periodDisputes.forEach(d => {
+      const reason = d.reason || 'unknown';
+      reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+    });
+    const byReason = Object.entries(reasonCounts).map(([reason, count]) => ({
+      reason,
+      count,
+      percentage: periodDisputes.length > 0 ? (count / periodDisputes.length) * 100 : 0
+    })).sort((a, b) => b.count - a.count);
+
+    // Timeline data (last 30 days or period)
+    const days = periodDays || 30;
+    const timeline: { date: string; disputesOpened: number; disputesResolved: number }[] = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toISOString().split('T')[0];
+      
+      const opened = allDisputes.filter(d => 
+        new Date(d.createdAt).toISOString().split('T')[0] === dateStr
+      ).length;
+      
+      const closed = allDisputes.filter(d => 
+        d.resolvedAt && new Date(d.resolvedAt).toISOString().split('T')[0] === dateStr
+      ).length;
+      
+      timeline.push({ date: dateStr, disputesOpened: opened, disputesResolved: closed });
+    }
 
     return {
       openDisputes,
       investigating,
       resolved,
+      resolvedBuyer,
+      resolvedSeller,
+      resolvedPartial,
       avgResolutionHours,
       disputeRatePct,
       totalRefunded,
+      byReason,
+      timeline,
     };
+  }
+
+  // Calculate hours since dispute was opened
+  calculateHoursOpen(createdAt: Date): number {
+    return (Date.now() - new Date(createdAt).getTime()) / (1000 * 60 * 60);
+  }
+
+  // Admin audit log methods
+  async createAuditLog(log: InsertAdminAuditLog): Promise<AdminAuditLog> {
+    const [created] = await db.insert(adminAuditLog).values(log).returning();
+    return created;
+  }
+
+  async getAuditLogs(filters?: { 
+    adminId?: string; 
+    targetType?: string; 
+    targetId?: string;
+    limit?: number;
+  }): Promise<AdminAuditLog[]> {
+    let query = db.select().from(adminAuditLog);
+    
+    if (filters?.adminId) {
+      query = query.where(eq(adminAuditLog.adminId, filters.adminId)) as any;
+    }
+    if (filters?.targetType) {
+      query = query.where(eq(adminAuditLog.targetType, filters.targetType)) as any;
+    }
+    if (filters?.targetId) {
+      query = query.where(eq(adminAuditLog.targetId, filters.targetId)) as any;
+    }
+
+    const results = await query.orderBy(desc(adminAuditLog.createdAt));
+    return filters?.limit ? results.slice(0, filters.limit) : results;
   }
 }
 

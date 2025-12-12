@@ -54,15 +54,39 @@ const refundTypeLabels: Record<string, string> = {
 };
 
 interface DisputeStats {
+  period: string;
   overview: {
+    total_disputes: number;
     open_disputes: number;
     investigating: number;
     resolved: number;
+    resolved_buyer: number;
+    resolved_seller: number;
+    resolved_partial: number;
     avg_resolution_hours: number | null;
-    dispute_rate_pct: string;
+    dispute_rate_pct: number;
     total_refunded: string;
   };
+  byReason: Array<{ reason: string; count: number; percentage: number }>;
+  timeline: Array<{ date: string; disputesOpened: number; disputesResolved: number }>;
 }
+
+const reasonLabels: Record<string, string> = {
+  transfert_non_effectue: "Transfert non effectué",
+  reservation_invalide: "Réservation invalide",
+  annonce_trompeuse: "Annonce trompeuse",
+  non_conformite: "Non-conformité",
+  fraude: "Fraude suspectée",
+  autre: "Autre",
+  unknown: "Non spécifié",
+};
+
+const getUrgencyBadge = (hoursOpen: number) => {
+  if (hoursOpen > 72) return { label: "Critique", color: "bg-red-500 text-white" };
+  if (hoursOpen > 48) return { label: "Urgent", color: "bg-orange-500 text-white" };
+  if (hoursOpen > 24) return { label: "Prioritaire", color: "bg-yellow-500 text-black" };
+  return null;
+};
 
 interface EnrichedDispute {
   id: string;
@@ -242,18 +266,26 @@ export default function AdminDisputes() {
             <div className="text-2xl font-bold" data-testid="stat-open-disputes">
               {statsLoading ? "-" : stats?.overview.open_disputes || 0}
             </div>
+            <p className="text-xs text-muted-foreground">
+              + {stats?.overview.investigating || 0} en investigation
+            </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-            <CardTitle className="text-sm font-medium">En Investigation</CardTitle>
-            <Search className="h-4 w-4 text-yellow-500" />
+            <CardTitle className="text-sm font-medium">Temps de Résolution</CardTitle>
+            <Clock className="h-4 w-4 text-yellow-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="stat-investigating">
-              {statsLoading ? "-" : stats?.overview.investigating || 0}
+            <div className="text-2xl font-bold" data-testid="stat-avg-resolution">
+              {statsLoading ? "-" : stats?.overview?.avg_resolution_hours !== null && stats?.overview?.avg_resolution_hours !== undefined
+                ? `${stats.overview.avg_resolution_hours}h` 
+                : "N/A"}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Temps moyen de résolution
+            </p>
           </CardContent>
         </Card>
 
@@ -266,6 +298,9 @@ export default function AdminDisputes() {
             <div className="text-2xl font-bold" data-testid="stat-resolved">
               {statsLoading ? "-" : stats?.overview.resolved || 0}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Acheteur: {stats?.overview.resolved_buyer || 0} | Vendeur: {stats?.overview.resolved_seller || 0}
+            </p>
           </CardContent>
         </Card>
 
@@ -279,11 +314,32 @@ export default function AdminDisputes() {
               {statsLoading ? "-" : `${stats?.overview.total_refunded || "0.00"}€`}
             </div>
             <p className="text-xs text-muted-foreground">
-              Taux: {stats?.overview.dispute_rate_pct || "0"}%
+              Taux de litiges: {stats?.overview.dispute_rate_pct || "0"}%
             </p>
           </CardContent>
         </Card>
       </div>
+
+      {stats?.byReason && stats.byReason.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Répartition par motif</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {stats.byReason.map((item) => (
+                <Badge 
+                  key={item.reason} 
+                  variant="secondary" 
+                  className="text-xs"
+                >
+                  {reasonLabels[item.reason] || item.reason}: {item.count} ({item.percentage}%)
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -335,6 +391,8 @@ export default function AdminDisputes() {
               {filteredDisputes.map((dispute) => {
                 const statusInfo = statusConfig[dispute.status] || statusConfig.open;
                 const StatusIcon = statusInfo.icon;
+                const urgency = getUrgencyBadge(dispute.hoursOpen);
+                const isActiveDispute = ["open", "investigating", "awaiting_info"].includes(dispute.status);
                 return (
                   <div
                     key={dispute.id}
@@ -348,16 +406,23 @@ export default function AdminDisputes() {
                           <StatusIcon className="h-3 w-3 mr-1" />
                           {statusInfo.label}
                         </Badge>
-                        {dispute.hoursOpen > 48 && dispute.status === "open" && (
-                          <Badge variant="destructive" className="text-xs">Urgent</Badge>
+                        {urgency && isActiveDispute && (
+                          <Badge className={urgency.color}>{urgency.label}</Badge>
                         )}
                       </div>
                       <h4 className="font-medium mt-2 truncate">{dispute.listing?.title || "Annonce inconnue"}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">{dispute.reason}</p>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {reasonLabels[dispute.reason] || dispute.reason}
+                      </p>
+                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground flex-wrap">
                         <span>Acheteur: {dispute.buyer?.name || "?"}</span>
                         <span>Vendeur: {dispute.seller?.name || "?"}</span>
                         <span>Montant: {dispute.transaction?.amount || "?"}€</span>
+                        {isActiveDispute && (
+                          <span className="text-muted-foreground/70">
+                            Ouvert depuis {Math.round(dispute.hoursOpen)}h
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="text-right text-sm text-muted-foreground shrink-0">
