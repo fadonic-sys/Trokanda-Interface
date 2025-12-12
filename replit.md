@@ -111,6 +111,13 @@ Core entities:
 - **CreateListingForm**: Multi-step form that submits to `/api/listings` with validation
 - **ListingCard/TransactionCard**: Updated TypeScript types to support new status fields
 
+### December 2024 - Transaction Management System
+- **Transaction Detail Page** (`/transaction/:id`): Complete workflow visualization with role-based actions
+- **Document Upload/Download**: Sellers can upload transfer documents, buyers can download them
+- **Dispute System**: Either party can open disputes with reason and description
+- **Transaction Workflow**: pending → validated (seller confirms) → completed (buyer confirms, funds released)
+- **Automatic Fund Release**: Funds marked as released when buyer confirms receipt
+
 ### API Routes Available
 - `GET /api/listings` - Public listings with filters (type, destination, price range, status)
 - `GET /api/listings/:id` - Single listing with seller info
@@ -120,9 +127,13 @@ Core entities:
 - `GET /api/my-listings` - User's own listings (auth required)
 - `GET /api/users/:id` - Public user profile
 - `GET /api/transactions` - User's transactions (auth required)
+- `GET /api/transactions/:id` - Transaction details with full info (auth required)
 - `PATCH /api/transactions/:id/validate` - Seller validates transfer
-- `PATCH /api/transactions/:id/complete` - Buyer confirms receipt
-- `PATCH /api/transactions/:id/dispute` - Open dispute
+- `PATCH /api/transactions/:id/complete` - Buyer confirms receipt (releases funds)
+- `POST /api/transactions/:id/upload-document` - Upload transfer document (seller only)
+- `GET /api/transactions/:id/document/:filename` - Download transfer document
+- `POST /api/transactions/:id/dispute` - Create dispute (either party)
+- `GET /api/transactions/:id/dispute` - Get dispute details
 - `GET /api/messages/:userId` - Messages between users (auth required)
 - `POST /api/messages` - Send message (auth required)
 - `GET /api/conversations` - List conversations (auth required)
