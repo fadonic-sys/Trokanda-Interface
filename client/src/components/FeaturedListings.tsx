@@ -20,7 +20,12 @@ export function FeaturedListings() {
   const [, navigate] = useLocation();
 
   const { data: listings = [], isLoading } = useQuery<DBListing[]>({
-    queryKey: ["/api/listings", { status: "active" }],
+    queryKey: ["/api/listings", "active"],
+    queryFn: async () => {
+      const response = await fetch("/api/listings?status=active");
+      if (!response.ok) throw new Error("Failed to fetch listings");
+      return response.json();
+    },
   });
 
   const featuredListings = listings.slice(0, 6);
