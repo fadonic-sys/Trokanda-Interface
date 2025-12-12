@@ -9,10 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { 
-  Plane, Building2, Compass, MapPin, Calendar, Clock, Shield, MessageCircle, 
-  Heart, Share2, ChevronLeft, Check, Info, CreditCard, AlertCircle
+  Plane, Building2, Compass, MapPin, Calendar, Shield, MessageCircle, 
+  Heart, Share2, ChevronLeft, Check, CreditCard, AlertCircle
 } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -61,8 +60,6 @@ export default function ListingDetailPage() {
   const { toast } = useToast();
   
   const [isFavorite, setIsFavorite] = useState(false);
-  const [isPurchaseDialogOpen, setIsPurchaseDialogOpen] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
 
   const listingId = params?.id;
 
@@ -107,32 +104,6 @@ export default function ListingDetailPage() {
     onSuccess: () => {
       setIsFavorite(!isFavorite);
       queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
-    },
-  });
-
-  const createPaymentMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/checkout/create-payment-intent", {
-        listingId,
-      });
-      return response.json();
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Paiement initié",
-        description: "Redirection vers la page de paiement...",
-      });
-      setIsPurchaseDialogOpen(false);
-      // In a full implementation, we would use Stripe Elements here
-      // For now, just show success and navigate
-      navigate("/dashboard");
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Erreur",
-        description: error.message || "Une erreur est survenue",
-        variant: "destructive",
-      });
     },
   });
 
@@ -209,12 +180,7 @@ export default function ListingDetailPage() {
       navigate("/api/login");
       return;
     }
-    setIsPurchaseDialogOpen(true);
-  };
-
-  const handleConfirmPurchase = () => {
-    setIsProcessing(true);
-    createPaymentMutation.mutate();
+    navigate(`/checkout/${listing.id}`);
   };
 
   const handleContactSeller = () => {
@@ -424,56 +390,6 @@ export default function ListingDetailPage() {
         </div>
       </main>
       <Footer />
-
-      <Dialog open={isPurchaseDialogOpen} onOpenChange={setIsPurchaseDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmer votre achat</DialogTitle>
-            <DialogDescription>
-              Vous êtes sur le point d'acheter ce voyage. Le paiement sera sécurisé par Stripe.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="rounded-lg bg-muted p-4">
-              <h4 className="mb-2 font-semibold">{listing.title}</h4>
-              <p className="text-sm text-muted-foreground">{listing.travelDate}</p>
-            </div>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span>Prix</span>
-                <span>{sellingPrice.toLocaleString("fr-FR")} €</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Frais de service</span>
-                <span>{buyerFee.toFixed(2)} €</span>
-              </div>
-              <Separator />
-              <div className="flex justify-between font-semibold">
-                <span>Total à payer</span>
-                <span className="text-primary">{totalPrice.toFixed(2)} €</span>
-              </div>
-            </div>
-            <div className="flex items-start gap-2 rounded-lg bg-blue-500/10 p-3 text-sm text-blue-600 dark:text-blue-400">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>
-                Les fonds seront conservés en sécurité jusqu'à la validation du transfert de la réservation.
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPurchaseDialogOpen(false)} disabled={isProcessing}>
-              Annuler
-            </Button>
-            <Button 
-              onClick={handleConfirmPurchase} 
-              disabled={isProcessing || createPaymentMutation.isPending}
-              data-testid="button-confirm-purchase"
-            >
-              {createPaymentMutation.isPending ? "Traitement..." : "Confirmer et payer"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
