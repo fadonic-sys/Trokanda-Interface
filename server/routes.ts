@@ -15,6 +15,35 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+const imagesDir = path.join(process.cwd(), "uploads", "images");
+if (!fs.existsSync(imagesDir)) {
+  fs.mkdirSync(imagesDir, { recursive: true });
+}
+
+const imageStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, imagesDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname);
+    cb(null, `listing-${uniqueSuffix}${ext}`);
+  },
+});
+
+const imageUpload = multer({
+  storage: imageStorage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB for images
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ["image/jpeg", "image/png", "image/jpg", "image/webp"];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Type de fichier invalide. Seuls JPG, PNG et WebP sont acceptés."));
+    }
+  }
+});
+
 const multerStorage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadDir);
@@ -73,6 +102,52 @@ export async function registerRoutes(
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
+  });
+
+  // Image upload endpoint for listings
+  app.post("/api/upload/image", isAuthenticated, imageUpload.single("image"), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "Aucune image uploadée" });
+      }
+      
+      const imageUrl = `/api/images/${req.file.filename}`;
+      res.json({ 
+        success: true, 
+        imageUrl,
+        filename: req.file.filename,
+        message: "Image uploadée avec succès" 
+      });
+    } catch (error) {
+      console.error("Error uploading image:", error);
+      res.status(500).json({ message: "Erreur lors de l'upload de l'image" });
+    }
+  });
+
+  // Serve uploaded images (with path traversal protection)
+  app.get("/api/images/:filename", (req, res) => {
+    // Sanitize filename to prevent path traversal attacks
+    const sanitizedFilename = path.basename(req.params.filename);
+    
+    // Reject if filename was modified (contained path separators)
+    if (sanitizedFilename !== req.params.filename) {
+      return res.status(400).json({ message: "Nom de fichier invalide" });
+    }
+    
+    // Only allow image file extensions
+    const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
+    const ext = path.extname(sanitizedFilename).toLowerCase();
+    if (!allowedExtensions.includes(ext)) {
+      return res.status(400).json({ message: "Type de fichier non autorisé" });
+    }
+    
+    const filePath = path.join(imagesDir, sanitizedFilename);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ message: "Image non trouvée" });
+    }
+    
+    res.sendFile(filePath);
   });
 
   app.get("/api/listings", async (req, res) => {

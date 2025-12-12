@@ -65,7 +65,7 @@ export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
         <Button
           size="icon"
           variant="ghost"
-          className={`absolute right-3 top-3 rounded-full bg-white/20 backdrop-blur-sm transition-colors ${
+          className={`absolute right-3 top-3 rounded-full bg-white/20 backdrop-blur-sm transition-colors min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 ${
             isFavorite ? "text-red-500" : "text-white"
           }`}
           onClick={(e) => {
@@ -106,7 +106,7 @@ export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
           </p>
         </div>
         <Button
-          className="gap-1.5"
+          className="gap-1.5 min-h-[44px] sm:min-h-9"
           onClick={() => onViewDetails?.(listing.id)}
           data-testid={`button-view-${listing.id}`}
         >

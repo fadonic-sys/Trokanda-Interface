@@ -13,7 +13,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { 
   Plane, Building2, Compass, Upload, FileText, 
-  ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2
+  ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X
 } from "lucide-react";
 
 type ListingType = "flight" | "hotel" | "activity" | null;
@@ -27,6 +27,8 @@ interface FormData {
   originalPrice: string;
   sellingPrice: string;
   file: File | null;
+  image: File | null;
+  imagePreview: string | null;
 }
 
 const travelTypes = [
@@ -67,10 +69,34 @@ export function CreateListingForm() {
     originalPrice: "",
     sellingPrice: "",
     file: null,
+    image: null,
+    imagePreview: null,
   });
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const createListingMutation = useMutation({
     mutationFn: async (data: FormData) => {
+      let imageUrl: string | undefined;
+      
+      // Upload image if provided
+      if (data.image) {
+        const imageFormData = new window.FormData();
+        imageFormData.append("image", data.image);
+        
+        const uploadResponse = await fetch("/api/upload/image", {
+          method: "POST",
+          body: imageFormData,
+          credentials: "include",
+        });
+        
+        if (!uploadResponse.ok) {
+          throw new Error("Échec de l'upload de l'image");
+        }
+        
+        const uploadResult = await uploadResponse.json();
+        imageUrl = uploadResult.imageUrl;
+      }
+      
       const response = await apiRequest("POST", "/api/listings", {
         type: data.type,
         title: data.title,
@@ -79,6 +105,7 @@ export function CreateListingForm() {
         travelDate: data.date,
         originalPrice: parseFloat(data.originalPrice),
         sellingPrice: parseFloat(data.sellingPrice),
+        imageUrl,
       });
       return response.json();
     },
@@ -277,6 +304,64 @@ export function CreateListingForm() {
             </div>
 
             <div>
+              <Label>Photo de votre offre (optionnel)</Label>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Ajoutez une photo pour rendre votre annonce plus attractive
+              </p>
+              <div className="relative mt-2">
+                {formData.imagePreview ? (
+                  <div className="relative overflow-hidden rounded-lg">
+                    <img
+                      src={formData.imagePreview}
+                      alt="Aperçu"
+                      className="h-48 w-full object-cover"
+                    />
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="absolute right-2 top-2"
+                      onClick={() => {
+                        updateForm({ image: null, imagePreview: null });
+                      }}
+                      data-testid="button-remove-image"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="relative flex h-48 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors hover:border-primary/50">
+                    <div className="text-center">
+                      <ImagePlus className="mx-auto h-10 w-10 text-muted-foreground" />
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Cliquez ou glissez une image
+                      </p>
+                      <p className="text-xs text-muted-foreground">JPG, PNG ou WebP (max 5MB)</p>
+                    </div>
+                    <input
+                      type="file"
+                      className="absolute inset-0 cursor-pointer opacity-0"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            updateForm({ 
+                              image: file, 
+                              imagePreview: ev.target?.result as string 
+                            });
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                      data-testid="input-listing-image"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
               <Label>Justificatif de réservation (optionnel)</Label>
               <div className="relative mt-2 flex items-center justify-center rounded-lg border-2 border-dashed p-8">
                 <div className="text-center">
@@ -409,8 +494,17 @@ export function CreateListingForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {formData.imagePreview && (
+              <div className="overflow-hidden rounded-lg">
+                <img
+                  src={formData.imagePreview}
+                  alt="Aperçu de l'annonce"
+                  className="h-48 w-full object-cover"
+                />
+              </div>
+            )}
             <div className="rounded-lg bg-muted/50 p-4">
-              <div className="mb-4 flex items-center gap-3">
+              <div className="mb-4 flex items-center gap-3 flex-wrap">
                 {formData.type && (
                   <Badge variant="secondary" className="text-sm">
                     {travelTypes.find((t) => t.id === formData.type)?.label}
@@ -419,6 +513,12 @@ export function CreateListingForm() {
                 {calculateDiscount() > 0 && (
                   <Badge className="bg-green-500 text-white">
                     -{calculateDiscount()}%
+                  </Badge>
+                )}
+                {formData.image && (
+                  <Badge variant="outline" className="text-sm">
+                    <ImagePlus className="mr-1 h-3 w-3" />
+                    Photo ajoutée
                   </Badge>
                 )}
               </div>
