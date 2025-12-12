@@ -5,7 +5,8 @@ import {
   type Message, type InsertMessage,
   type Favorite, type InsertFavorite,
   type Dispute, type InsertDispute,
-  users, listings, transactions, messages, favorites, disputes,
+  type TransactionStatusHistory, type InsertTransactionStatusHistory,
+  users, listings, transactions, messages, favorites, disputes, transactionStatusHistory,
   type ListingStatus, type TransactionStatus, type DisputeStatus
 } from "@shared/schema";
 import { db } from "./db";
@@ -45,6 +46,11 @@ export interface IStorage {
   updateTransactionDocument(id: string, documentUrl: string): Promise<Transaction | undefined>;
   updateTransactionValidation(id: string): Promise<Transaction | undefined>;
   completeTransaction(id: string): Promise<Transaction | undefined>;
+  declareTransfer(id: string, notes?: string): Promise<Transaction | undefined>;
+  confirmReceipt(id: string, rating?: string, comment?: string): Promise<Transaction | undefined>;
+  markEscrowed(id: string): Promise<Transaction | undefined>;
+  addStatusHistory(history: InsertTransactionStatusHistory): Promise<TransactionStatusHistory>;
+  getTransactionStatusHistory(transactionId: string): Promise<TransactionStatusHistory[]>;
   
   getDispute(id: string): Promise<Dispute | undefined>;
   getDisputeByTransaction(transactionId: string): Promise<Dispute | undefined>;
@@ -379,6 +385,53 @@ export class DatabaseStorage implements IStorage {
     const [favorite] = await db.select().from(favorites)
       .where(and(eq(favorites.userId, userId), eq(favorites.listingId, listingId)));
     return !!favorite;
+  }
+
+  async declareTransfer(id: string, notes?: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ 
+        status: "transfer_declared" as TransactionStatus,
+        transferDeclaredAt: new Date(),
+        transferNotes: notes || null,
+      })
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  async confirmReceipt(id: string, rating?: string, comment?: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ 
+        status: "receipt_confirmed" as TransactionStatus,
+        receiptConfirmedAt: new Date(),
+        buyerRating: rating || null,
+        buyerComment: comment || null,
+      })
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  async markEscrowed(id: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ 
+        status: "escrowed" as TransactionStatus,
+        escrowedAt: new Date(),
+      })
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  async addStatusHistory(history: InsertTransactionStatusHistory): Promise<TransactionStatusHistory> {
+    const [record] = await db.insert(transactionStatusHistory).values(history).returning();
+    return record;
+  }
+
+  async getTransactionStatusHistory(transactionId: string): Promise<TransactionStatusHistory[]> {
+    return await db.select().from(transactionStatusHistory)
+      .where(eq(transactionStatusHistory.transactionId, transactionId))
+      .orderBy(desc(transactionStatusHistory.createdAt));
   }
 }
 
