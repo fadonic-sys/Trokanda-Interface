@@ -93,6 +93,12 @@ Core entities:
 
 ## Recent Changes
 
+### December 2024 - Purchase Flow Implementation
+- **Checkout Page** (`/checkout/:id`): Full Stripe Elements integration with order summary, fee breakdown, and secure payment form
+- **Payment Flow**: Listing detail page now redirects to dedicated checkout page instead of inline dialog
+- **Error Handling**: Robust try/catch around payment confirmation with user feedback via toasts
+- **Fee Display**: Clear breakdown of selling price (5% buyer fee) and total amount
+
 ### December 2024 - Frontend-Backend Integration Complete
 - **FeaturedListings**: Now fetches real listings from `/api/listings` with status=active filter
 - **DashboardStats**: Fetches user statistics from `/api/dashboard/stats` (active listings, sales, purchases, pending)
