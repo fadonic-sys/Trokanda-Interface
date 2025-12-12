@@ -35,13 +35,21 @@ Preferred communication style: Simple, everyday language.
 - **Fee Structure**: 20% platform, 5% buyer, 5% seller.
 
 ### Core Features
-- **Listing Management**: Create, view, update, delete listings; document upload and verification for listings.
+- **Listing Management**: Create, view, update, delete listings; image upload and document upload with verification for listings.
+- **Image Upload**: Sellers can upload custom images (JPG, PNG, WebP up to 5MB) for their listings via `/api/upload/image`. Images are served securely with path traversal protection.
 - **Transaction Management**: Secure purchase flow, status tracking (pending, escrowed, transfer_declared, receipt_confirmed, completed), document exchange, dispute resolution system.
 - **Messaging**: Internal messaging between users with conversation tracking and unread counts.
 - **User Dashboard**: Overview of user's listings, transactions, messages, and favorites.
 - **Reviews**: Post-transaction rating system (1-5 stars) for buyers and sellers, with reply and reporting functionalities.
 - **Notifications**: Real-time user notification system for various events (messages, document status, transactions, disputes, reviews).
 - **Admin System**: Dispute management with detailed analytics, resolution workflows (refund processing), and audit logging. Document verification workflow.
+- **Advanced Search**: Filter listings by type (flight/hotel/activity), destination, price range (0-5000€), and travel dates.
+
+### Mobile Optimization
+- Responsive design with mobile-first approach
+- Touch-friendly buttons with 44px minimum touch targets on mobile
+- Mobile filter sheet for search page
+- Optimized card layouts for small screens
 
 ## External Dependencies
 
