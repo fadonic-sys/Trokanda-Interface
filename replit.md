@@ -142,4 +142,17 @@ Core entities:
 - `DELETE /api/favorites/:listingId` - Remove favorite (auth required)
 - `GET /api/dashboard/stats` - Dashboard statistics (auth required)
 - `POST /api/checkout/create-payment-intent` - Initiate Stripe payment
+- `POST /api/checkout/create-connect-payment-intent` - Initiate Stripe Connect payment (with seller payout)
 - `POST /api/checkout/confirm` - Confirm payment
+- `POST /api/stripe/create-connect-account` - Create seller's Stripe Express account
+- `POST /api/stripe/create-account-link` - Generate seller onboarding URL
+- `GET /api/stripe/account-status` - Check seller's Stripe account status
+
+### December 2024 - Stripe Connect Integration
+- **Seller Onboarding**: Sellers can configure Stripe Express accounts via Dashboard > Settings
+- **Schema Updates**: Added stripeAccountId, stripeAccountComplete, stripeOnboardingStartedAt/CompletedAt to users table
+- **Transaction Escrow**: Added stripeTransferGroup, stripeTransferId, sellerAmount, fundsReleasedAt, escrowedAt to transactions
+- **Destination Charges**: Payment intents now use Stripe Connect destination charges with application fees
+- **Webhook Handlers**: account.updated, transfer.created, transfer.reversed events are handled
+- **Escrow Flow**: Funds are held until buyer confirms, then transferred to seller's Connect account
+- **Fee Structure**: Platform (20%) + seller (5%) + buyer (5%) = 30% total commission

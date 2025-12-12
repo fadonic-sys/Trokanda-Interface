@@ -40,10 +40,12 @@ export class WebhookHandlers {
 
         case 'transfer.created':
           console.log('[webhook] Transfer created:', event.data.object.id);
+          await stripeService.handleTransferCreated(event.data.object);
           break;
 
         case 'transfer.reversed':
           console.log('[webhook] Transfer reversed:', event.data.object.id);
+          await stripeService.handleTransferReversed(event.data.object);
           break;
 
         default:

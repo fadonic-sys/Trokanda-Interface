@@ -254,6 +254,78 @@ export class StripeService {
     return { accountId: account.id, isComplete };
   }
 
+  // Handle transfer.created webhook - update transaction with transfer details
+  async handleTransferCreated(transfer: any) {
+    // Find transaction by transfer group
+    const transferGroup = transfer.transfer_group;
+    if (!transferGroup) {
+      console.log('[webhook] Transfer has no transfer_group, skipping');
+      return;
+    }
+
+    // Extract listing ID from transfer group (format: TROKANDA_listingId_timestamp)
+    const parts = transferGroup.split('_');
+    if (parts.length < 2 || parts[0] !== 'TROKANDA') {
+      console.log('[webhook] Transfer group format not recognized:', transferGroup);
+      return;
+    }
+
+    const listingId = parts[1];
+    const transactionList = await storage.getTransactionsByListing(listingId);
+    
+    // Find transaction that matches this transfer group
+    for (const transaction of transactionList) {
+      if (transaction.stripeTransferGroup === transferGroup) {
+        await storage.updateTransaction(transaction.id, {
+          stripeTransferId: transfer.id,
+          sellerAmount: (transfer.amount / 100).toString(),
+          fundsReleasedAt: new Date(),
+        });
+        console.log(`[webhook] Updated transaction ${transaction.id} with transfer ${transfer.id}`);
+        return;
+      }
+    }
+
+    console.log('[webhook] No matching transaction found for transfer group:', transferGroup);
+  }
+
+  // Handle transfer.reversed webhook - mark funds as reversed
+  async handleTransferReversed(transfer: any) {
+    const transferGroup = transfer.transfer_group;
+    if (!transferGroup) {
+      console.log('[webhook] Reversed transfer has no transfer_group, skipping');
+      return;
+    }
+
+    const parts = transferGroup.split('_');
+    if (parts.length < 2 || parts[0] !== 'TROKANDA') {
+      console.log('[webhook] Transfer group format not recognized:', transferGroup);
+      return;
+    }
+
+    const listingId = parts[1];
+    const transactionList = await storage.getTransactionsByListing(listingId);
+    
+    for (const transaction of transactionList) {
+      if (transaction.stripeTransferId === transfer.id) {
+        // Clear transfer details and seller amount to indicate reversal
+        await storage.updateTransaction(transaction.id, {
+          stripeTransferId: null,
+          sellerAmount: null,
+          fundsReleasedAt: null,
+        });
+        
+        // Update transaction status to indicate issue
+        await storage.updateTransactionStatus(transaction.id, "disputed");
+        
+        console.log(`[webhook] Transfer ${transfer.id} reversed for transaction ${transaction.id}`);
+        return;
+      }
+    }
+
+    console.log('[webhook] No matching transaction found for reversed transfer:', transfer.id);
+  }
+
   // Release escrowed funds to seller after buyer confirms
   async releaseEscrowFunds(transactionId: string) {
     const stripe = await getUncachableStripeClient();
