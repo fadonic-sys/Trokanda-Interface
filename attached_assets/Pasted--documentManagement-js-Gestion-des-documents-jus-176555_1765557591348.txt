@@ -1,0 +1,567 @@
+// ============================================
+// documentManagement.js - Gestion des documents justificatifs
+// ============================================
+
+const { Pool } = require('pg');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs').promises;
+const crypto = require('crypto');
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+// ============================================
+// CONFIGURATION MULTER (Upload)
+// ============================================
+
+// Créer le dossier uploads s'il n'existe pas
+const uploadsDir = path.join(__dirname, '../uploads');
+fs.mkdir(uploadsDir, { recursive: true }).catch(console.error);
+
+const storage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    // Créer un sous-dossier par annonce
+    const annonceId = req.body.annonceId || req.params.id;
+    const annonceDir = path.join(uploadsDir, `annonce_${annonceId}`);
+    
+    try {
+      await fs.mkdir(annonceDir, { recursive: true });
+      cb(null, annonceDir);
+    } catch (error) {
+      cb(error);
+    }
+  },
+  filename: (req, file, cb) => {
+    // Nom unique: timestamp + hash + extension
+    const uniqueHash = crypto.randomBytes(8).toString('hex');
+    const ext = path.extname(file.originalname);
+    cb(null, `${Date.now()}_${uniqueHash}${ext}`);
+  }
+});
+
+const fileFilter = (req, file, cb) => {
+  // Types autorisés
+  const allowedTypes = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'application/pdf'
+  ];
+
+  if (allowedTypes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Type de fichier non autorisé. Formats acceptés: JPG, PNG, WEBP, PDF'), false);
+  }
+};
+
+const upload = multer({
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10 MB max
+  }
+});
+
+// ============================================
+// ENDPOINT: Upload Document
+// ============================================
+
+/**
+ * POST /api/annonces/:id/documents
+ * Upload un document justificatif pour une annonce
+ */
+async function uploadDocument(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: annonceId } = req.params;
+    const { userId } = req.user;
+    const { document_type, description } = req.body;
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'Aucun fichier uploadé' });
+    }
+
+    await client.query('BEGIN');
+
+    // Vérifier que l'utilisateur est le propriétaire de l'annonce
+    const annonceQuery = await client.query(
+      'SELECT vendeur_id FROM annonces WHERE id = $1',
+      [annonceId]
+    );
+
+    if (annonceQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      // Supprimer le fichier uploadé
+      await fs.unlink(req.file.path);
+      return res.status(404).json({ error: 'Annonce non trouvée' });
+    }
+
+    if (annonceQuery.rows[0].vendeur_id !== userId) {
+      await client.query('ROLLBACK');
+      await fs.unlink(req.file.path);
+      return res.status(403).json({ error: 'Non autorisé' });
+    }
+
+    // Enregistrer le document en DB
+    const documentResult = await client.query(
+      `INSERT INTO documents 
+       (annonce_id, document_type, filename, original_name, file_path, 
+        file_size, mime_type, description, statut, uploaded_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        annonceId,
+        document_type || 'reservation_confirmation',
+        req.file.filename,
+        req.file.originalname,
+        req.file.path,
+        req.file.size,
+        req.file.mimetype,
+        description || null,
+        'pending_verification',
+        userId
+      ]
+    );
+
+    // Mettre à jour l'annonce
+    await client.query(
+      `UPDATE annonces 
+       SET has_documents = true, 
+           documents_urls = array_append(
+             COALESCE(documents_urls, ARRAY[]::TEXT[]), 
+             $1
+           ),
+           updated_at = NOW()
+       WHERE id = $2`,
+      [`/uploads/annonce_${annonceId}/${req.file.filename}`, annonceId]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      document: {
+        id: documentResult.rows[0].id,
+        filename: documentResult.rows[0].filename,
+        url: `/api/documents/${documentResult.rows[0].id}/download`,
+        status: 'pending_verification'
+      },
+      message: 'Document uploadé avec succès'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    // Supprimer le fichier en cas d'erreur
+    if (req.file) {
+      await fs.unlink(req.file.path).catch(console.error);
+    }
+    console.error('Erreur upload document:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Lister les Documents d'une Annonce
+// ============================================
+
+/**
+ * GET /api/annonces/:id/documents
+ * Liste tous les documents d'une annonce
+ */
+async function listDocuments(req, res) {
+  try {
+    const { id: annonceId } = req.params;
+    const { userId } = req.user;
+
+    // Vérifier l'accès (propriétaire ou acheteur avec transaction)
+    const accessQuery = await pool.query(
+      `SELECT 
+        CASE 
+          WHEN a.vendeur_id = $2 THEN true
+          WHEN EXISTS (
+            SELECT 1 FROM transactions t 
+            WHERE t.annonce_id = $1 AND t.acheteur_id = $2
+          ) THEN true
+          ELSE false
+        END as has_access
+      FROM annonces a
+      WHERE a.id = $1`,
+      [annonceId, userId]
+    );
+
+    if (!accessQuery.rows[0]?.has_access) {
+      return res.status(403).json({ error: 'Accès non autorisé' });
+    }
+
+    const documents = await pool.query(
+      `SELECT 
+        id, document_type, original_name, file_size, 
+        mime_type, description, statut, uploaded_at,
+        verified_at, verified_by
+      FROM documents
+      WHERE annonce_id = $1
+      ORDER BY uploaded_at DESC`,
+      [annonceId]
+    );
+
+    res.json({
+      documents: documents.rows.map(doc => ({
+        ...doc,
+        downloadUrl: `/api/documents/${doc.id}/download`,
+        canDelete: accessQuery.rows[0].vendeur_id === userId
+      }))
+    });
+
+  } catch (error) {
+    console.error('Erreur liste documents:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Télécharger un Document
+// ============================================
+
+/**
+ * GET /api/documents/:id/download
+ * Télécharge un document (avec contrôle d'accès)
+ */
+async function downloadDocument(req, res) {
+  try {
+    const { id: documentId } = req.params;
+    const { userId } = req.user;
+
+    // Récupérer le document et vérifier l'accès
+    const documentQuery = await pool.query(
+      `SELECT d.*, a.vendeur_id
+       FROM documents d
+       JOIN annonces a ON d.annonce_id = a.id
+       WHERE d.id = $1`,
+      [documentId]
+    );
+
+    if (documentQuery.rows.length === 0) {
+      return res.status(404).json({ error: 'Document non trouvé' });
+    }
+
+    const document = documentQuery.rows[0];
+
+    // Vérifier accès (vendeur ou acheteur avec transaction)
+    const hasAccess = await pool.query(
+      `SELECT 1 
+       WHERE $1 = $2 -- est vendeur
+       OR EXISTS (
+         SELECT 1 FROM transactions 
+         WHERE annonce_id = $3 AND acheteur_id = $1
+       )`,
+      [userId, document.vendeur_id, document.annonce_id]
+    );
+
+    if (hasAccess.rows.length === 0) {
+      return res.status(403).json({ error: 'Accès non autorisé' });
+    }
+
+    // Vérifier que le fichier existe
+    try {
+      await fs.access(document.file_path);
+    } catch {
+      return res.status(404).json({ error: 'Fichier introuvable' });
+    }
+
+    // Envoyer le fichier
+    res.download(document.file_path, document.original_name);
+
+  } catch (error) {
+    console.error('Erreur téléchargement document:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Supprimer un Document
+// ============================================
+
+/**
+ * DELETE /api/documents/:id
+ * Supprime un document (vendeur uniquement)
+ */
+async function deleteDocument(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: documentId } = req.params;
+    const { userId } = req.user;
+
+    await client.query('BEGIN');
+
+    // Récupérer le document
+    const documentQuery = await client.query(
+      `SELECT d.*, a.vendeur_id
+       FROM documents d
+       JOIN annonces a ON d.annonce_id = a.id
+       WHERE d.id = $1
+       FOR UPDATE`,
+      [documentId]
+    );
+
+    if (documentQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Document non trouvé' });
+    }
+
+    const document = documentQuery.rows[0];
+
+    // Vérifier que l'utilisateur est le vendeur
+    if (document.vendeur_id !== userId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Non autorisé' });
+    }
+
+    // Supprimer le fichier physique
+    try {
+      await fs.unlink(document.file_path);
+    } catch (error) {
+      console.error('Erreur suppression fichier:', error);
+    }
+
+    // Supprimer de la DB
+    await client.query('DELETE FROM documents WHERE id = $1', [documentId]);
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: 'Document supprimé'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur suppression document:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT ADMIN: Vérifier un Document
+// ============================================
+
+/**
+ * PATCH /api/admin/documents/:id/verify
+ * Vérifie ou rejette un document (admin uniquement)
+ */
+async function verifyDocument(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: documentId } = req.params;
+    const { status, notes } = req.body; // status: 'verified' ou 'rejected'
+    const { userId } = req.user; // Admin
+
+    if (!['verified', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Statut invalide' });
+    }
+
+    await client.query('BEGIN');
+
+    const result = await client.query(
+      `UPDATE documents 
+       SET statut = $1,
+           verified_at = NOW(),
+           verified_by = $2,
+           verification_notes = $3,
+           updated_at = NOW()
+       WHERE id = $4
+       RETURNING *`,
+      [status, userId, notes || null, documentId]
+    );
+
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Document non trouvé' });
+    }
+
+    const document = result.rows[0];
+
+    // Notifier le vendeur
+    const vendeurQuery = await client.query(
+      `SELECT a.vendeur_id, u.email, a.titre
+       FROM annonces a
+       JOIN users u ON a.vendeur_id = u.id
+       WHERE a.id = $1`,
+      [document.annonce_id]
+    );
+
+    if (vendeurQuery.rows.length > 0) {
+      const vendeur = vendeurQuery.rows[0];
+
+      await client.query(
+        `INSERT INTO notifications 
+         (user_id, type, titre, message, action_url)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          vendeur.vendeur_id,
+          status === 'verified' ? 'document_verified' : 'document_rejected',
+          status === 'verified' ? 'Document vérifié' : 'Document rejeté',
+          status === 'verified' 
+            ? `Votre document pour "${vendeur.titre}" a été vérifié`
+            : `Votre document pour "${vendeur.titre}" a été rejeté. ${notes || ''}`,
+          `/annonces/${document.annonce_id}`
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      document: result.rows[0]
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur vérification document:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT ADMIN: Documents en Attente
+// ============================================
+
+/**
+ * GET /api/admin/documents/pending
+ * Liste tous les documents en attente de vérification
+ */
+async function listPendingDocuments(req, res) {
+  try {
+    const { limit = 50, offset = 0 } = req.query;
+
+    const result = await pool.query(
+      `SELECT 
+        d.*,
+        a.titre as annonce_titre,
+        a.destination,
+        u.nom as vendeur_nom,
+        u.email as vendeur_email
+      FROM documents d
+      JOIN annonces a ON d.annonce_id = a.id
+      JOIN users u ON a.vendeur_id = u.id
+      WHERE d.statut = 'pending_verification'
+      ORDER BY d.uploaded_at ASC
+      LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    );
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*) as total 
+       FROM documents 
+       WHERE statut = 'pending_verification'`
+    );
+
+    res.json({
+      documents: result.rows,
+      total: parseInt(countResult.rows[0].total),
+      limit: parseInt(limit),
+      offset: parseInt(offset)
+    });
+
+  } catch (error) {
+    console.error('Erreur liste documents pending:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// VALIDATION AUTOMATIQUE (Optionnel)
+// ============================================
+
+/**
+ * Validation automatique basique des documents
+ * Peut être étendu avec OCR, ML, etc.
+ */
+async function autoValidateDocument(documentId) {
+  try {
+    const document = await pool.query(
+      'SELECT * FROM documents WHERE id = $1',
+      [documentId]
+    );
+
+    if (document.rows.length === 0) return;
+
+    const doc = document.rows[0];
+    const validations = [];
+
+    // 1. Vérifier la taille du fichier (pas trop petit = suspect)
+    if (doc.file_size < 10000) { // Moins de 10KB
+      validations.push({
+        check: 'file_size',
+        status: 'warning',
+        message: 'Fichier très petit, vérification manuelle recommandée'
+      });
+    }
+
+    // 2. Vérifier l'extension correspond au MIME type
+    const ext = path.extname(doc.filename).toLowerCase();
+    const mimeMap = {
+      '.pdf': 'application/pdf',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png'
+    };
+
+    if (mimeMap[ext] && mimeMap[ext] !== doc.mime_type) {
+      validations.push({
+        check: 'mime_type',
+        status: 'error',
+        message: 'Type de fichier ne correspond pas à l\'extension'
+      });
+    }
+
+    // 3. TODO: OCR pour extraire texte et vérifier présence de:
+    // - Numéro de réservation
+    // - Nom du prestataire
+    // - Dates
+    // - Montant
+
+    // Enregistrer les résultats de validation
+    await pool.query(
+      `UPDATE documents 
+       SET auto_validation_results = $1,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [JSON.stringify(validations), documentId]
+    );
+
+    return validations;
+
+  } catch (error) {
+    console.error('Erreur auto-validation:', error);
+    return null;
+  }
+}
+
+// ============================================
+// EXPORT
+// ============================================
+
+module.exports = {
+  upload,
+  uploadDocument,
+  listDocuments,
+  downloadDocument,
+  deleteDocument,
+  verifyDocument,
+  listPendingDocuments,
+  autoValidateDocument
+};

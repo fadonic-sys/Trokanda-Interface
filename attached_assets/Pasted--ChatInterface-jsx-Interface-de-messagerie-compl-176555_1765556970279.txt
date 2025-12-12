@@ -1,0 +1,726 @@
+// ============================================
+// ChatInterface.jsx - Interface de messagerie complète
+// ============================================
+
+import React, { useState, useEffect, useRef } from 'react';
+import axios from 'axios';
+
+const ChatInterface = () => {
+  const [conversations, setConversations] = useState([]);
+  const [selectedConversation, setSelectedConversation] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  const userId = localStorage.getItem('userId'); // Adapter selon votre auth
+
+  useEffect(() => {
+    fetchConversations();
+    fetchUnreadCount();
+
+    // Polling pour nouvelles conversations/messages
+    const interval = setInterval(() => {
+      if (selectedConversation) {
+        fetchMessages(selectedConversation.id, true);
+      }
+      fetchUnreadCount();
+    }, 5000); // Toutes les 5 secondes
+
+    return () => clearInterval(interval);
+  }, [selectedConversation]);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const fetchConversations = async () => {
+    try {
+      const response = await axios.get(
+        `${apiUrl}/api/conversations`,
+        {
+          headers: { 'x-user-id': userId }
+        }
+      );
+      setConversations(response.data.conversations);
+    } catch (error) {
+      console.error('Erreur chargement conversations:', error);
+    }
+  };
+
+  const fetchMessages = async (conversationId, silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+
+      const response = await axios.get(
+        `${apiUrl}/api/conversations/${conversationId}/messages`,
+        {
+          headers: { 'x-user-id': userId }
+        }
+      );
+
+      setMessages(response.data.messages);
+
+      // Marquer comme lu
+      await axios.post(
+        `${apiUrl}/api/conversations/${conversationId}/mark-read`,
+        {},
+        { headers: { 'x-user-id': userId } }
+      );
+
+      fetchUnreadCount();
+    } catch (error) {
+      console.error('Erreur chargement messages:', error);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  const fetchUnreadCount = async () => {
+    try {
+      const response = await axios.get(
+        `${apiUrl}/api/conversations/unread-count`,
+        {
+          headers: { 'x-user-id': userId }
+        }
+      );
+      setUnreadCount(response.data.unreadCount);
+    } catch (error) {
+      console.error('Erreur unread count:', error);
+    }
+  };
+
+  const handleSelectConversation = (conversation) => {
+    setSelectedConversation(conversation);
+    setMessages([]);
+    fetchMessages(conversation.id);
+  };
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+
+    if (!newMessage.trim() || !selectedConversation) return;
+
+    try {
+      const response = await axios.post(
+        `${apiUrl}/api/conversations/${selectedConversation.id}/messages`,
+        {
+          contenu: newMessage
+        },
+        {
+          headers: { 'x-user-id': userId }
+        }
+      );
+
+      // Ajouter le message à la liste
+      setMessages([...messages, response.data.message]);
+      setNewMessage('');
+      inputRef.current?.focus();
+
+      // Mettre à jour la conversation
+      fetchConversations();
+    } catch (error) {
+      console.error('Erreur envoi message:', error);
+      alert('Erreur lors de l\'envoi du message');
+    }
+  };
+
+  const formatTime = (date) => {
+    const d = new Date(date);
+    const now = new Date();
+    const diff = now - d;
+
+    if (diff < 60000) return 'À l\'instant';
+    if (diff < 3600000) return `Il y a ${Math.floor(diff / 60000)}min`;
+    if (diff < 86400000) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (diff < 604800000) return d.toLocaleDateString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  };
+
+  return (
+    <div className="chat-interface">
+      {/* Sidebar - Liste des conversations */}
+      <div className="conversations-sidebar">
+        <div className="sidebar-header">
+          <h2>Messages</h2>
+          {unreadCount > 0 && (
+            <span className="unread-badge">{unreadCount}</span>
+          )}
+        </div>
+
+        <div className="conversations-list">
+          {conversations.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon">💬</div>
+              <p>Aucune conversation</p>
+            </div>
+          ) : (
+            conversations.map((conv) => (
+              <div
+                key={conv.id}
+                className={`conversation-item ${selectedConversation?.id === conv.id ? 'active' : ''}`}
+                onClick={() => handleSelectConversation(conv)}
+              >
+                <div className="conversation-avatar">
+                  {conv.other_party_name.charAt(0).toUpperCase()}
+                </div>
+                <div className="conversation-info">
+                  <div className="conversation-header">
+                    <span className="conversation-name">{conv.other_party_name}</span>
+                    {conv.dernier_message_at && (
+                      <span className="conversation-time">
+                        {formatTime(conv.dernier_message_at)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="conversation-preview">
+                    <span className="annonce-title">{conv.annonce_titre}</span>
+                  </div>
+                  {conv.dernier_message && (
+                    <div className="last-message">
+                      {conv.dernier_message}
+                    </div>
+                  )}
+                </div>
+                {parseInt(conv.unread_count) > 0 && (
+                  <span className="unread-dot">{conv.unread_count}</span>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Zone de chat principale */}
+      <div className="chat-main">
+        {selectedConversation ? (
+          <>
+            {/* Header du chat */}
+            <div className="chat-header">
+              <div className="chat-user-info">
+                <div className="chat-avatar">
+                  {selectedConversation.other_party_name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div className="chat-user-name">
+                    {selectedConversation.other_party_name}
+                  </div>
+                  <div className="chat-annonce-info">
+                    {selectedConversation.annonce_titre} • {selectedConversation.destination}
+                  </div>
+                </div>
+              </div>
+              <div className="chat-actions">
+                <button 
+                  className="icon-button"
+                  onClick={() => window.open(`/annonces/${selectedConversation.annonce_id}`, '_blank')}
+                  title="Voir l'annonce"
+                >
+                  🔗
+                </button>
+              </div>
+            </div>
+
+            {/* Messages */}
+            <div className="messages-container">
+              {loading && messages.length === 0 ? (
+                <div className="loading-messages">
+                  <div className="spinner"></div>
+                  <p>Chargement des messages...</p>
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="empty-messages">
+                  <div className="empty-icon">👋</div>
+                  <p>Démarrez la conversation</p>
+                </div>
+              ) : (
+                <div className="messages-list">
+                  {messages.map((msg, index) => {
+                    const isOwn = parseInt(msg.sender_id) === parseInt(userId);
+                    const showAvatar = index === 0 || 
+                      messages[index - 1].sender_id !== msg.sender_id;
+
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`message ${isOwn ? 'own' : 'other'}`}
+                      >
+                        {!isOwn && showAvatar && (
+                          <div className="message-avatar">
+                            {msg.sender_name.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="message-content">
+                          {!isOwn && showAvatar && (
+                            <div className="message-sender">{msg.sender_name}</div>
+                          )}
+                          <div className="message-bubble">
+                            {msg.contenu}
+                          </div>
+                          <div className="message-time">
+                            {formatTime(msg.created_at)}
+                            {isOwn && msg.lu && <span className="read-indicator"> • Lu</span>}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={messagesEndRef} />
+                </div>
+              )}
+            </div>
+
+            {/* Input message */}
+            <div className="chat-input-container">
+              <form onSubmit={handleSendMessage} className="chat-input-form">
+                <textarea
+                  ref={inputRef}
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage(e);
+                    }
+                  }}
+                  placeholder="Votre message..."
+                  rows={1}
+                  maxLength={2000}
+                />
+                <button
+                  type="submit"
+                  className="send-button"
+                  disabled={!newMessage.trim()}
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                  </svg>
+                </button>
+              </form>
+              <div className="char-count">
+                {newMessage.length}/2000
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="no-conversation-selected">
+            <div className="placeholder-icon">💬</div>
+            <h3>Sélectionnez une conversation</h3>
+            <p>Choisissez une conversation dans la liste pour commencer à discuter</p>
+          </div>
+        )}
+      </div>
+
+      <style jsx>{`
+        .chat-interface {
+          display: grid;
+          grid-template-columns: 350px 1fr;
+          height: calc(100vh - 80px);
+          background: #f5f7fa;
+          border-radius: 12px;
+          overflow: hidden;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Sidebar */
+        .conversations-sidebar {
+          background: white;
+          border-right: 1px solid #e5e5e5;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .sidebar-header {
+          padding: 20px;
+          border-bottom: 1px solid #e5e5e5;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+
+        .sidebar-header h2 {
+          margin: 0;
+          font-size: 20px;
+          color: #1a1a1a;
+        }
+
+        .unread-badge {
+          background: #EF4444;
+          color: white;
+          padding: 4px 10px;
+          border-radius: 12px;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .conversations-list {
+          flex: 1;
+          overflow-y: auto;
+        }
+
+        .conversation-item {
+          display: flex;
+          gap: 12px;
+          padding: 16px 20px;
+          cursor: pointer;
+          transition: background 0.2s;
+          border-bottom: 1px solid #f0f0f0;
+          position: relative;
+        }
+
+        .conversation-item:hover {
+          background: #f8f9fa;
+        }
+
+        .conversation-item.active {
+          background: #EEF2FF;
+          border-left: 3px solid #4F46E5;
+        }
+
+        .conversation-avatar {
+          width: 48px;
+          height: 48px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+          font-size: 18px;
+          flex-shrink: 0;
+        }
+
+        .conversation-info {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .conversation-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 4px;
+        }
+
+        .conversation-name {
+          font-weight: 600;
+          color: #1a1a1a;
+          font-size: 15px;
+        }
+
+        .conversation-time {
+          font-size: 12px;
+          color: #6B7280;
+        }
+
+        .conversation-preview {
+          margin-bottom: 4px;
+        }
+
+        .annonce-title {
+          font-size: 13px;
+          color: #3B82F6;
+          font-weight: 500;
+        }
+
+        .last-message {
+          font-size: 14px;
+          color: #6B7280;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .unread-dot {
+          position: absolute;
+          right: 20px;
+          top: 50%;
+          transform: translateY(-50%);
+          background: #EF4444;
+          color: white;
+          padding: 2px 8px;
+          border-radius: 10px;
+          font-size: 11px;
+          font-weight: 700;
+        }
+
+        /* Chat Main */
+        .chat-main {
+          display: flex;
+          flex-direction: column;
+          background: white;
+        }
+
+        .chat-header {
+          padding: 20px 24px;
+          border-bottom: 1px solid #e5e5e5;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          background: white;
+        }
+
+        .chat-user-info {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .chat-avatar {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+        }
+
+        .chat-user-name {
+          font-weight: 600;
+          font-size: 16px;
+          color: #1a1a1a;
+        }
+
+        .chat-annonce-info {
+          font-size: 13px;
+          color: #6B7280;
+        }
+
+        .chat-actions {
+          display: flex;
+          gap: 8px;
+        }
+
+        .icon-button {
+          width: 36px;
+          height: 36px;
+          border: none;
+          background: #f3f4f6;
+          border-radius: 8px;
+          cursor: pointer;
+          font-size: 18px;
+          transition: background 0.2s;
+        }
+
+        .icon-button:hover {
+          background: #e5e7eb;
+        }
+
+        /* Messages */
+        .messages-container {
+          flex: 1;
+          overflow-y: auto;
+          background: #f9fafb;
+        }
+
+        .messages-list {
+          padding: 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .message {
+          display: flex;
+          gap: 8px;
+          max-width: 70%;
+        }
+
+        .message.own {
+          align-self: flex-end;
+          flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 600;
+          font-size: 14px;
+          flex-shrink: 0;
+        }
+
+        .message-content {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .message-sender {
+          font-size: 12px;
+          font-weight: 600;
+          color: #6B7280;
+          padding: 0 12px;
+        }
+
+        .message-bubble {
+          padding: 12px 16px;
+          border-radius: 16px;
+          font-size: 15px;
+          line-height: 1.5;
+          word-wrap: break-word;
+        }
+
+        .message.own .message-bubble {
+          background: #4F46E5;
+          color: white;
+          border-bottom-right-radius: 4px;
+        }
+
+        .message.other .message-bubble {
+          background: white;
+          color: #1a1a1a;
+          border: 1px solid #e5e5e5;
+          border-bottom-left-radius: 4px;
+        }
+
+        .message-time {
+          font-size: 11px;
+          color: #9CA3AF;
+          padding: 0 12px;
+        }
+
+        .read-indicator {
+          color: #4F46E5;
+        }
+
+        /* Input */
+        .chat-input-container {
+          padding: 16px 24px;
+          border-top: 1px solid #e5e5e5;
+          background: white;
+        }
+
+        .chat-input-form {
+          display: flex;
+          gap: 12px;
+          align-items: flex-end;
+        }
+
+        .chat-input-form textarea {
+          flex: 1;
+          padding: 12px 16px;
+          border: 1px solid #D1D5DB;
+          border-radius: 12px;
+          font-family: inherit;
+          font-size: 15px;
+          resize: none;
+          max-height: 120px;
+          min-height: 44px;
+        }
+
+        .chat-input-form textarea:focus {
+          outline: none;
+          border-color: #4F46E5;
+        }
+
+        .send-button {
+          width: 44px;
+          height: 44px;
+          border: none;
+          background: #4F46E5;
+          color: white;
+          border-radius: 12px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: background 0.2s;
+          flex-shrink: 0;
+        }
+
+        .send-button:hover:not(:disabled) {
+          background: #4338CA;
+        }
+
+        .send-button:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .char-count {
+          text-align: right;
+          font-size: 11px;
+          color: #9CA3AF;
+          margin-top: 4px;
+        }
+
+        /* Empty states */
+        .empty-state,
+        .no-conversation-selected,
+        .loading-messages,
+        .empty-messages {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          height: 100%;
+          color: #6B7280;
+        }
+
+        .empty-icon,
+        .placeholder-icon {
+          font-size: 64px;
+          margin-bottom: 16px;
+        }
+
+        .no-conversation-selected h3 {
+          margin: 0 0 8px 0;
+          color: #1a1a1a;
+        }
+
+        .no-conversation-selected p {
+          margin: 0;
+          font-size: 14px;
+        }
+
+        .spinner {
+          width: 40px;
+          height: 40px;
+          border: 4px solid #e5e5e5;
+          border-top-color: #4F46E5;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin-bottom: 16px;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+          .chat-interface {
+            grid-template-columns: 1fr;
+          }
+
+          .conversations-sidebar {
+            display: ${selectedConversation ? 'none' : 'flex'};
+          }
+
+          .chat-main {
+            display: ${selectedConversation ? 'flex' : 'none'};
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default ChatInterface;

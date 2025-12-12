@@ -1,0 +1,560 @@
+// ============================================
+// DocumentUploader.jsx - Interface d'upload de documents
+// ============================================
+
+import React, { useState, useRef, useEffect } from 'react';
+import axios from 'axios';
+
+const DOCUMENT_TYPES = {
+  reservation_confirmation: 'Confirmation de réservation',
+  booking_reference: 'Référence de réservation',
+  invoice: 'Facture',
+  identity_proof: 'Pièce d\'identité',
+  other: 'Autre'
+};
+
+const STATUS_COLORS = {
+  pending_verification: '#F59E0B',
+  verified: '#10B981',
+  rejected: '#EF4444'
+};
+
+const STATUS_LABELS = {
+  pending_verification: 'En attente',
+  verified: 'Vérifié',
+  rejected: 'Rejeté'
+};
+
+const DocumentUploader = ({ annonceId, isOwner = false }) => {
+  const [documents, setDocuments] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [selectedType, setSelectedType] = useState('reservation_confirmation');
+  const [description, setDescription] = useState('');
+  const fileInputRef = useRef(null);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  const userId = localStorage.getItem('userId');
+
+  useEffect(() => {
+    fetchDocuments();
+  }, [annonceId]);
+
+  const fetchDocuments = async () => {
+    try {
+      const response = await axios.get(
+        `${apiUrl}/api/annonces/${annonceId}/documents`,
+        {
+          headers: { 'x-user-id': userId }
+        }
+      );
+      setDocuments(response.data.documents);
+    } catch (error) {
+      console.error('Erreur chargement documents:', error);
+    }
+  };
+
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true);
+    } else if (e.type === 'dragleave') {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handleChange = (e) => {
+    e.preventDefault();
+    if (e.target.files && e.target.files[0]) {
+      handleFiles(e.target.files);
+    }
+  };
+
+  const handleFiles = async (files) => {
+    const file = files[0];
+
+    // Validation taille
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Fichier trop volumineux (maximum 10 MB)');
+      return;
+    }
+
+    // Validation type
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowedTypes.includes(file.type)) {
+      alert('Type de fichier non autorisé. Formats acceptés: JPG, PNG, WEBP, PDF');
+      return;
+    }
+
+    // Upload
+    await uploadFile(file);
+  };
+
+  const uploadFile = async (file) => {
+    try {
+      setUploading(true);
+
+      const formData = new FormData();
+      formData.append('document', file);
+      formData.append('annonceId', annonceId);
+      formData.append('document_type', selectedType);
+      formData.append('description', description);
+
+      const response = await axios.post(
+        `${apiUrl}/api/annonces/${annonceId}/documents`,
+        formData,
+        {
+          headers: {
+            'x-user-id': userId,
+            'Content-Type': 'multipart/form-data'
+          },
+          onUploadProgress: (progressEvent) => {
+            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            console.log(`Upload: ${percentCompleted}%`);
+          }
+        }
+      );
+
+      if (response.data.success) {
+        setDescription('');
+        fetchDocuments();
+        alert('Document uploadé avec succès !');
+      }
+
+    } catch (error) {
+      console.error('Erreur upload:', error);
+      alert(error.response?.data?.error || 'Erreur lors de l\'upload');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async (documentId) => {
+    if (!confirm('Êtes-vous sûr de vouloir supprimer ce document ?')) {
+      return;
+    }
+
+    try {
+      await axios.delete(
+        `${apiUrl}/api/documents/${documentId}`,
+        {
+          headers: { 'x-user-id': userId }
+        }
+      );
+
+      fetchDocuments();
+    } catch (error) {
+      console.error('Erreur suppression:', error);
+      alert('Erreur lors de la suppression');
+    }
+  };
+
+  const handleDownload = (documentId) => {
+    window.open(
+      `${apiUrl}/api/documents/${documentId}/download?userId=${userId}`,
+      '_blank'
+    );
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+  };
+
+  const getFileIcon = (mimeType) => {
+    if (mimeType.startsWith('image/')) return '🖼️';
+    if (mimeType === 'application/pdf') return '📄';
+    return '📎';
+  };
+
+  return (
+    <div className="document-uploader">
+      <h3>Documents justificatifs</h3>
+      <p className="description">
+        Ajoutez des documents pour prouver l'authenticité de votre réservation
+      </p>
+
+      {isOwner && (
+        <div className="upload-section">
+          {/* Type de document */}
+          <div className="form-group">
+            <label>Type de document</label>
+            <select 
+              value={selectedType} 
+              onChange={(e) => setSelectedType(e.target.value)}
+              disabled={uploading}
+            >
+              {Object.entries(DOCUMENT_TYPES).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Description optionnelle */}
+          <div className="form-group">
+            <label>Description (optionnelle)</label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex: Réservation Booking.com - Référence ABC123"
+              maxLength={200}
+              disabled={uploading}
+            />
+          </div>
+
+          {/* Zone de drop */}
+          <div
+            className={`drop-zone ${dragActive ? 'active' : ''} ${uploading ? 'uploading' : ''}`}
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+            onClick={() => !uploading && fileInputRef.current?.click()}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleChange}
+              accept=".jpg,.jpeg,.png,.webp,.pdf"
+              style={{ display: 'none' }}
+              disabled={uploading}
+            />
+
+            {uploading ? (
+              <>
+                <div className="spinner"></div>
+                <p>Upload en cours...</p>
+              </>
+            ) : (
+              <>
+                <div className="upload-icon">📤</div>
+                <p className="upload-text">
+                  Cliquez ou glissez-déposez votre fichier ici
+                </p>
+                <p className="upload-hint">
+                  JPG, PNG, WEBP ou PDF • Maximum 10 MB
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Liste des documents */}
+      <div className="documents-list">
+        {documents.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">📋</div>
+            <p>Aucun document ajouté</p>
+          </div>
+        ) : (
+          documents.map((doc) => (
+            <div key={doc.id} className="document-card">
+              <div className="document-icon">
+                {getFileIcon(doc.mime_type)}
+              </div>
+              
+              <div className="document-info">
+                <div className="document-header">
+                  <span className="document-name">{doc.original_name}</span>
+                  <span 
+                    className="document-status"
+                    style={{ backgroundColor: STATUS_COLORS[doc.statut] }}
+                  >
+                    {STATUS_LABELS[doc.statut]}
+                  </span>
+                </div>
+                
+                <div className="document-meta">
+                  <span>{DOCUMENT_TYPES[doc.document_type]}</span>
+                  <span>•</span>
+                  <span>{formatFileSize(doc.file_size)}</span>
+                  <span>•</span>
+                  <span>{new Date(doc.uploaded_at).toLocaleDateString('fr-FR')}</span>
+                </div>
+
+                {doc.description && (
+                  <div className="document-description">
+                    {doc.description}
+                  </div>
+                )}
+
+                {doc.statut === 'rejected' && doc.verification_notes && (
+                  <div className="rejection-reason">
+                    ⚠️ Motif: {doc.verification_notes}
+                  </div>
+                )}
+              </div>
+
+              <div className="document-actions">
+                <button
+                  className="action-btn download"
+                  onClick={() => handleDownload(doc.id)}
+                  title="Télécharger"
+                >
+                  ⬇️
+                </button>
+                {isOwner && (
+                  <button
+                    className="action-btn delete"
+                    onClick={() => handleDelete(doc.id)}
+                    title="Supprimer"
+                  >
+                    🗑️
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <style jsx>{`
+        .document-uploader {
+          background: white;
+          border-radius: 12px;
+          padding: 24px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h3 {
+          margin: 0 0 8px 0;
+          font-size: 20px;
+          color: #1a1a1a;
+        }
+
+        .description {
+          margin: 0 0 24px 0;
+          font-size: 14px;
+          color: #6B7280;
+        }
+
+        .upload-section {
+          margin-bottom: 32px;
+        }
+
+        .form-group {
+          margin-bottom: 16px;
+        }
+
+        .form-group label {
+          display: block;
+          font-weight: 600;
+          margin-bottom: 8px;
+          color: #374151;
+          font-size: 14px;
+        }
+
+        .form-group select,
+        .form-group input {
+          width: 100%;
+          padding: 10px 12px;
+          border: 1px solid #D1D5DB;
+          border-radius: 8px;
+          font-size: 14px;
+        }
+
+        .drop-zone {
+          border: 2px dashed #D1D5DB;
+          border-radius: 12px;
+          padding: 48px 24px;
+          text-align: center;
+          cursor: pointer;
+          transition: all 0.3s;
+          background: #F9FAFB;
+        }
+
+        .drop-zone:hover:not(.uploading) {
+          border-color: #4F46E5;
+          background: #EEF2FF;
+        }
+
+        .drop-zone.active {
+          border-color: #4F46E5;
+          background: #EEF2FF;
+          transform: scale(1.02);
+        }
+
+        .drop-zone.uploading {
+          cursor: not-allowed;
+          opacity: 0.7;
+        }
+
+        .upload-icon {
+          font-size: 48px;
+          margin-bottom: 16px;
+        }
+
+        .upload-text {
+          font-size: 16px;
+          font-weight: 600;
+          color: #1a1a1a;
+          margin: 0 0 8px 0;
+        }
+
+        .upload-hint {
+          font-size: 13px;
+          color: #6B7280;
+          margin: 0;
+        }
+
+        .spinner {
+          width: 40px;
+          height: 40px;
+          border: 4px solid #e5e5e5;
+          border-top-color: #4F46E5;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .documents-list {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+
+        .document-card {
+          display: flex;
+          gap: 16px;
+          padding: 16px;
+          border: 1px solid #E5E7EB;
+          border-radius: 8px;
+          transition: all 0.2s;
+        }
+
+        .document-card:hover {
+          border-color: #D1D5DB;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .document-icon {
+          font-size: 32px;
+          flex-shrink: 0;
+        }
+
+        .document-info {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .document-header {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 8px;
+        }
+
+        .document-name {
+          font-weight: 600;
+          color: #1a1a1a;
+          flex: 1;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .document-status {
+          padding: 4px 10px;
+          border-radius: 12px;
+          color: white;
+          font-size: 11px;
+          font-weight: 600;
+          text-transform: uppercase;
+          flex-shrink: 0;
+        }
+
+        .document-meta {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          color: #6B7280;
+        }
+
+        .document-description {
+          margin-top: 8px;
+          font-size: 13px;
+          color: #4B5563;
+          font-style: italic;
+        }
+
+        .rejection-reason {
+          margin-top: 8px;
+          padding: 8px 12px;
+          background: #FEE2E2;
+          border-left: 3px solid #EF4444;
+          border-radius: 4px;
+          font-size: 13px;
+          color: #991B1B;
+        }
+
+        .document-actions {
+          display: flex;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+
+        .action-btn {
+          width: 36px;
+          height: 36px;
+          border: none;
+          background: #F3F4F6;
+          border-radius: 8px;
+          cursor: pointer;
+          font-size: 16px;
+          transition: all 0.2s;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .action-btn:hover {
+          background: #E5E7EB;
+          transform: scale(1.1);
+        }
+
+        .action-btn.delete:hover {
+          background: #FEE2E2;
+        }
+
+        .empty-state {
+          text-align: center;
+          padding: 48px 24px;
+          color: #6B7280;
+        }
+
+        .empty-icon {
+          font-size: 48px;
+          margin-bottom: 16px;
+        }
+
+        .empty-state p {
+          margin: 0;
+          font-size: 14px;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default DocumentUploader;

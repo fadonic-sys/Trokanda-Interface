@@ -1,0 +1,507 @@
+// ============================================
+// messagingSystem.js - Système de messagerie temps réel
+// ============================================
+
+const { Pool } = require('pg');
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+// ============================================
+// ENDPOINT: Créer ou Récupérer une Conversation
+// ============================================
+
+/**
+ * POST /api/conversations/start
+ * Démarre une conversation entre acheteur et vendeur pour une annonce
+ */
+async function startConversation(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { annonceId } = req.body;
+    const { userId } = req.user; // Acheteur
+
+    await client.query('BEGIN');
+
+    // Récupérer l'annonce et le vendeur
+    const annonceQuery = await client.query(
+      `SELECT a.*, u.nom as vendeur_nom, u.email as vendeur_email
+       FROM annonces a
+       JOIN users u ON a.vendeur_id = u.id
+       WHERE a.id = $1`,
+      [annonceId]
+    );
+
+    if (annonceQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Annonce non trouvée' });
+    }
+
+    const annonce = annonceQuery.rows[0];
+    const vendeurId = annonce.vendeur_id;
+
+    // Vérifier si une conversation existe déjà
+    let conversationQuery = await client.query(
+      `SELECT * FROM conversations 
+       WHERE annonce_id = $1 AND acheteur_id = $2`,
+      [annonceId, userId]
+    );
+
+    let conversation;
+
+    if (conversationQuery.rows.length === 0) {
+      // Créer nouvelle conversation
+      const insertResult = await client.query(
+        `INSERT INTO conversations 
+         (annonce_id, acheteur_id, vendeur_id, created_at)
+         VALUES ($1, $2, $3, NOW())
+         RETURNING *`,
+        [annonceId, userId, vendeurId]
+      );
+      conversation = insertResult.rows[0];
+
+      // Notification au vendeur
+      await client.query(
+        `INSERT INTO notifications 
+         (user_id, type, titre, message, action_url)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          vendeurId,
+          'new_message',
+          'Nouveau message',
+          `Un acheteur vous a contacté pour "${annonce.titre}"`,
+          `/messages/${conversation.id}`
+        ]
+      );
+    } else {
+      conversation = conversationQuery.rows[0];
+    }
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      conversation: {
+        ...conversation,
+        annonce_titre: annonce.titre,
+        vendeur_nom: annonce.vendeur_nom
+      }
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur création conversation:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Envoyer un Message
+// ============================================
+
+/**
+ * POST /api/conversations/:id/messages
+ * Envoie un message dans une conversation
+ */
+async function sendMessage(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: conversationId } = req.params;
+    const { contenu, attachments } = req.body;
+    const { userId } = req.user;
+
+    if (!contenu || contenu.trim().length === 0) {
+      return res.status(400).json({ error: 'Message vide' });
+    }
+
+    if (contenu.length > 2000) {
+      return res.status(400).json({ 
+        error: 'Message trop long (maximum 2000 caractères)' 
+      });
+    }
+
+    await client.query('BEGIN');
+
+    // Vérifier que l'utilisateur fait partie de la conversation
+    const conversationQuery = await client.query(
+      `SELECT c.*, a.titre as annonce_titre,
+              u_buyer.nom as acheteur_nom, u_buyer.email as acheteur_email,
+              u_seller.nom as vendeur_nom, u_seller.email as vendeur_email
+       FROM conversations c
+       JOIN annonces a ON c.annonce_id = a.id
+       JOIN users u_buyer ON c.acheteur_id = u_buyer.id
+       JOIN users u_seller ON c.vendeur_id = u_seller.id
+       WHERE c.id = $1`,
+      [conversationId]
+    );
+
+    if (conversationQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Conversation non trouvée' });
+    }
+
+    const conversation = conversationQuery.rows[0];
+
+    // Vérifier autorisation
+    if (userId !== conversation.acheteur_id && userId !== conversation.vendeur_id) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ 
+        error: 'Vous ne faites pas partie de cette conversation' 
+      });
+    }
+
+    // Insérer le message
+    const messageResult = await client.query(
+      `INSERT INTO messages 
+       (conversation_id, sender_id, contenu, attachments, created_at)
+       VALUES ($1, $2, $3, $4, NOW())
+       RETURNING *`,
+      [conversationId, userId, contenu.trim(), attachments ? JSON.stringify(attachments) : null]
+    );
+
+    const message = messageResult.rows[0];
+
+    // Mettre à jour la conversation
+    await client.query(
+      `UPDATE conversations 
+       SET dernier_message = $1,
+           dernier_message_at = NOW()
+       WHERE id = $2`,
+      [contenu.substring(0, 100), conversationId]
+    );
+
+    // Déterminer le destinataire
+    const recipientId = userId === conversation.acheteur_id ? 
+      conversation.vendeur_id : 
+      conversation.acheteur_id;
+
+    const recipientEmail = userId === conversation.acheteur_id ? 
+      conversation.vendeur_email : 
+      conversation.acheteur_email;
+
+    const senderName = userId === conversation.acheteur_id ? 
+      conversation.acheteur_nom : 
+      conversation.vendeur_nom;
+
+    // Créer notification
+    await client.query(
+      `INSERT INTO notifications 
+       (user_id, type, titre, message, action_url, lue)
+       VALUES ($1, $2, $3, $4, $5, false)`,
+      [
+        recipientId,
+        'new_message',
+        `Nouveau message de ${senderName}`,
+        contenu.substring(0, 100),
+        `/messages/${conversationId}`
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    // Envoyer email si destinataire pas en ligne
+    await sendEmailNotification({
+      to: recipientEmail,
+      template: 'new_message',
+      data: {
+        senderName,
+        annonceTitle: conversation.annonce_titre,
+        messagePreview: contenu.substring(0, 100),
+        conversationUrl: `${process.env.FRONTEND_URL}/messages/${conversationId}`
+      }
+    });
+
+    // Emit WebSocket event si connecté (voir plus bas)
+    // emitToUser(recipientId, 'new_message', message);
+
+    res.json({
+      success: true,
+      message: {
+        ...message,
+        sender_name: senderName
+      }
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur envoi message:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Récupérer les Messages d'une Conversation
+// ============================================
+
+/**
+ * GET /api/conversations/:id/messages
+ * Récupère l'historique des messages
+ */
+async function getMessages(req, res) {
+  try {
+    const { id: conversationId } = req.params;
+    const { userId } = req.user;
+    const { limit = 50, before } = req.query;
+
+    // Vérifier autorisation
+    const accessCheck = await pool.query(
+      `SELECT 1 FROM conversations 
+       WHERE id = $1 AND (acheteur_id = $2 OR vendeur_id = $2)`,
+      [conversationId, userId]
+    );
+
+    if (accessCheck.rows.length === 0) {
+      return res.status(403).json({ error: 'Accès non autorisé' });
+    }
+
+    let query = `
+      SELECT m.*, u.nom as sender_name, u.email as sender_email
+      FROM messages m
+      JOIN users u ON m.sender_id = u.id
+      WHERE m.conversation_id = $1
+    `;
+
+    const params = [conversationId];
+
+    if (before) {
+      query += ` AND m.id < $${params.length + 1}`;
+      params.push(before);
+    }
+
+    query += ` ORDER BY m.created_at DESC LIMIT $${params.length + 1}`;
+    params.push(limit);
+
+    const result = await pool.query(query, params);
+
+    // Marquer les messages comme lus
+    await pool.query(
+      `UPDATE messages 
+       SET lu = true 
+       WHERE conversation_id = $1 
+         AND sender_id != $2 
+         AND lu = false`,
+      [conversationId, userId]
+    );
+
+    res.json({
+      messages: result.rows.reverse(), // Du plus ancien au plus récent
+      hasMore: result.rows.length === parseInt(limit)
+    });
+
+  } catch (error) {
+    console.error('Erreur récupération messages:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Lister les Conversations d'un Utilisateur
+// ============================================
+
+/**
+ * GET /api/conversations
+ * Liste toutes les conversations de l'utilisateur
+ */
+async function listConversations(req, res) {
+  try {
+    const { userId } = req.user;
+
+    const result = await pool.query(
+      `SELECT 
+        c.*,
+        a.titre as annonce_titre,
+        a.prix_revente,
+        a.destination,
+        CASE 
+          WHEN c.acheteur_id = $1 THEN u_seller.nom
+          ELSE u_buyer.nom
+        END as other_party_name,
+        CASE 
+          WHEN c.acheteur_id = $1 THEN u_seller.id
+          ELSE u_buyer.id
+        END as other_party_id,
+        COUNT(m.id) FILTER (WHERE m.sender_id != $1 AND m.lu = false) as unread_count
+      FROM conversations c
+      JOIN annonces a ON c.annonce_id = a.id
+      JOIN users u_buyer ON c.acheteur_id = u_buyer.id
+      JOIN users u_seller ON c.vendeur_id = u_seller.id
+      LEFT JOIN messages m ON c.id = m.conversation_id
+      WHERE c.acheteur_id = $1 OR c.vendeur_id = $1
+      GROUP BY c.id, a.id, u_buyer.id, u_seller.id
+      ORDER BY c.dernier_message_at DESC NULLS LAST, c.created_at DESC`,
+      [userId]
+    );
+
+    res.json({
+      conversations: result.rows,
+      total: result.rows.length
+    });
+
+  } catch (error) {
+    console.error('Erreur liste conversations:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Marquer une Conversation comme Lue
+// ============================================
+
+/**
+ * POST /api/conversations/:id/mark-read
+ * Marque tous les messages comme lus
+ */
+async function markAsRead(req, res) {
+  try {
+    const { id: conversationId } = req.params;
+    const { userId } = req.user;
+
+    const result = await pool.query(
+      `UPDATE messages 
+       SET lu = true 
+       WHERE conversation_id = $1 
+         AND sender_id != $2 
+         AND lu = false
+       RETURNING id`,
+      [conversationId, userId]
+    );
+
+    res.json({
+      success: true,
+      markedCount: result.rows.length
+    });
+
+  } catch (error) {
+    console.error('Erreur mark as read:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Nombre Total de Messages Non Lus
+// ============================================
+
+/**
+ * GET /api/conversations/unread-count
+ * Compte le nombre total de messages non lus
+ */
+async function getUnreadCount(req, res) {
+  try {
+    const { userId } = req.user;
+
+    const result = await pool.query(
+      `SELECT COUNT(*) as unread_count
+       FROM messages m
+       JOIN conversations c ON m.conversation_id = c.id
+       WHERE (c.acheteur_id = $1 OR c.vendeur_id = $1)
+         AND m.sender_id != $1
+         AND m.lu = false`,
+      [userId]
+    );
+
+    res.json({
+      unreadCount: parseInt(result.rows[0].unread_count)
+    });
+
+  } catch (error) {
+    console.error('Erreur unread count:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// WEBSOCKET: Configuration Temps Réel (Optionnel)
+// ============================================
+
+/**
+ * Configuration WebSocket pour messaging temps réel
+ * À utiliser avec Socket.io
+ */
+function setupWebSocket(io) {
+  // Map userId -> socketId
+  const userSockets = new Map();
+
+  io.on('connection', (socket) => {
+    console.log('Client connecté:', socket.id);
+
+    // Authentification
+    socket.on('authenticate', (userId) => {
+      userSockets.set(userId, socket.id);
+      socket.userId = userId;
+      console.log(`User ${userId} authentifié`);
+    });
+
+    // Rejoindre une conversation
+    socket.on('join_conversation', (conversationId) => {
+      socket.join(`conversation_${conversationId}`);
+      console.log(`User ${socket.userId} a rejoint conversation ${conversationId}`);
+    });
+
+    // Quitter une conversation
+    socket.on('leave_conversation', (conversationId) => {
+      socket.leave(`conversation_${conversationId}`);
+    });
+
+    // Typing indicator
+    socket.on('typing_start', ({ conversationId, userId }) => {
+      socket.to(`conversation_${conversationId}`).emit('user_typing', { userId });
+    });
+
+    socket.on('typing_stop', ({ conversationId, userId }) => {
+      socket.to(`conversation_${conversationId}`).emit('user_stopped_typing', { userId });
+    });
+
+    // Déconnexion
+    socket.on('disconnect', () => {
+      if (socket.userId) {
+        userSockets.delete(socket.userId);
+        console.log(`User ${socket.userId} déconnecté`);
+      }
+    });
+  });
+
+  return {
+    // Envoyer un message à un utilisateur spécifique
+    emitToUser: (userId, event, data) => {
+      const socketId = userSockets.get(userId);
+      if (socketId) {
+        io.to(socketId).emit(event, data);
+      }
+    },
+
+    // Broadcast à une conversation
+    emitToConversation: (conversationId, event, data) => {
+      io.to(`conversation_${conversationId}`).emit(event, data);
+    }
+  };
+}
+
+// ============================================
+// UTILITAIRES
+// ============================================
+
+async function sendEmailNotification({ to, template, data }) {
+  console.log(`📧 Email: ${template} → ${to}`);
+  // TODO: Implémenter avec SendGrid/Mailgun
+  return { success: true };
+}
+
+// ============================================
+// EXPORT
+// ============================================
+
+module.exports = {
+  startConversation,
+  sendMessage,
+  getMessages,
+  listConversations,
+  markAsRead,
+  getUnreadCount,
+  setupWebSocket
+};

@@ -1,0 +1,482 @@
+// ============================================
+// reviewSystem.js - Système de notation et avis
+// ============================================
+
+const { Pool } = require('pg');
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+// ============================================
+// ENDPOINT: Créer un Avis
+// ============================================
+
+/**
+ * POST /api/reviews
+ * Créer un avis après une transaction complétée
+ */
+async function createReview(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { transactionId, note, commentaire } = req.body;
+    const { userId } = req.user;
+
+    // Validation
+    if (!transactionId || !note) {
+      return res.status(400).json({ error: 'Transaction ID et note requis' });
+    }
+
+    if (note < 1 || note > 5) {
+      return res.status(400).json({ error: 'Note invalide (1-5)' });
+    }
+
+    if (commentaire && commentaire.length > 1000) {
+      return res.status(400).json({ 
+        error: 'Commentaire trop long (maximum 1000 caractères)' 
+      });
+    }
+
+    await client.query('BEGIN');
+
+    // Récupérer la transaction
+    const transactionQuery = await client.query(
+      `SELECT * FROM transactions WHERE id = $1`,
+      [transactionId]
+    );
+
+    if (transactionQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Transaction non trouvée' });
+    }
+
+    const transaction = transactionQuery.rows[0];
+
+    // Vérifier que la transaction est complétée
+    if (transaction.statut !== 'completed') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: 'Vous ne pouvez noter que les transactions finalisées' 
+      });
+    }
+
+    // Déterminer le rôle (acheteur ou vendeur)
+    let evaluateurId, evalueId;
+
+    if (userId === transaction.acheteur_id) {
+      evaluateurId = transaction.acheteur_id;
+      evalueId = transaction.vendeur_id;
+    } else if (userId === transaction.vendeur_id) {
+      evaluateurId = transaction.vendeur_id;
+      evalueId = transaction.acheteur_id;
+    } else {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ 
+        error: 'Vous ne faites pas partie de cette transaction' 
+      });
+    }
+
+    // Vérifier qu'un avis n'existe pas déjà
+    const existingReview = await client.query(
+      `SELECT id FROM avis 
+       WHERE transaction_id = $1 AND evaluateur_id = $2`,
+      [transactionId, evaluateurId]
+    );
+
+    if (existingReview.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: 'Vous avez déjà noté cette transaction' 
+      });
+    }
+
+    // Créer l'avis
+    const reviewResult = await client.query(
+      `INSERT INTO avis 
+       (transaction_id, evaluateur_id, evalue_id, note, commentaire)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [transactionId, evaluateurId, evalueId, note, commentaire || null]
+    );
+
+    // Mettre à jour la note moyenne de l'utilisateur évalué
+    await updateUserRating(evalueId, client);
+
+    // Notifier l'utilisateur évalué
+    await client.query(
+      `INSERT INTO notifications 
+       (user_id, type, titre, message, action_url)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        evalueId,
+        'new_review',
+        'Vous avez reçu un nouvel avis',
+        `Un utilisateur vous a noté ${note}/5`,
+        `/profile/reviews`
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      review: reviewResult.rows[0]
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur création avis:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Récupérer les Avis d'un Utilisateur
+// ============================================
+
+/**
+ * GET /api/users/:id/reviews
+ * Liste tous les avis reçus par un utilisateur
+ */
+async function getUserReviews(req, res) {
+  try {
+    const { id: userId } = req.params;
+    const { limit = 20, offset = 0, sortBy = 'recent' } = req.query;
+
+    let orderClause = 'a.created_at DESC';
+    if (sortBy === 'best') orderClause = 'a.note DESC, a.created_at DESC';
+    if (sortBy === 'worst') orderClause = 'a.note ASC, a.created_at DESC';
+
+    const result = await pool.query(
+      `SELECT 
+        a.*,
+        u_evaluateur.nom as evaluateur_nom,
+        t.annonce_id,
+        ann.titre as annonce_titre,
+        ann.destination,
+        t.montant_total
+      FROM avis a
+      JOIN users u_evaluateur ON a.evaluateur_id = u_evaluateur.id
+      JOIN transactions t ON a.transaction_id = t.id
+      JOIN annonces ann ON t.annonce_id = ann.id
+      WHERE a.evalue_id = $1
+      ORDER BY ${orderClause}
+      LIMIT $2 OFFSET $3`,
+      [userId, limit, offset]
+    );
+
+    // Compter le total
+    const countResult = await pool.query(
+      'SELECT COUNT(*) as total FROM avis WHERE evalue_id = $1',
+      [userId]
+    );
+
+    // Statistiques
+    const statsResult = await pool.query(
+      `SELECT 
+        AVG(note) as note_moyenne,
+        COUNT(*) as nombre_avis,
+        COUNT(CASE WHEN note = 5 THEN 1 END) as note_5,
+        COUNT(CASE WHEN note = 4 THEN 1 END) as note_4,
+        COUNT(CASE WHEN note = 3 THEN 1 END) as note_3,
+        COUNT(CASE WHEN note = 2 THEN 1 END) as note_2,
+        COUNT(CASE WHEN note = 1 THEN 1 END) as note_1
+      FROM avis
+      WHERE evalue_id = $1`,
+      [userId]
+    );
+
+    res.json({
+      reviews: result.rows,
+      total: parseInt(countResult.rows[0].total),
+      stats: statsResult.rows[0]
+    });
+
+  } catch (error) {
+    console.error('Erreur récupération avis:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Vérifier si l'utilisateur peut noter
+// ============================================
+
+/**
+ * GET /api/transactions/:id/can-review
+ * Vérifie si l'utilisateur peut noter cette transaction
+ */
+async function canReview(req, res) {
+  try {
+    const { id: transactionId } = req.params;
+    const { userId } = req.user;
+
+    const result = await pool.query(
+      `SELECT 
+        t.statut,
+        t.acheteur_id,
+        t.vendeur_id,
+        EXISTS (
+          SELECT 1 FROM avis 
+          WHERE transaction_id = t.id 
+          AND evaluateur_id = $2
+        ) as already_reviewed
+      FROM transactions t
+      WHERE t.id = $1`,
+      [transactionId, userId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Transaction non trouvée' });
+    }
+
+    const transaction = result.rows[0];
+
+    const canReview = 
+      transaction.statut === 'completed' &&
+      !transaction.already_reviewed &&
+      (transaction.acheteur_id === userId || transaction.vendeur_id === userId);
+
+    res.json({
+      canReview,
+      reason: !canReview ? (
+        transaction.already_reviewed ? 'Vous avez déjà noté cette transaction' :
+        transaction.statut !== 'completed' ? 'Transaction non finalisée' :
+        'Vous ne faites pas partie de cette transaction'
+      ) : null
+    });
+
+  } catch (error) {
+    console.error('Erreur can review:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Répondre à un Avis (Évalué uniquement)
+// ============================================
+
+/**
+ * POST /api/reviews/:id/reply
+ * Permet à l'utilisateur évalué de répondre à un avis
+ */
+async function replyToReview(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: reviewId } = req.params;
+    const { reponse } = req.body;
+    const { userId } = req.user;
+
+    if (!reponse || reponse.trim().length === 0) {
+      return res.status(400).json({ error: 'Réponse vide' });
+    }
+
+    if (reponse.length > 500) {
+      return res.status(400).json({ 
+        error: 'Réponse trop longue (maximum 500 caractères)' 
+      });
+    }
+
+    await client.query('BEGIN');
+
+    // Récupérer l'avis
+    const reviewQuery = await client.query(
+      'SELECT * FROM avis WHERE id = $1',
+      [reviewId]
+    );
+
+    if (reviewQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Avis non trouvé' });
+    }
+
+    const review = reviewQuery.rows[0];
+
+    // Vérifier que c'est l'utilisateur évalué
+    if (review.evalue_id !== userId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ 
+        error: 'Seul l\'utilisateur évalué peut répondre' 
+      });
+    }
+
+    // Vérifier qu'il n'y a pas déjà une réponse
+    if (review.reponse) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Réponse déjà envoyée' });
+    }
+
+    // Ajouter la réponse
+    const result = await client.query(
+      `UPDATE avis 
+       SET reponse = $1, reponse_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [reponse.trim(), reviewId]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      review: result.rows[0]
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur réponse avis:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Signaler un Avis Abusif
+// ============================================
+
+/**
+ * POST /api/reviews/:id/report
+ * Signaler un avis inapproprié
+ */
+async function reportReview(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: reviewId } = req.params;
+    const { reason, details } = req.body;
+    const { userId } = req.user;
+
+    if (!reason) {
+      return res.status(400).json({ error: 'Raison requise' });
+    }
+
+    await client.query('BEGIN');
+
+    // Vérifier que l'avis existe
+    const reviewQuery = await client.query(
+      'SELECT * FROM avis WHERE id = $1',
+      [reviewId]
+    );
+
+    if (reviewQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Avis non trouvé' });
+    }
+
+    // Créer le signalement
+    await client.query(
+      `INSERT INTO review_reports 
+       (review_id, reported_by, reason, details)
+       VALUES ($1, $2, $3, $4)`,
+      [reviewId, userId, reason, details || null]
+    );
+
+    // Notifier les admins
+    await sendAdminAlert('REVIEW_REPORTED', {
+      reviewId,
+      reportedBy: userId,
+      reason,
+      details
+    });
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: 'Avis signalé, notre équipe va l\'examiner'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur signalement avis:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// FONCTIONS UTILITAIRES
+// ============================================
+
+/**
+ * Mettre à jour la note moyenne d'un utilisateur
+ */
+async function updateUserRating(userId, client = null) {
+  const shouldRelease = !client;
+  if (!client) client = await pool.connect();
+
+  try {
+    const stats = await client.query(
+      `SELECT 
+        AVG(note) as note_moyenne,
+        COUNT(*) as nombre_avis
+      FROM avis
+      WHERE evalue_id = $1`,
+      [userId]
+    );
+
+    if (stats.rows.length > 0) {
+      await client.query(
+        `UPDATE users 
+         SET note_moyenne = $1,
+             nombre_avis = $2,
+             updated_at = NOW()
+         WHERE id = $3`,
+        [
+          stats.rows[0].note_moyenne || null,
+          stats.rows[0].nombre_avis,
+          userId
+        ]
+      );
+    }
+  } finally {
+    if (shouldRelease) client.release();
+  }
+}
+
+/**
+ * Obtenir le badge d'un utilisateur selon sa note
+ */
+function getUserBadge(noteMoyenne, nombreAvis) {
+  if (!noteMoyenne || nombreAvis < 5) {
+    return { name: 'Nouveau', icon: '🌱', color: '#6B7280' };
+  }
+
+  if (noteMoyenne >= 4.8 && nombreAvis >= 50) {
+    return { name: 'Super Vendeur', icon: '⭐', color: '#F59E0B' };
+  }
+
+  if (noteMoyenne >= 4.5 && nombreAvis >= 20) {
+    return { name: 'Vendeur Expérimenté', icon: '🏆', color: '#10B981' };
+  }
+
+  if (noteMoyenne >= 4.0) {
+    return { name: 'Vendeur Confirmé', icon: '✓', color: '#3B82F6' };
+  }
+
+  return { name: 'Vendeur', icon: '👤', color: '#6B7280' };
+}
+
+async function sendAdminAlert(type, data) {
+  console.log(`🚨 Admin Alert: ${type}`, data);
+  // TODO: Implémenter notification admin
+}
+
+// ============================================
+// EXPORT
+// ============================================
+
+module.exports = {
+  createReview,
+  getUserReviews,
+  canReview,
+  replyToReview,
+  reportReview,
+  updateUserRating,
+  getUserBadge
+};
