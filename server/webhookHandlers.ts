@@ -1,4 +1,5 @@
-import { getStripeSync } from './stripeClient';
+import { getStripeSync, getUncachableStripeClient } from './stripeClient';
+import { stripeService } from './stripeService';
 
 export class WebhookHandlers {
   static async processWebhook(payload: Buffer, signature: string, uuid: string): Promise<void> {
@@ -11,7 +12,33 @@ export class WebhookHandlers {
       );
     }
 
+    // First, let stripe-replit-sync process the webhook for data sync
     const sync = await getStripeSync();
     await sync.processWebhook(payload, signature, uuid);
+
+    // Then, handle our custom business logic
+    try {
+      const stripe = await getUncachableStripeClient();
+      const event = JSON.parse(payload.toString());
+
+      console.log(`[webhook] Processing event: ${event.type}`);
+
+      switch (event.type) {
+        case 'payment_intent.succeeded':
+          console.log('[webhook] Payment succeeded, creating transaction...');
+          await stripeService.handlePaymentSucceeded(event.data.object);
+          break;
+
+        case 'payment_intent.payment_failed':
+          console.log('[webhook] Payment failed:', event.data.object.id);
+          break;
+
+        default:
+          console.log(`[webhook] Unhandled event type: ${event.type}`);
+      }
+    } catch (error) {
+      console.error('[webhook] Error processing custom logic:', error);
+      // Don't throw - we already processed via stripe-replit-sync
+    }
   }
 }

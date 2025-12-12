@@ -334,7 +334,7 @@ export default function CheckoutPage() {
   }, [authLoading, isAuthenticated, navigate, toast]);
 
   const handleSuccess = () => {
-    navigate("/dashboard?tab=transactions");
+    navigate("/checkout/success");
   };
 
   const isLoading = authLoading || listingLoading || paymentLoading || !stripePromise;
