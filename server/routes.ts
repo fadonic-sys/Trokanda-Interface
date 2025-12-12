@@ -691,7 +691,7 @@ export async function registerRoutes(
         description,
       });
       
-      await storage.updateTransactionStatus(req.params.id, "dispute");
+      await storage.updateTransactionStatus(req.params.id, "disputed");
       
       res.status(201).json(dispute);
     } catch (error) {
@@ -726,6 +726,177 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching dispute:", error);
       res.status(500).json({ message: "Failed to fetch dispute" });
+    }
+  });
+
+  // ============================================
+  // ENHANCED WORKFLOW ENDPOINTS
+  // ============================================
+
+  // Seller declares transfer (escrowed -> transfer_declared)
+  app.post("/api/transactions/:id/declare-transfer", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction non trouvée" });
+      }
+      
+      if (transaction.sellerId !== userId) {
+        return res.status(403).json({ 
+          message: "Seul le vendeur peut déclarer le transfert" 
+        });
+      }
+      
+      // Allow from both escrowed and pending (legacy support)
+      if (transaction.status !== "escrowed" && transaction.status !== "pending") {
+        return res.status(400).json({ 
+          message: `Le statut actuel est "${transaction.status}". Le transfert ne peut être déclaré que depuis le statut "escrowed" ou "pending".`,
+          currentStatus: transaction.status
+        });
+      }
+      
+      const { notes } = req.body;
+      const previousStatus = transaction.status;
+      
+      const updated = await storage.declareTransfer(req.params.id, notes);
+      
+      // Add to status history
+      await storage.addStatusHistory({
+        transactionId: transaction.id,
+        fromStatus: previousStatus,
+        toStatus: "transfer_declared",
+        changedBy: userId,
+        notes: `Vendeur a déclaré avoir transféré la réservation${notes ? `: ${notes}` : ''}`,
+      });
+      
+      res.json({
+        success: true,
+        message: "Transfert déclaré avec succès",
+        transaction: updated,
+        nextAction: "L'acheteur doit maintenant confirmer la réception"
+      });
+    } catch (error) {
+      console.error("Error declaring transfer:", error);
+      res.status(500).json({ message: "Erreur lors de la déclaration du transfert" });
+    }
+  });
+
+  // Buyer confirms receipt (transfer_declared -> receipt_confirmed -> completed)
+  app.post("/api/transactions/:id/confirm-receipt", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction non trouvée" });
+      }
+      
+      if (transaction.buyerId !== userId) {
+        return res.status(403).json({ 
+          message: "Seul l'acheteur peut confirmer la réception" 
+        });
+      }
+      
+      // Allow from transfer_declared or validated (legacy)
+      if (transaction.status !== "transfer_declared" && transaction.status !== "validated") {
+        return res.status(400).json({ 
+          message: `Le statut actuel est "${transaction.status}". La confirmation ne peut être faite que depuis le statut "transfer_declared".`,
+          currentStatus: transaction.status
+        });
+      }
+      
+      const { rating, comment } = req.body;
+      const previousStatus = transaction.status;
+      
+      // First update to receipt_confirmed
+      await storage.confirmReceipt(req.params.id, rating, comment);
+      
+      // Add to status history
+      await storage.addStatusHistory({
+        transactionId: transaction.id,
+        fromStatus: previousStatus,
+        toStatus: "receipt_confirmed",
+        changedBy: userId,
+        notes: `Acheteur a confirmé la réception de la réservation${rating ? ` (Note: ${rating}/5)` : ''}`,
+      });
+      
+      // Release funds and complete transaction
+      let fundsReleased = false;
+      if (transaction.stripePaymentIntentId) {
+        try {
+          await stripeService.releaseEscrowFunds(transaction.id);
+          fundsReleased = true;
+          console.log(`Escrow funds released for transaction ${transaction.id}`);
+        } catch (escrowError: any) {
+          console.error("Error releasing escrow funds:", escrowError);
+          // Record the error but continue
+          await storage.updateTransaction(transaction.id, {
+            releaseError: escrowError.message,
+          } as any);
+        }
+      }
+      
+      // Complete the transaction
+      const completed = await storage.completeTransaction(req.params.id);
+      await storage.updateListingStatus(transaction.listingId, "sold");
+      
+      // Add completion to status history
+      await storage.addStatusHistory({
+        transactionId: transaction.id,
+        fromStatus: "receipt_confirmed",
+        toStatus: "completed",
+        changedBy: null,
+        notes: fundsReleased ? "Fonds libérés et versés au vendeur" : "Transaction finalisée (libération des fonds en attente)",
+      });
+      
+      res.json({
+        success: true,
+        message: "Réception confirmée avec succès",
+        fundsReleased,
+        transaction: completed,
+      });
+    } catch (error) {
+      console.error("Error confirming receipt:", error);
+      res.status(500).json({ message: "Erreur lors de la confirmation de réception" });
+    }
+  });
+
+  // Get transaction status history
+  app.get("/api/transactions/:id/status-history", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      if (transaction.buyerId !== userId && transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const history = await storage.getTransactionStatusHistory(req.params.id);
+      
+      // Enrich with user information
+      const enrichedHistory = await Promise.all(
+        history.map(async (h) => {
+          let changedByUser = null;
+          if (h.changedBy) {
+            changedByUser = await storage.getUser(h.changedBy);
+          }
+          return {
+            ...h,
+            changedByUser: changedByUser ? { id: changedByUser.id, name: changedByUser.name } : null,
+          };
+        })
+      );
+      
+      res.json(enrichedHistory);
+    } catch (error) {
+      console.error("Error fetching status history:", error);
+      res.status(500).json({ message: "Failed to fetch status history" });
     }
   });
 
