@@ -14,6 +14,8 @@ import ListingDetailPage from "@/pages/listing-detail";
 import CheckoutPage from "@/pages/checkout";
 import CheckoutSuccessPage from "@/pages/checkout-success";
 import TransactionDetailPage from "@/pages/transaction-detail";
+import SellerOnboardingCompletePage from "@/pages/seller-onboarding-complete";
+import SellerOnboardingRefreshPage from "@/pages/seller-onboarding-refresh";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -29,6 +31,8 @@ function Router() {
       <Route path="/checkout/success" component={CheckoutSuccessPage} />
       <Route path="/checkout/:listingId" component={CheckoutPage} />
       <Route path="/transaction/:id" component={TransactionDetailPage} />
+      <Route path="/seller/onboarding/complete" component={SellerOnboardingCompletePage} />
+      <Route path="/seller/onboarding/refresh" component={SellerOnboardingRefreshPage} />
       <Route component={NotFound} />
     </Switch>
   );

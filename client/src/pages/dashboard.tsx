@@ -13,9 +13,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Plane, MessageCircle, History, Settings, Heart, AlertCircle } from "lucide-react";
+import { Plus, Plane, MessageCircle, History, Settings, Heart, AlertCircle, CreditCard } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import { SellerOnboarding } from "@/components/SellerOnboarding";
 import type { Listing, Transaction, User, Message } from "@shared/schema";
 import flightImage from "@assets/generated_images/airplane_window_sunset_view.png";
 import hotelImage from "@assets/generated_images/luxury_hotel_room_ocean.png";
@@ -343,44 +344,54 @@ export default function DashboardPage() {
             </TabsContent>
 
             <TabsContent value="settings" className="mt-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Paramètres du compte</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16">
-                      <AvatarImage src={user?.avatarUrl || undefined} />
-                      <AvatarFallback className="text-lg">{user?.name?.charAt(0) || "U"}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h3 className="font-semibold">{user?.name || "Utilisateur"}</h3>
-                      <p className="text-sm text-muted-foreground">{user?.email}</p>
+              <div className="space-y-6">
+                <div>
+                  <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+                    <CreditCard className="h-5 w-5" />
+                    Paiements vendeur
+                  </h2>
+                  <SellerOnboarding />
+                </div>
+                
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Paramètres du compte</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-16 w-16">
+                        <AvatarImage src={user?.avatarUrl || undefined} />
+                        <AvatarFallback className="text-lg">{user?.name?.charAt(0) || "U"}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <h3 className="font-semibold">{user?.name || "Utilisateur"}</h3>
+                        <p className="text-sm text-muted-foreground">{user?.email}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium">Pays</label>
-                      <p className="text-muted-foreground">{user?.country || "Non défini"}</p>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="text-sm font-medium">Pays</label>
+                        <p className="text-muted-foreground">{user?.country || "Non défini"}</p>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Téléphone</label>
+                        <p className="text-muted-foreground">{user?.phone || "Non défini"}</p>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Membre depuis</label>
+                        <p className="text-muted-foreground">
+                          {user?.createdAt
+                            ? new Date(user.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
+                            : "Inconnu"}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <label className="text-sm font-medium">Téléphone</label>
-                      <p className="text-muted-foreground">{user?.phone || "Non défini"}</p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">Membre depuis</label>
-                      <p className="text-muted-foreground">
-                        {user?.createdAt
-                          ? new Date(user.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
-                          : "Inconnu"}
-                      </p>
-                    </div>
-                  </div>
-                  <a href="/api/logout">
-                    <Button variant="outline">Se déconnecter</Button>
-                  </a>
-                </CardContent>
-              </Card>
+                    <a href="/api/logout">
+                      <Button variant="outline">Se déconnecter</Button>
+                    </a>
+                  </CardContent>
+                </Card>
+              </div>
             </TabsContent>
           </Tabs>
         </div>
