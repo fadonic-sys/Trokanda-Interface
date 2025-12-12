@@ -5,9 +5,10 @@ import {
   type Message, type InsertMessage,
   type Favorite, type InsertFavorite,
   type Dispute, type InsertDispute,
+  type DisputeMessage, type InsertDisputeMessage,
   type TransactionStatusHistory, type InsertTransactionStatusHistory,
-  users, listings, transactions, messages, favorites, disputes, transactionStatusHistory,
-  type ListingStatus, type TransactionStatus, type DisputeStatus
+  users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory,
+  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-orm";
@@ -55,8 +56,24 @@ export interface IStorage {
   getDispute(id: string): Promise<Dispute | undefined>;
   getDisputeByTransaction(transactionId: string): Promise<Dispute | undefined>;
   getDisputesByUser(userId: string): Promise<Dispute[]>;
+  getAllDisputes(filters?: { status?: DisputeStatus; page?: number; limit?: number }): Promise<{ disputes: Dispute[]; total: number }>;
   createDispute(dispute: InsertDispute): Promise<Dispute>;
   updateDisputeStatus(id: string, status: DisputeStatus, resolution?: string): Promise<Dispute | undefined>;
+  resolveDispute(id: string, resolution: DisputeStatus, resolvedBy: string, refundType: RefundType, refundAmount?: string, stripeRefundId?: string, notes?: string): Promise<Dispute | undefined>;
+  
+  // Dispute Messages
+  getDisputeMessages(disputeId: string): Promise<DisputeMessage[]>;
+  createDisputeMessage(message: InsertDisputeMessage): Promise<DisputeMessage>;
+  
+  // Admin Stats
+  getDisputeStats(): Promise<{
+    openDisputes: number;
+    investigating: number;
+    resolved: number;
+    avgResolutionHours: number | null;
+    disputeRatePct: number;
+    totalRefunded: string;
+  }>;
   
   getMessages(userId: string, otherUserId: string, listingId?: string): Promise<Message[]>;
   getConversations(userId: string): Promise<{userId: string; lastMessage: Message}[]>;
@@ -432,6 +449,111 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(transactionStatusHistory)
       .where(eq(transactionStatusHistory.transactionId, transactionId))
       .orderBy(desc(transactionStatusHistory.createdAt));
+  }
+
+  async getAllDisputes(filters?: { status?: DisputeStatus; page?: number; limit?: number }): Promise<{ disputes: Dispute[]; total: number }> {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 20;
+    const offset = (page - 1) * limit;
+
+    let query = db.select().from(disputes);
+    
+    if (filters?.status) {
+      query = query.where(eq(disputes.status, filters.status)) as any;
+    }
+
+    const allDisputes = await query.orderBy(desc(disputes.createdAt));
+    const total = allDisputes.length;
+    const paginatedDisputes = allDisputes.slice(offset, offset + limit);
+
+    return { disputes: paginatedDisputes, total };
+  }
+
+  async resolveDispute(
+    id: string, 
+    resolution: DisputeStatus, 
+    resolvedBy: string, 
+    refundType: RefundType, 
+    refundAmount?: string, 
+    stripeRefundId?: string, 
+    notes?: string
+  ): Promise<Dispute | undefined> {
+    const [dispute] = await db.update(disputes)
+      .set({
+        status: resolution,
+        resolution: notes,
+        resolvedBy,
+        refundType,
+        refundAmount,
+        stripeRefundId,
+        resolvedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(disputes.id, id))
+      .returning();
+    return dispute;
+  }
+
+  async getDisputeMessages(disputeId: string): Promise<DisputeMessage[]> {
+    return await db.select().from(disputeMessages)
+      .where(eq(disputeMessages.disputeId, disputeId))
+      .orderBy(asc(disputeMessages.createdAt));
+  }
+
+  async createDisputeMessage(message: InsertDisputeMessage): Promise<DisputeMessage> {
+    const [created] = await db.insert(disputeMessages).values(message).returning();
+    return created;
+  }
+
+  async getDisputeStats(): Promise<{
+    openDisputes: number;
+    investigating: number;
+    resolved: number;
+    avgResolutionHours: number | null;
+    disputeRatePct: number;
+    totalRefunded: string;
+  }> {
+    const allDisputes = await db.select().from(disputes);
+    const allTransactions = await db.select().from(transactions);
+
+    const openDisputes = allDisputes.filter(d => d.status === 'open').length;
+    const investigating = allDisputes.filter(d => d.status === 'investigating' || d.status === 'awaiting_info').length;
+    const resolvedDisputes = allDisputes.filter(d => 
+      d.status === 'resolved_buyer' || d.status === 'resolved_seller' || d.status === 'resolved_partial' || d.status === 'closed'
+    );
+    const resolved = resolvedDisputes.length;
+
+    // Calculate average resolution time in hours
+    let avgResolutionHours: number | null = null;
+    const resolvedWithTime = resolvedDisputes.filter(d => d.resolvedAt && d.createdAt);
+    if (resolvedWithTime.length > 0) {
+      const totalHours = resolvedWithTime.reduce((sum, d) => {
+        const created = new Date(d.createdAt).getTime();
+        const resolved = new Date(d.resolvedAt!).getTime();
+        return sum + (resolved - created) / (1000 * 60 * 60);
+      }, 0);
+      avgResolutionHours = totalHours / resolvedWithTime.length;
+    }
+
+    // Dispute rate as percentage of total transactions
+    const disputeRatePct = allTransactions.length > 0 
+      ? (allDisputes.length / allTransactions.length) * 100 
+      : 0;
+
+    // Total refunded amount
+    const totalRefunded = allDisputes
+      .filter(d => d.refundAmount)
+      .reduce((sum, d) => sum + parseFloat(d.refundAmount || '0'), 0)
+      .toFixed(2);
+
+    return {
+      openDisputes,
+      investigating,
+      resolved,
+      avgResolutionHours,
+      disputeRatePct,
+      totalRefunded,
+    };
   }
 }
 

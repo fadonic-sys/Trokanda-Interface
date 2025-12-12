@@ -1,0 +1,782 @@
+// ============================================
+// disputeManagement.js - Gestion avancée des litiges
+// ============================================
+
+const { Pool } = require('pg');
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+// ============================================
+// CONSTANTES
+// ============================================
+
+const DISPUTE_STATUS = {
+  OPEN: 'open',
+  INVESTIGATING: 'investigating',
+  AWAITING_INFO: 'awaiting_info',
+  RESOLVED_BUYER: 'resolved_buyer',
+  RESOLVED_SELLER: 'resolved_seller',
+  RESOLVED_PARTIAL: 'resolved_partial',
+  CLOSED: 'closed'
+};
+
+const REFUND_TYPES = {
+  FULL: 'full',           // 100% acheteur
+  PARTIAL: 'partial',     // Partage négocié
+  SELLER_FEE: 'seller_fee', // Vendeur garde tout sauf frais plateforme
+  NONE: 'none'            // Pas de remboursement
+};
+
+// ============================================
+// ENDPOINT: Lister les Litiges (ADMIN)
+// ============================================
+
+/**
+ * GET /api/admin/disputes
+ * Liste tous les litiges avec filtres
+ */
+async function listDisputes(req, res) {
+  try {
+    const { 
+      status, 
+      dateFrom, 
+      dateTo, 
+      page = 1, 
+      limit = 20,
+      sortBy = 'created_at',
+      order = 'DESC'
+    } = req.query;
+
+    const offset = (page - 1) * limit;
+    let query = `
+      SELECT 
+        d.id,
+        d.statut,
+        d.reason,
+        d.created_at,
+        d.resolved_at,
+        t.id as transaction_id,
+        t.montant_total,
+        t.statut as transaction_status,
+        a.titre as annonce_titre,
+        u_buyer.nom as acheteur_nom,
+        u_buyer.email as acheteur_email,
+        u_seller.nom as vendeur_nom,
+        u_seller.email as vendeur_email,
+        EXTRACT(EPOCH FROM (NOW() - d.created_at))/3600 as hours_open
+      FROM disputes d
+      JOIN transactions t ON d.transaction_id = t.id
+      JOIN annonces a ON t.annonce_id = a.id
+      JOIN users u_buyer ON t.acheteur_id = u_buyer.id
+      JOIN users u_seller ON t.vendeur_id = u_seller.id
+      WHERE 1=1
+    `;
+
+    const params = [];
+    let paramCount = 1;
+
+    if (status) {
+      query += ` AND d.statut = $${paramCount}`;
+      params.push(status);
+      paramCount++;
+    }
+
+    if (dateFrom) {
+      query += ` AND d.created_at >= $${paramCount}`;
+      params.push(dateFrom);
+      paramCount++;
+    }
+
+    if (dateTo) {
+      query += ` AND d.created_at <= $${paramCount}`;
+      params.push(dateTo);
+      paramCount++;
+    }
+
+    // Count total
+    const countQuery = query.replace(
+      'SELECT d.id,',
+      'SELECT COUNT(*) as total,'
+    ).split('ORDER BY')[0];
+    
+    const countResult = await pool.query(
+      countQuery.replace(/SELECT .+ FROM/, 'SELECT COUNT(*) as total FROM'),
+      params
+    );
+    const total = parseInt(countResult.rows[0].total);
+
+    // Get paginated results
+    query += ` ORDER BY d.${sortBy} ${order}`;
+    query += ` LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    params.push(limit, offset);
+
+    const result = await pool.query(query, params);
+
+    res.json({
+      disputes: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur liste litiges:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Détails d'un Litige (ADMIN)
+// ============================================
+
+/**
+ * GET /api/admin/disputes/:id
+ * Récupère tous les détails d'un litige
+ */
+async function getDisputeDetails(req, res) {
+  try {
+    const { id } = req.params;
+
+    // Récupérer le litige
+    const disputeQuery = await pool.query(
+      `SELECT 
+        d.*,
+        t.id as transaction_id,
+        t.montant_total,
+        t.frais_service,
+        t.commission_plateforme,
+        t.montant_vendeur,
+        t.statut as transaction_status,
+        t.stripe_payment_intent_id,
+        t.stripe_transfer_id,
+        a.id as annonce_id,
+        a.titre as annonce_titre,
+        a.destination,
+        a.date_debut,
+        a.prix_revente,
+        u_buyer.id as acheteur_id,
+        u_buyer.nom as acheteur_nom,
+        u_buyer.email as acheteur_email,
+        u_buyer.telephone as acheteur_telephone,
+        u_seller.id as vendeur_id,
+        u_seller.nom as vendeur_nom,
+        u_seller.email as vendeur_email,
+        u_seller.telephone as vendeur_telephone,
+        u_seller.stripe_account_id as vendeur_stripe_account,
+        admin.nom as resolved_by_name
+      FROM disputes d
+      JOIN transactions t ON d.transaction_id = t.id
+      JOIN annonces a ON t.annonce_id = a.id
+      JOIN users u_buyer ON t.acheteur_id = u_buyer.id
+      JOIN users u_seller ON t.vendeur_id = u_seller.id
+      LEFT JOIN users admin ON d.resolved_by = admin.id
+      WHERE d.id = $1`,
+      [id]
+    );
+
+    if (disputeQuery.rows.length === 0) {
+      return res.status(404).json({ error: 'Litige non trouvé' });
+    }
+
+    const dispute = disputeQuery.rows[0];
+
+    // Récupérer les messages du litige
+    const messagesQuery = await pool.query(
+      `SELECT 
+        dm.*,
+        u.nom as sender_name,
+        u.email as sender_email
+      FROM dispute_messages dm
+      JOIN users u ON dm.sender_id = u.id
+      WHERE dm.dispute_id = $1
+      ORDER BY dm.created_at ASC`,
+      [id]
+    );
+
+    // Récupérer l'historique des statuts de la transaction
+    const historyQuery = await pool.query(
+      `SELECT * FROM transaction_status_history 
+       WHERE transaction_id = $1 
+       ORDER BY created_at DESC`,
+      [dispute.transaction_id]
+    );
+
+    res.json({
+      dispute,
+      messages: messagesQuery.rows,
+      transactionHistory: historyQuery.rows
+    });
+
+  } catch (error) {
+    console.error('Erreur détails litige:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// ENDPOINT: Ajouter un Message au Litige (ADMIN)
+// ============================================
+
+/**
+ * POST /api/admin/disputes/:id/messages
+ * Ajouter un message dans la discussion du litige
+ */
+async function addDisputeMessage(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: disputeId } = req.params;
+    const { message, attachments } = req.body;
+    const { userId } = req.user; // Admin
+
+    if (!message || message.trim().length === 0) {
+      return res.status(400).json({ error: 'Message requis' });
+    }
+
+    await client.query('BEGIN');
+
+    // Vérifier que le litige existe
+    const disputeCheck = await client.query(
+      'SELECT * FROM disputes WHERE id = $1',
+      [disputeId]
+    );
+
+    if (disputeCheck.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Litige non trouvé' });
+    }
+
+    const dispute = disputeCheck.rows[0];
+
+    // Ajouter le message
+    const messageResult = await client.query(
+      `INSERT INTO dispute_messages 
+       (dispute_id, sender_id, message, attachments, is_admin_message)
+       VALUES ($1, $2, $3, $4, true)
+       RETURNING *`,
+      [disputeId, userId, message.trim(), attachments ? JSON.stringify(attachments) : null]
+    );
+
+    // Récupérer les détails de la transaction pour notifications
+    const transactionQuery = await client.query(
+      `SELECT t.acheteur_id, t.vendeur_id, 
+              u_buyer.email as acheteur_email,
+              u_seller.email as vendeur_email,
+              a.titre as annonce_titre
+       FROM disputes d
+       JOIN transactions t ON d.transaction_id = t.id
+       JOIN annonces a ON t.annonce_id = a.id
+       JOIN users u_buyer ON t.acheteur_id = u_buyer.id
+       JOIN users u_seller ON t.vendeur_id = u_seller.id
+       WHERE d.id = $1`,
+      [disputeId]
+    );
+
+    const transaction = transactionQuery.rows[0];
+
+    await client.query('COMMIT');
+
+    // Notifier les parties concernées
+    await notifyDisputeParties({
+      disputeId,
+      acheteurEmail: transaction.acheteur_email,
+      vendeurEmail: transaction.vendeur_email,
+      annonceTitle: transaction.annonce_titre,
+      message: message
+    });
+
+    res.json({
+      success: true,
+      message: messageResult.rows[0]
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur ajout message:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Mettre à Jour le Statut du Litige (ADMIN)
+// ============================================
+
+/**
+ * PATCH /api/admin/disputes/:id/status
+ * Changer le statut d'un litige
+ */
+async function updateDisputeStatus(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: disputeId } = req.params;
+    const { status, notes } = req.body;
+    const { userId } = req.user;
+
+    if (!Object.values(DISPUTE_STATUS).includes(status)) {
+      return res.status(400).json({ error: 'Statut invalide' });
+    }
+
+    await client.query('BEGIN');
+
+    const result = await client.query(
+      `UPDATE disputes 
+       SET statut = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [status, disputeId]
+    );
+
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Litige non trouvé' });
+    }
+
+    // Ajouter une note dans les messages
+    await client.query(
+      `INSERT INTO dispute_messages 
+       (dispute_id, sender_id, message, is_admin_message)
+       VALUES ($1, $2, $3, true)`,
+      [disputeId, userId, notes || `Statut changé à: ${status}`]
+    );
+
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      dispute: result.rows[0]
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur mise à jour statut:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Résoudre un Litige avec Remboursement (ADMIN)
+// ============================================
+
+/**
+ * POST /api/admin/disputes/:id/resolve
+ * Résoudre un litige et effectuer le remboursement si nécessaire
+ */
+async function resolveDispute(req, res) {
+  const client = await pool.connect();
+
+  try {
+    const { id: disputeId } = req.params;
+    const { 
+      resolution, 
+      refundType, 
+      refundAmount, 
+      resolutionNotes 
+    } = req.body;
+    const { userId } = req.user;
+
+    // Validation
+    if (!resolution || !refundType) {
+      return res.status(400).json({ 
+        error: 'Résolution et type de remboursement requis' 
+      });
+    }
+
+    if (!Object.values(DISPUTE_STATUS).includes(resolution)) {
+      return res.status(400).json({ error: 'Résolution invalide' });
+    }
+
+    if (!Object.values(REFUND_TYPES).includes(refundType)) {
+      return res.status(400).json({ error: 'Type de remboursement invalide' });
+    }
+
+    await client.query('BEGIN');
+
+    // Récupérer le litige et la transaction
+    const disputeQuery = await client.query(
+      `SELECT d.*, t.*,
+              t.stripe_payment_intent_id,
+              t.montant_total,
+              t.acheteur_id,
+              t.vendeur_id
+       FROM disputes d
+       JOIN transactions t ON d.transaction_id = t.id
+       WHERE d.id = $1
+       FOR UPDATE`,
+      [disputeId]
+    );
+
+    if (disputeQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Litige non trouvé' });
+    }
+
+    const dispute = disputeQuery.rows[0];
+
+    // Vérifier que le litige n'est pas déjà résolu
+    if ([DISPUTE_STATUS.RESOLVED_BUYER, DISPUTE_STATUS.RESOLVED_SELLER, 
+         DISPUTE_STATUS.CLOSED].includes(dispute.statut)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: 'Ce litige est déjà résolu' 
+      });
+    }
+
+    let refundResult = null;
+
+    // Effectuer le remboursement selon le type
+    if (refundType !== REFUND_TYPES.NONE) {
+      refundResult = await processRefund({
+        paymentIntentId: dispute.stripe_payment_intent_id,
+        refundType,
+        refundAmount,
+        montantTotal: dispute.montant_total,
+        reason: `Résolution litige #${disputeId}`,
+        metadata: {
+          dispute_id: disputeId,
+          transaction_id: dispute.transaction_id,
+          resolution
+        }
+      });
+
+      if (!refundResult.success) {
+        await client.query('ROLLBACK');
+        return res.status(500).json({ 
+          error: 'Erreur lors du remboursement',
+          details: refundResult.error 
+        });
+      }
+    }
+
+    // Mettre à jour le litige
+    await client.query(
+      `UPDATE disputes 
+       SET statut = $1,
+           resolved_by = $2,
+           resolved_at = NOW(),
+           resolution_notes = $3,
+           refund_amount = $4,
+           refund_issued = $5,
+           updated_at = NOW()
+       WHERE id = $6`,
+      [
+        resolution,
+        userId,
+        resolutionNotes,
+        refundResult?.amount || null,
+        refundResult?.success || false,
+        disputeId
+      ]
+    );
+
+    // Mettre à jour le statut de la transaction
+    const newTransactionStatus = refundType === REFUND_TYPES.FULL ? 
+      'refunded' : 
+      refundType === REFUND_TYPES.NONE ? 'completed' : 'refunded';
+
+    await client.query(
+      `UPDATE transactions 
+       SET statut = $1, updated_at = NOW()
+       WHERE id = $2`,
+      [newTransactionStatus, dispute.transaction_id]
+    );
+
+    // Ajouter un message de résolution
+    await client.query(
+      `INSERT INTO dispute_messages 
+       (dispute_id, sender_id, message, is_admin_message)
+       VALUES ($1, $2, $3, true)`,
+      [
+        disputeId,
+        userId,
+        `✅ LITIGE RÉSOLU\n\nType: ${resolution}\nRemboursement: ${refundType}\n${refundResult ? `Montant: ${refundResult.amount}€` : ''}\n\n${resolutionNotes}`
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    // Notifier les parties
+    await notifyDisputeResolution({
+      disputeId,
+      transactionId: dispute.transaction_id,
+      resolution,
+      refundType,
+      refundAmount: refundResult?.amount
+    });
+
+    res.json({
+      success: true,
+      dispute: {
+        id: disputeId,
+        status: resolution,
+        refund: refundResult
+      },
+      message: 'Litige résolu avec succès'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur résolution litige:', error);
+    res.status(500).json({ 
+      error: 'Erreur serveur',
+      details: error.message 
+    });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// FONCTION: Traiter le Remboursement Stripe
+// ============================================
+
+/**
+ * Effectuer un remboursement via Stripe
+ */
+async function processRefund({
+  paymentIntentId,
+  refundType,
+  refundAmount,
+  montantTotal,
+  reason,
+  metadata
+}) {
+  try {
+    let amountToRefund;
+
+    switch (refundType) {
+      case REFUND_TYPES.FULL:
+        // Remboursement total à l'acheteur
+        amountToRefund = Math.round(montantTotal * 100); // En centimes
+        break;
+
+      case REFUND_TYPES.PARTIAL:
+        // Montant personnalisé
+        if (!refundAmount || refundAmount <= 0) {
+          throw new Error('Montant de remboursement partiel requis');
+        }
+        amountToRefund = Math.round(refundAmount * 100);
+        break;
+
+      case REFUND_TYPES.SELLER_FEE:
+        // Vendeur garde tout sauf les frais plateforme (25%)
+        amountToRefund = Math.round(montantTotal * 0.25 * 100);
+        break;
+
+      default:
+        throw new Error('Type de remboursement non supporté');
+    }
+
+    // Créer le remboursement Stripe
+    const refund = await stripe.refunds.create({
+      payment_intent: paymentIntentId,
+      amount: amountToRefund,
+      reason: 'requested_by_customer',
+      metadata: {
+        ...metadata,
+        refund_type: refundType,
+        admin_action: 'dispute_resolution'
+      }
+    });
+
+    console.log(`✅ Remboursement créé: ${refund.id} - ${amountToRefund / 100}€`);
+
+    return {
+      success: true,
+      refundId: refund.id,
+      amount: amountToRefund / 100,
+      status: refund.status
+    };
+
+  } catch (error) {
+    console.error('❌ Erreur remboursement Stripe:', error);
+    return {
+      success: false,
+      error: error.message
+    };
+  }
+}
+
+// ============================================
+// ENDPOINT: Statistiques des Litiges (ADMIN)
+// ============================================
+
+/**
+ * GET /api/admin/disputes/stats
+ * Récupérer les statistiques globales des litiges
+ */
+async function getDisputeStats(req, res) {
+  try {
+    const { period = '30' } = req.query; // Jours
+
+    const stats = await pool.query(
+      `SELECT 
+        COUNT(*) as total_disputes,
+        COUNT(CASE WHEN statut = 'open' THEN 1 END) as open_disputes,
+        COUNT(CASE WHEN statut = 'investigating' THEN 1 END) as investigating,
+        COUNT(CASE WHEN statut LIKE 'resolved%' THEN 1 END) as resolved,
+        COUNT(CASE WHEN statut = 'resolved_buyer' THEN 1 END) as resolved_buyer,
+        COUNT(CASE WHEN statut = 'resolved_seller' THEN 1 END) as resolved_seller,
+        
+        AVG(EXTRACT(EPOCH FROM (resolved_at - created_at))/3600) 
+          FILTER (WHERE resolved_at IS NOT NULL) as avg_resolution_hours,
+        
+        SUM(refund_amount) FILTER (WHERE refund_issued = true) as total_refunded,
+        
+        COUNT(*) * 100.0 / NULLIF(
+          (SELECT COUNT(*) FROM transactions 
+           WHERE created_at > NOW() - INTERVAL '${period} days'), 
+          0
+        ) as dispute_rate_pct
+        
+      FROM disputes
+      WHERE created_at > NOW() - INTERVAL '${period} days'`
+    );
+
+    // Répartition par raison
+    const byReason = await pool.query(
+      `SELECT 
+        reason,
+        COUNT(*) as count,
+        COUNT(*) * 100.0 / SUM(COUNT(*)) OVER() as percentage
+      FROM disputes
+      WHERE created_at > NOW() - INTERVAL '${period} days'
+      GROUP BY reason
+      ORDER BY count DESC`
+    );
+
+    // Évolution dans le temps
+    const timeline = await pool.query(
+      `SELECT 
+        DATE(created_at) as date,
+        COUNT(*) as disputes_opened,
+        COUNT(CASE WHEN resolved_at IS NOT NULL THEN 1 END) as disputes_resolved
+      FROM disputes
+      WHERE created_at > NOW() - INTERVAL '${period} days'
+      GROUP BY DATE(created_at)
+      ORDER BY date ASC`
+    );
+
+    res.json({
+      period: `${period} jours`,
+      overview: stats.rows[0],
+      byReason: byReason.rows,
+      timeline: timeline.rows
+    });
+
+  } catch (error) {
+    console.error('Erreur stats litiges:', error);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+}
+
+// ============================================
+// FONCTIONS UTILITAIRES: Notifications
+// ============================================
+
+async function notifyDisputeParties({ disputeId, acheteurEmail, vendeurEmail, annonceTitle, message }) {
+  try {
+    // Email acheteur
+    await sendEmailNotification({
+      to: acheteurEmail,
+      template: 'dispute_update',
+      data: {
+        disputeId,
+        annonceTitle,
+        message,
+        actionUrl: `${process.env.FRONTEND_URL}/disputes/${disputeId}`
+      }
+    });
+
+    // Email vendeur
+    await sendEmailNotification({
+      to: vendeurEmail,
+      template: 'dispute_update',
+      data: {
+        disputeId,
+        annonceTitle,
+        message,
+        actionUrl: `${process.env.FRONTEND_URL}/disputes/${disputeId}`
+      }
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Erreur notifications:', error);
+    return { success: false };
+  }
+}
+
+async function notifyDisputeResolution({ disputeId, transactionId, resolution, refundType, refundAmount }) {
+  try {
+    const transactionQuery = await pool.query(
+      `SELECT t.*, u_buyer.email as acheteur_email, u_seller.email as vendeur_email
+       FROM transactions t
+       JOIN users u_buyer ON t.acheteur_id = u_buyer.id
+       JOIN users u_seller ON t.vendeur_id = u_seller.id
+       WHERE t.id = $1`,
+      [transactionId]
+    );
+
+    const transaction = transactionQuery.rows[0];
+
+    // Notifier acheteur
+    await sendEmailNotification({
+      to: transaction.acheteur_email,
+      template: 'dispute_resolved',
+      data: {
+        disputeId,
+        resolution,
+        refundType,
+        refundAmount
+      }
+    });
+
+    // Notifier vendeur
+    await sendEmailNotification({
+      to: transaction.vendeur_email,
+      template: 'dispute_resolved',
+      data: {
+        disputeId,
+        resolution
+      }
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Erreur notifications résolution:', error);
+    return { success: false };
+  }
+}
+
+async function sendEmailNotification({ to, template, data }) {
+  console.log(`📧 Email: ${template} → ${to}`, data);
+  // TODO: Implémenter avec votre service email
+  return { success: true };
+}
+
+// ============================================
+// EXPORT
+// ============================================
+
+module.exports = {
+  DISPUTE_STATUS,
+  REFUND_TYPES,
+  listDisputes,
+  getDisputeDetails,
+  addDisputeMessage,
+  updateDisputeStatus,
+  resolveDispute,
+  processRefund,
+  getDisputeStats
+};

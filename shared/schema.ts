@@ -116,8 +116,19 @@ export const transactions = pgTable("transactions", {
   completedAt: timestamp("completed_at"),
 });
 
-export const disputeStatuses = ["open", "under_review", "resolved_buyer", "resolved_seller", "closed"] as const;
+export const disputeStatuses = [
+  "open",               // Nouveau litige
+  "investigating",      // En cours d'investigation
+  "awaiting_info",      // En attente d'informations
+  "resolved_buyer",     // Résolu en faveur de l'acheteur
+  "resolved_seller",    // Résolu en faveur du vendeur
+  "resolved_partial",   // Résolution partielle
+  "closed"              // Fermé
+] as const;
 export type DisputeStatus = (typeof disputeStatuses)[number];
+
+export const refundTypes = ["full", "partial", "seller_fee", "none"] as const;
+export type RefundType = (typeof refundTypes)[number];
 
 export const disputes = pgTable("disputes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -127,20 +138,49 @@ export const disputes = pgTable("disputes", {
   description: text("description"),
   status: text("status").notNull().$type<DisputeStatus>().default("open"),
   resolution: text("resolution"),
+  resolvedBy: varchar("resolved_by").references(() => users.id),
+  refundType: text("refund_type").$type<RefundType>(),
+  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }),
+  stripeRefundId: text("stripe_refund_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   resolvedAt: timestamp("resolved_at"),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertDisputeSchema = createInsertSchema(disputes).omit({
   id: true,
   createdAt: true,
   resolvedAt: true,
+  updatedAt: true,
   status: true,
   resolution: true,
+  resolvedBy: true,
+  refundType: true,
+  refundAmount: true,
+  stripeRefundId: true,
 });
 
 export type InsertDispute = z.infer<typeof insertDisputeSchema>;
 export type Dispute = typeof disputes.$inferSelect;
+
+// Dispute Messages for admin communication
+export const disputeMessages = pgTable("dispute_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  disputeId: varchar("dispute_id").notNull().references(() => disputes.id),
+  senderId: varchar("sender_id").notNull().references(() => users.id),
+  message: text("message").notNull(),
+  attachments: jsonb("attachments"),
+  isAdminMessage: boolean("is_admin_message").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDisputeMessageSchema = createInsertSchema(disputeMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDisputeMessage = z.infer<typeof insertDisputeMessageSchema>;
+export type DisputeMessage = typeof disputeMessages.$inferSelect;
 
 export const insertTransactionSchema = createInsertSchema(transactions).omit({
   id: true,

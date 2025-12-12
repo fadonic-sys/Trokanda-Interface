@@ -1,0 +1,1001 @@
+// ============================================
+// AdminDisputeDashboard.jsx - Dashboard Admin des Litiges
+// ============================================
+
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+
+const DISPUTE_STATUS = {
+  OPEN: 'open',
+  INVESTIGATING: 'investigating',
+  AWAITING_INFO: 'awaiting_info',
+  RESOLVED_BUYER: 'resolved_buyer',
+  RESOLVED_SELLER: 'resolved_seller',
+  RESOLVED_PARTIAL: 'resolved_partial',
+  CLOSED: 'closed'
+};
+
+const STATUS_LABELS = {
+  [DISPUTE_STATUS.OPEN]: 'Nouveau',
+  [DISPUTE_STATUS.INVESTIGATING]: 'En cours',
+  [DISPUTE_STATUS.AWAITING_INFO]: 'En attente info',
+  [DISPUTE_STATUS.RESOLVED_BUYER]: 'Résolu - Acheteur',
+  [DISPUTE_STATUS.RESOLVED_SELLER]: 'Résolu - Vendeur',
+  [DISPUTE_STATUS.RESOLVED_PARTIAL]: 'Résolu - Partiel',
+  [DISPUTE_STATUS.CLOSED]: 'Fermé'
+};
+
+const STATUS_COLORS = {
+  [DISPUTE_STATUS.OPEN]: '#EF4444',
+  [DISPUTE_STATUS.INVESTIGATING]: '#F59E0B',
+  [DISPUTE_STATUS.AWAITING_INFO]: '#8B5CF6',
+  [DISPUTE_STATUS.RESOLVED_BUYER]: '#10B981',
+  [DISPUTE_STATUS.RESOLVED_SELLER]: '#3B82F6',
+  [DISPUTE_STATUS.RESOLVED_PARTIAL]: '#6366F1',
+  [DISPUTE_STATUS.CLOSED]: '#6B7280'
+};
+
+const AdminDisputeDashboard = () => {
+  const [disputes, setDisputes] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [filters, setFilters] = useState({
+    status: '',
+    page: 1,
+    limit: 20
+  });
+  const [selectedDispute, setSelectedDispute] = useState(null);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
+  useEffect(() => {
+    fetchDisputes();
+    fetchStats();
+  }, [filters]);
+
+  const fetchDisputes = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams({
+        ...filters,
+        ...(filters.status && { status: filters.status })
+      });
+
+      const response = await axios.get(
+        `${apiUrl}/api/admin/disputes?${params}`,
+        {
+          headers: {
+            'x-admin-token': localStorage.getItem('adminToken')
+          }
+        }
+      );
+
+      setDisputes(response.data.disputes);
+    } catch (error) {
+      console.error('Erreur chargement litiges:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchStats = async () => {
+    try {
+      const response = await axios.get(
+        `${apiUrl}/api/admin/disputes/stats`,
+        {
+          headers: {
+            'x-admin-token': localStorage.getItem('adminToken')
+          }
+        }
+      );
+
+      setStats(response.data);
+    } catch (error) {
+      console.error('Erreur chargement stats:', error);
+    }
+  };
+
+  const getUrgencyLevel = (hoursOpen) => {
+    if (hoursOpen > 48) return 'high';
+    if (hoursOpen > 24) return 'medium';
+    return 'low';
+  };
+
+  const formatHours = (hours) => {
+    if (hours < 24) return `${Math.round(hours)}h`;
+    return `${Math.round(hours / 24)}j`;
+  };
+
+  return (
+    <div className="admin-dashboard">
+      <div className="dashboard-header">
+        <h1>🛡️ Gestion des Litiges</h1>
+        <button className="refresh-button" onClick={fetchDisputes}>
+          🔄 Actualiser
+        </button>
+      </div>
+
+      {/* Statistiques */}
+      {stats && (
+        <div className="stats-grid">
+          <div className="stat-card urgent">
+            <div className="stat-number">{stats.overview.open_disputes}</div>
+            <div className="stat-label">Nouveaux litiges</div>
+          </div>
+          <div className="stat-card warning">
+            <div className="stat-number">{stats.overview.investigating}</div>
+            <div className="stat-label">En cours</div>
+          </div>
+          <div className="stat-card success">
+            <div className="stat-number">{stats.overview.resolved}</div>
+            <div className="stat-label">Résolus (30j)</div>
+          </div>
+          <div className="stat-card info">
+            <div className="stat-number">
+              {stats.overview.avg_resolution_hours ? 
+                formatHours(parseFloat(stats.overview.avg_resolution_hours)) : 
+                'N/A'}
+            </div>
+            <div className="stat-label">Temps moyen</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-number">
+              {parseFloat(stats.overview.dispute_rate_pct || 0).toFixed(1)}%
+            </div>
+            <div className="stat-label">Taux de litiges</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-number">
+              {parseFloat(stats.overview.total_refunded || 0).toFixed(0)}€
+            </div>
+            <div className="stat-label">Remboursés</div>
+          </div>
+        </div>
+      )}
+
+      {/* Filtres */}
+      <div className="filters-bar">
+        <select
+          value={filters.status}
+          onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
+        >
+          <option value="">Tous les statuts</option>
+          {Object.entries(STATUS_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>{label}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Liste des litiges */}
+      <div className="disputes-list">
+        {loading ? (
+          <div className="loading-state">
+            <div className="spinner"></div>
+            <p>Chargement des litiges...</p>
+          </div>
+        ) : disputes.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">✅</div>
+            <p>Aucun litige à traiter</p>
+          </div>
+        ) : (
+          disputes.map((dispute) => (
+            <DisputeCard
+              key={dispute.id}
+              dispute={dispute}
+              onSelect={() => setSelectedDispute(dispute)}
+            />
+          ))
+        )}
+      </div>
+
+      {/* Modal de détails */}
+      {selectedDispute && (
+        <DisputeDetailModal
+          disputeId={selectedDispute.id}
+          onClose={() => setSelectedDispute(null)}
+          onUpdate={fetchDisputes}
+        />
+      )}
+
+      <style jsx>{`
+        .admin-dashboard {
+          max-width: 1400px;
+          margin: 0 auto;
+          padding: 32px 20px;
+        }
+
+        .dashboard-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 32px;
+        }
+
+        .dashboard-header h1 {
+          margin: 0;
+          font-size: 32px;
+          color: #1a1a1a;
+        }
+
+        .refresh-button {
+          padding: 10px 20px;
+          background: white;
+          border: 1px solid #e5e5e5;
+          border-radius: 8px;
+          cursor: pointer;
+          font-weight: 600;
+          transition: all 0.2s;
+        }
+
+        .refresh-button:hover {
+          background: #f8f9fa;
+          border-color: #ccc;
+        }
+
+        .stats-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 16px;
+          margin-bottom: 32px;
+        }
+
+        .stat-card {
+          background: white;
+          padding: 24px;
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card.urgent {
+          border-left: 4px solid #EF4444;
+        }
+
+        .stat-card.warning {
+          border-left: 4px solid #F59E0B;
+        }
+
+        .stat-card.success {
+          border-left: 4px solid #10B981;
+        }
+
+        .stat-card.info {
+          border-left: 4px solid #3B82F6;
+        }
+
+        .stat-number {
+          font-size: 36px;
+          font-weight: 700;
+          color: #1a1a1a;
+          margin-bottom: 8px;
+        }
+
+        .stat-label {
+          font-size: 14px;
+          color: #6B7280;
+        }
+
+        .filters-bar {
+          background: white;
+          padding: 20px;
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          margin-bottom: 24px;
+        }
+
+        .filters-bar select {
+          padding: 10px 16px;
+          border: 1px solid #D1D5DB;
+          border-radius: 8px;
+          font-size: 15px;
+          min-width: 200px;
+        }
+
+        .disputes-list {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .loading-state, .empty-state {
+          text-align: center;
+          padding: 60px 20px;
+          background: white;
+          border-radius: 12px;
+        }
+
+        .spinner {
+          width: 48px;
+          height: 48px;
+          border: 4px solid #e5e5e5;
+          border-top-color: #3B82F6;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .empty-icon {
+          font-size: 64px;
+          margin-bottom: 16px;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+// ============================================
+// DisputeCard - Carte de litige dans la liste
+// ============================================
+
+const DisputeCard = ({ dispute, onSelect }) => {
+  const urgency = getUrgencyLevel(dispute.hours_open);
+
+  return (
+    <div className={`dispute-card urgency-${urgency}`} onClick={onSelect}>
+      <div className="card-header">
+        <div className="dispute-info">
+          <span className="dispute-id">#{dispute.id}</span>
+          <span 
+            className="status-badge" 
+            style={{ backgroundColor: STATUS_COLORS[dispute.statut] }}
+          >
+            {STATUS_LABELS[dispute.statut]}
+          </span>
+          {urgency === 'high' && (
+            <span className="urgency-badge">🚨 Urgent</span>
+          )}
+        </div>
+        <div className="time-info">
+          ⏱ Ouvert il y a {formatHours(dispute.hours_open)}
+        </div>
+      </div>
+
+      <div className="card-content">
+        <h3>{dispute.annonce_titre}</h3>
+        <div className="parties">
+          <div className="party">
+            <span className="party-label">Acheteur:</span>
+            <span className="party-name">{dispute.acheteur_nom}</span>
+          </div>
+          <div className="party">
+            <span className="party-label">Vendeur:</span>
+            <span className="party-name">{dispute.vendeur_nom}</span>
+          </div>
+        </div>
+        <div className="dispute-reason">
+          <strong>Motif:</strong> {getReasonLabel(dispute.reason)}
+        </div>
+        <div className="dispute-amount">
+          <strong>Montant:</strong> {parseFloat(dispute.montant_total).toFixed(2)}€
+        </div>
+      </div>
+
+      <div className="card-footer">
+        <button className="view-button">
+          Voir les détails →
+        </button>
+      </div>
+
+      <style jsx>{`
+        .dispute-card {
+          background: white;
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          cursor: pointer;
+          transition: all 0.2s;
+          border-left: 4px solid #D1D5DB;
+        }
+
+        .dispute-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .dispute-card.urgency-high {
+          border-left-color: #EF4444;
+        }
+
+        .dispute-card.urgency-medium {
+          border-left-color: #F59E0B;
+        }
+
+        .card-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 20px 24px;
+          border-bottom: 1px solid #e5e5e5;
+        }
+
+        .dispute-info {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .dispute-id {
+          font-weight: 700;
+          color: #6B7280;
+        }
+
+        .status-badge {
+          padding: 4px 12px;
+          border-radius: 12px;
+          color: white;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .urgency-badge {
+          padding: 4px 12px;
+          background: #FEE2E2;
+          color: #991B1B;
+          border-radius: 12px;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .time-info {
+          font-size: 14px;
+          color: #6B7280;
+        }
+
+        .card-content {
+          padding: 20px 24px;
+        }
+
+        .card-content h3 {
+          margin: 0 0 16px 0;
+          font-size: 18px;
+          color: #1a1a1a;
+        }
+
+        .parties {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 16px;
+          margin-bottom: 12px;
+        }
+
+        .party {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .party-label {
+          font-size: 12px;
+          color: #6B7280;
+          text-transform: uppercase;
+          font-weight: 600;
+        }
+
+        .party-name {
+          font-size: 14px;
+          color: #1a1a1a;
+        }
+
+        .dispute-reason, .dispute-amount {
+          font-size: 14px;
+          color: #4B5563;
+          margin-bottom: 8px;
+        }
+
+        .card-footer {
+          padding: 16px 24px;
+          border-top: 1px solid #e5e5e5;
+        }
+
+        .view-button {
+          width: 100%;
+          padding: 10px;
+          background: #3B82F6;
+          color: white;
+          border: none;
+          border-radius: 6px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background 0.2s;
+        }
+
+        .view-button:hover {
+          background: #2563EB;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+// ============================================
+// DisputeDetailModal - Modal de détails et résolution
+// ============================================
+
+const DisputeDetailModal = ({ disputeId, onClose, onUpdate }) => {
+  const [dispute, setDispute] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [newMessage, setNewMessage] = useState('');
+  const [showResolveForm, setShowResolveForm] = useState(false);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
+  useEffect(() => {
+    fetchDisputeDetails();
+  }, [disputeId]);
+
+  const fetchDisputeDetails = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get(
+        `${apiUrl}/api/admin/disputes/${disputeId}`,
+        {
+          headers: {
+            'x-admin-token': localStorage.getItem('adminToken')
+          }
+        }
+      );
+
+      setDispute(response.data.dispute);
+      setMessages(response.data.messages);
+    } catch (error) {
+      console.error('Erreur chargement détails:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddMessage = async () => {
+    if (!newMessage.trim()) return;
+
+    try {
+      await axios.post(
+        `${apiUrl}/api/admin/disputes/${disputeId}/messages`,
+        { message: newMessage },
+        {
+          headers: {
+            'x-admin-token': localStorage.getItem('adminToken')
+          }
+        }
+      );
+
+      setNewMessage('');
+      fetchDisputeDetails();
+    } catch (error) {
+      console.error('Erreur ajout message:', error);
+      alert('Erreur lors de l\'ajout du message');
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    try {
+      await axios.patch(
+        `${apiUrl}/api/admin/disputes/${disputeId}/status`,
+        { 
+          status: newStatus,
+          notes: `Statut changé à: ${STATUS_LABELS[newStatus]}`
+        },
+        {
+          headers: {
+            'x-admin-token': localStorage.getItem('adminToken')
+          }
+        }
+      );
+
+      fetchDisputeDetails();
+      onUpdate();
+    } catch (error) {
+      console.error('Erreur changement statut:', error);
+      alert('Erreur lors du changement de statut');
+    }
+  };
+
+  if (loading || !dispute) {
+    return (
+      <div className="modal-overlay">
+        <div className="modal-loading">
+          <div className="spinner"></div>
+          <p>Chargement...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content large" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Litige #{dispute.id}</h2>
+          <button className="close-button" onClick={onClose}>×</button>
+        </div>
+
+        <div className="modal-body">
+          {/* Informations principales */}
+          <div className="info-section">
+            <div className="info-grid">
+              <div className="info-item">
+                <label>Statut</label>
+                <select
+                  value={dispute.statut}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  style={{ backgroundColor: STATUS_COLORS[dispute.statut] }}
+                  className="status-select"
+                >
+                  {Object.entries(STATUS_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="info-item">
+                <label>Annonce</label>
+                <div className="value">{dispute.annonce_titre}</div>
+              </div>
+
+              <div className="info-item">
+                <label>Montant</label>
+                <div className="value highlight">
+                  {parseFloat(dispute.montant_total).toFixed(2)}€
+                </div>
+              </div>
+
+              <div className="info-item">
+                <label>Ouvert le</label>
+                <div className="value">
+                  {new Date(dispute.created_at).toLocaleDateString('fr-FR')}
+                </div>
+              </div>
+            </div>
+
+            <div className="parties-section">
+              <div className="party-card buyer">
+                <h4>👤 Acheteur</h4>
+                <p className="name">{dispute.acheteur_nom}</p>
+                <p className="contact">{dispute.acheteur_email}</p>
+                {dispute.acheteur_telephone && (
+                  <p className="contact">{dispute.acheteur_telephone}</p>
+                )}
+              </div>
+
+              <div className="party-card seller">
+                <h4>👤 Vendeur</h4>
+                <p className="name">{dispute.vendeur_nom}</p>
+                <p className="contact">{dispute.vendeur_email}</p>
+                {dispute.vendeur_telephone && (
+                  <p className="contact">{dispute.vendeur_telephone}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="dispute-details">
+              <h4>Détails du litige</h4>
+              <div className="detail-item">
+                <strong>Motif:</strong> {getReasonLabel(dispute.reason)}
+              </div>
+              <div className="detail-item">
+                <strong>Description:</strong>
+                <p>{dispute.description}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Messages */}
+          <div className="messages-section">
+            <h3>💬 Conversation</h3>
+            <div className="messages-list">
+              {messages.map((msg) => (
+                <div 
+                  key={msg.id} 
+                  className={`message ${msg.is_admin_message ? 'admin' : 'user'}`}
+                >
+                  <div className="message-header">
+                    <strong>{msg.sender_name}</strong>
+                    <span className="message-time">
+                      {new Date(msg.created_at).toLocaleString('fr-FR')}
+                    </span>
+                  </div>
+                  <div className="message-content">{msg.message}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="message-input">
+              <textarea
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder="Votre message aux parties..."
+                rows={3}
+              />
+              <button onClick={handleAddMessage} disabled={!newMessage.trim()}>
+                Envoyer
+              </button>
+            </div>
+          </div>
+
+          {/* Actions de résolution */}
+          {!showResolveForm ? (
+            <div className="actions-section">
+              <button 
+                className="action-button resolve"
+                onClick={() => setShowResolveForm(true)}
+              >
+                ✅ Résoudre le litige
+              </button>
+            </div>
+          ) : (
+            <ResolveDisputeForm
+              disputeId={disputeId}
+              dispute={dispute}
+              onCancel={() => setShowResolveForm(false)}
+              onSuccess={() => {
+                onUpdate();
+                onClose();
+              }}
+            />
+          )}
+        </div>
+
+        <style jsx>{`
+          .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+          }
+
+          .modal-content.large {
+            background: white;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 1000px;
+            max-height: 90vh;
+            overflow-y: auto;
+          }
+
+          .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 24px;
+            border-bottom: 1px solid #e5e5e5;
+          }
+
+          .modal-header h2 {
+            margin: 0;
+            font-size: 24px;
+          }
+
+          .close-button {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: #F3F4F6;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            transition: background 0.2s;
+          }
+
+          .close-button:hover {
+            background: #E5E7EB;
+          }
+
+          .modal-body {
+            padding: 24px;
+          }
+
+          .info-section {
+            margin-bottom: 32px;
+          }
+
+          .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+          }
+
+          .info-item label {
+            display: block;
+            font-size: 12px;
+            color: #6B7280;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 8px;
+          }
+
+          .info-item .value {
+            font-size: 16px;
+            color: #1a1a1a;
+          }
+
+          .info-item .value.highlight {
+            font-size: 20px;
+            font-weight: 700;
+            color: #3B82F6;
+          }
+
+          .status-select {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+          }
+
+          .parties-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+          }
+
+          .party-card {
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #e5e5e5;
+          }
+
+          .party-card h4 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            color: #6B7280;
+          }
+
+          .party-card .name {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+          }
+
+          .party-card .contact {
+            font-size: 14px;
+            color: #6B7280;
+            margin: 4px 0;
+          }
+
+          .dispute-details {
+            padding: 20px;
+            background: #F9FAFB;
+            border-radius: 8px;
+          }
+
+          .dispute-details h4 {
+            margin: 0 0 16px 0;
+          }
+
+          .detail-item {
+            margin-bottom: 16px;
+          }
+
+          .detail-item p {
+            margin: 8px 0 0 0;
+            line-height: 1.6;
+          }
+
+          .messages-section {
+            margin: 32px 0;
+          }
+
+          .messages-section h3 {
+            margin: 0 0 16px 0;
+          }
+
+          .messages-list {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #e5e5e5;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+          }
+
+          .message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+          }
+
+          .message.admin {
+            background: #EEF2FF;
+            border-left: 4px solid #4F46E5;
+          }
+
+          .message.user {
+            background: #F3F4F6;
+            border-left: 4px solid #6B7280;
+          }
+
+          .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+          }
+
+          .message-time {
+            font-size: 12px;
+            color: #6B7280;
+          }
+
+          .message-content {
+            font-size: 14px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+          }
+
+          .message-input {
+            display: flex;
+            gap: 12px;
+          }
+
+          .message-input textarea {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #D1D5DB;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+          }
+
+          .message-input button {
+            padding: 12px 24px;
+            background: #4F46E5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+          }
+
+          .message-input button:hover:not(:disabled) {
+            background: #4338CA;
+          }
+
+          .message-input button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+
+          .actions-section {
+            padding-top: 24px;
+            border-top: 1px solid #e5e5e5;
+          }
+
+          .action-button.resolve {
+            width: 100%;
+            padding: 16px;
+            background: #10B981;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+          }
+
+          .action-button.resolve:hover {
+            background: #059669;
+          }
+
+          .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #e5e5e5;
+            border-top-color: #3B82F6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;

@@ -1,0 +1,351 @@
+<function_calls>
+<invoke name="artifacts">
+<parameter name="command">update</parameter>
+<parameter name="id">trokanda_a3_admin_ui</parameter>
+<parameter name="old_str">          .spinner {
+width: 48px;
+height: 48px;
+border: 4px solid #e5e5e5;
+border-top-color: #3B82F6;
+border-radius: 50%;
+animation: spin 1s linear infinite;</parameter>
+<parameter name="new_str">          .spinner {
+width: 48px;
+height: 48px;
+border: 4px solid #e5e5e5;
+border-top-color: #3B82F6;
+border-radius: 50%;
+animation: spin 1s linear infinite;
+}
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    `}</style>
+  </div>
+</div>
+);
+};
+// ============================================
+// ResolveDisputeForm - Formulaire de résolution
+// ============================================
+const ResolveDisputeForm = ({ disputeId, dispute, onCancel, onSuccess }) => {
+const [resolution, setResolution] = useState('');
+const [refundType, setRefundType] = useState('');
+const [refundAmount, setRefundAmount] = useState('');
+const [notes, setNotes] = useState('');
+const [loading, setLoading] = useState(false);
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const refundTypes = [
+{ value: 'full', label: 'Remboursement intégral acheteur (100%)', amount: dispute.montant_total },
+{ value: 'partial', label: 'Remboursement partiel (montant personnalisé)', amount: null },
+{ value: 'seller_fee', label: 'Vendeur garde tout sauf frais plateforme (25%)', amount: dispute.montant_total * 0.25 },
+{ value: 'none', label: 'Aucun remboursement', amount: 0 }
+];
+const handleSubmit = async () => {
+if (!resolution || !refundType) {
+alert('Veuillez remplir tous les champs requis');
+return;
+}
+if (refundType === 'partial' && (!refundAmount || parseFloat(refundAmount) <= 0)) {
+  alert('Veuillez spécifier un montant de remboursement valide');
+  return;
+}
+
+if (!notes || notes.length < 20) {
+  alert('Veuillez fournir des notes de résolution (minimum 20 caractères)');
+  return;
+}
+
+try {
+  setLoading(true);
+
+  await axios.post(
+    `${apiUrl}/api/admin/disputes/${disputeId}/resolve`,
+    {
+      resolution,
+      refundType,
+      refundAmount: refundType === 'partial' ? parseFloat(refundAmount) : null,
+      resolutionNotes: notes
+    },
+    {
+      headers: {
+        'x-admin-token': localStorage.getItem('adminToken')
+      }
+    }
+  );
+
+  alert('Litige résolu avec succès !');
+  onSuccess();
+
+} catch (error) {
+  console.error('Erreur résolution:', error);
+  alert(error.response?.data?.error || 'Erreur lors de la résolution');
+} finally {
+  setLoading(false);
+}
+};
+return (
+<div className="resolve-form">
+<h3>🔧 Résoudre le litige</h3>
+  <div className="form-section">
+    <label>Type de résolution *</label>
+    <select value={resolution} onChange={(e) => setResolution(e.target.value)}>
+      <option value="">Sélectionnez...</option>
+      <option value="resolved_buyer">En faveur de l'acheteur</option>
+      <option value="resolved_seller">En faveur du vendeur</option>
+      <option value="resolved_partial">Résolution partielle/négociée</option>
+    </select>
+  </div>
+
+  <div className="form-section">
+    <label>Type de remboursement *</label>
+    <div className="refund-options">
+      {refundTypes.map((type) => (
+        <div key={type.value} className="radio-option">
+          <input
+            type="radio"
+            id={`refund-${type.value}`}
+            name="refundType"
+            value={type.value}
+            checked={refundType === type.value}
+            onChange={(e) => {
+              setRefundType(e.target.value);
+              if (type.amount !== null) {
+                setRefundAmount(type.amount.toString());
+              }
+            }}
+          />
+          <label htmlFor={`refund-${type.value}`}>
+            {type.label}
+            {type.amount !== null && type.amount > 0 && (
+              <span className="amount-preview">
+                ({type.amount.toFixed(2)}€)
+              </span>
+            )}
+          </label>
+        </div>
+      ))}
+    </div>
+
+    {refundType === 'partial' && (
+      <div className="amount-input">
+        <label>Montant du remboursement (€)</label>
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          max={dispute.montant_total}
+          value={refundAmount}
+          onChange={(e) => setRefundAmount(e.target.value)}
+          placeholder="Ex: 52.50"
+        />
+        <small>Maximum: {parseFloat(dispute.montant_total).toFixed(2)}€</small>
+      </div>
+    )}
+  </div>
+
+  <div className="form-section">
+    <label>Notes de résolution * (minimum 20 caractères)</label>
+    <textarea
+      value={notes}
+      onChange={(e) => setNotes(e.target.value)}
+      placeholder="Expliquez votre décision et les raisons de cette résolution..."
+      rows={6}
+      minLength={20}
+    />
+    <small>{notes.length} caractères</small>
+  </div>
+
+  <div className="warning-box">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+    </svg>
+    <div>
+      <strong>Attention:</strong> Cette action est irréversible. 
+      {refundType !== 'none' && ' Un remboursement sera effectué immédiatement.'}
+    </div>
+  </div>
+
+  <div className="form-actions">
+    <button className="button secondary" onClick={onCancel} disabled={loading}>
+      Annuler
+    </button>
+    <button 
+      className="button primary" 
+      onClick={handleSubmit} 
+      disabled={loading || !resolution || !refundType || !notes}
+    >
+      {loading ? 'Traitement...' : 'Confirmer la résolution'}
+    </button>
+  </div>
+
+  <style jsx>{`
+    .resolve-form {
+      padding: 24px;
+      background: #F9FAFB;
+      border-radius: 8px;
+      margin-top: 24px;
+    }
+
+    .resolve-form h3 {
+      margin: 0 0 24px 0;
+      font-size: 20px;
+    }
+
+    .form-section {
+      margin-bottom: 24px;
+    }
+
+    .form-section label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #374151;
+    }
+
+    .form-section select,
+    .form-section input,
+    .form-section textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .refund-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+      background: white;
+      border: 2px solid #D1D5DB;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .radio-option:hover {
+      border-color: #3B82F6;
+    }
+
+    .radio-option input[type="radio"]:checked + label {
+      font-weight: 600;
+    }
+
+    .radio-option:has(input:checked) {
+      border-color: #3B82F6;
+      background: #EFF6FF;
+    }
+
+    .radio-option input[type="radio"] {
+      cursor: pointer;
+    }
+
+    .radio-option label {
+      flex: 1;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .amount-preview {
+      color: #3B82F6;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    .amount-input {
+      margin-top: 16px;
+      padding: 16px;
+      background: white;
+      border-radius: 8px;
+    }
+
+    .amount-input small {
+      display: block;
+      margin-top: 8px;
+      color: #6B7280;
+      font-size: 12px;
+    }
+
+    .warning-box {
+      display: flex;
+      gap: 12px;
+      padding: 16px;
+      background: #FEF3C7;
+      border: 1px solid #FDE68A;
+      border-radius: 8px;
+      color: #92400E;
+      margin-bottom: 24px;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+
+    .button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .button.primary {
+      background: #10B981;
+      color: white;
+    }
+
+    .button.primary:hover:not(:disabled) {
+      background: #059669;
+    }
+
+    .button.secondary {
+      background: white;
+      color: #374151;
+      border: 1px solid #D1D5DB;
+    }
+
+    .button.secondary:hover:not(:disabled) {
+      background: #F3F4F6;
+    }
+
+    .button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  `}</style>
+</div>
+);
+};
+// Fonctions utilitaires
+function getUrgencyLevel(hoursOpen) {
+if (hoursOpen > 48) return 'high';
+if (hoursOpen > 24) return 'medium';
+return 'low';
+}
+function formatHours(hours) {
+if (hours < 24) return ${Math.round(hours)}h;
+return ${Math.round(hours / 24)}j;
+}
+function getReasonLabel(reason) {
+const labels = {
+'reservation_invalide': 'Réservation invalide',
+'transfert_non_effectue': 'Transfert non effectué',
+'informations_incorrectes': 'Informations incorrectes',
+'fraude': 'Suspicion de fraude',
+'autre': 'Autre problème'
+};
+return labels[reason] || reason;
+}
+export default AdminDisputeDashboard;</parameter>
