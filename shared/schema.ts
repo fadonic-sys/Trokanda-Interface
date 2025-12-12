@@ -74,7 +74,17 @@ export const insertListingSchema = createInsertSchema(listings).omit({
 export type InsertListing = z.infer<typeof insertListingSchema>;
 export type Listing = typeof listings.$inferSelect;
 
-export const transactionStatuses = ["pending", "validated", "completed", "dispute", "cancelled", "refunded"] as const;
+export const transactionStatuses = [
+  "pending",           // Paiement en cours
+  "escrowed",          // Fonds séquestrés (paiement confirmé)
+  "transfer_declared", // Vendeur a déclaré le transfert
+  "receipt_confirmed", // Acheteur a confirmé réception
+  "validated",         // Legacy: mapped to transfer_declared
+  "completed",         // Transaction finalisée, fonds libérés
+  "disputed",          // Litige en cours
+  "cancelled",         // Annulé
+  "refunded"           // Remboursé
+] as const;
 export type TransactionStatus = (typeof transactionStatuses)[number];
 
 export const transactions = pgTable("transactions", {
@@ -94,6 +104,13 @@ export const transactions = pgTable("transactions", {
   transferDocumentUrl: text("transfer_document_url"),
   escrowedAt: timestamp("escrowed_at"),
   validatedAt: timestamp("validated_at"),
+  transferDeclaredAt: timestamp("transfer_declared_at"),
+  transferNotes: text("transfer_notes"),
+  receiptConfirmedAt: timestamp("receipt_confirmed_at"),
+  buyerRating: text("buyer_rating"),
+  buyerComment: text("buyer_comment"),
+  releaseError: text("release_error"),
+  releaseAttemptedAt: timestamp("release_attempted_at"),
   fundsReleasedAt: timestamp("funds_released_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),
@@ -132,12 +149,33 @@ export const insertTransactionSchema = createInsertSchema(transactions).omit({
   status: true,
   escrowedAt: true,
   validatedAt: true,
+  transferDeclaredAt: true,
+  receiptConfirmedAt: true,
   fundsReleasedAt: true,
+  releaseAttemptedAt: true,
   stripeTransferId: true,
 });
 
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type Transaction = typeof transactions.$inferSelect;
+
+export const transactionStatusHistory = pgTable("transaction_status_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").notNull().references(() => transactions.id),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status").notNull(),
+  changedBy: varchar("changed_by").references(() => users.id),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertTransactionStatusHistorySchema = createInsertSchema(transactionStatusHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTransactionStatusHistory = z.infer<typeof insertTransactionStatusHistorySchema>;
+export type TransactionStatusHistory = typeof transactionStatusHistory.$inferSelect;
 
 export const messages = pgTable("messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

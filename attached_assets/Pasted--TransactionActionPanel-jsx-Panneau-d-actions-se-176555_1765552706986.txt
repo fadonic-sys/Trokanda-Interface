@@ -1,0 +1,861 @@
+// ============================================
+// TransactionActionPanel.jsx - Panneau d'actions selon le workflow
+// ============================================
+
+import React, { useState } from 'react';
+import axios from 'axios';
+
+const TRANSACTION_STATUS = {
+  PENDING: 'pending',
+  PAIEMENT_SEQUESTRE: 'escrowed',
+  TRANSFERT_DECLARE: 'transfer_declared',
+  RECEPTION_CONFIRMEE: 'receipt_confirmed',
+  FINALISE: 'completed',
+  LITIGE_EN_COURS: 'disputed',
+  FAILED: 'failed',
+  REFUNDED: 'refunded',
+  CANCELLED: 'cancelled'
+};
+
+const STATUS_LABELS = {
+  [TRANSACTION_STATUS.PENDING]: 'Paiement en cours',
+  [TRANSACTION_STATUS.PAIEMENT_SEQUESTRE]: 'Paiement sécurisé',
+  [TRANSACTION_STATUS.TRANSFERT_DECLARE]: 'Transfert déclaré',
+  [TRANSACTION_STATUS.RECEPTION_CONFIRMEE]: 'Réception confirmée',
+  [TRANSACTION_STATUS.FINALISE]: 'Transaction finalisée',
+  [TRANSACTION_STATUS.LITIGE_EN_COURS]: 'Litige en cours',
+  [TRANSACTION_STATUS.FAILED]: 'Paiement échoué',
+  [TRANSACTION_STATUS.REFUNDED]: 'Remboursé',
+  [TRANSACTION_STATUS.CANCELLED]: 'Annulé'
+};
+
+const STATUS_COLORS = {
+  [TRANSACTION_STATUS.PENDING]: '#FFA500',
+  [TRANSACTION_STATUS.PAIEMENT_SEQUESTRE]: '#3B82F6',
+  [TRANSACTION_STATUS.TRANSFERT_DECLARE]: '#8B5CF6',
+  [TRANSACTION_STATUS.RECEPTION_CONFIRMEE]: '#10B981',
+  [TRANSACTION_STATUS.FINALISE]: '#059669',
+  [TRANSACTION_STATUS.LITIGE_EN_COURS]: '#EF4444',
+  [TRANSACTION_STATUS.FAILED]: '#DC2626',
+  [TRANSACTION_STATUS.REFUNDED]: '#6B7280',
+  [TRANSACTION_STATUS.CANCELLED]: '#6B7280'
+};
+
+const TransactionActionPanel = ({ 
+  transaction, 
+  userRole, // 'seller' ou 'buyer'
+  onActionComplete 
+}) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [showDisputeModal, setShowDisputeModal] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
+  // ============================================
+  // ACTIONS VENDEUR
+  // ============================================
+
+  const handleDeclareTransfert = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await axios.post(
+        `${apiUrl}/api/transactions/${transaction.id}/declare-transfert`,
+        {
+          notes: 'Réservation transférée avec succès'
+        },
+        {
+          headers: {
+            'x-user-id': localStorage.getItem('userId') // Adapter selon votre auth
+          }
+        }
+      );
+
+      if (response.data.success) {
+        onActionComplete && onActionComplete(response.data.transaction);
+      }
+
+    } catch (err) {
+      console.error('Erreur déclaration transfert:', err);
+      setError(err.response?.data?.message || 'Une erreur est survenue');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ============================================
+  // ACTIONS ACHETEUR
+  // ============================================
+
+  const handleConfirmReceipt = async (rating = null, comment = '') => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await axios.post(
+        `${apiUrl}/api/transactions/${transaction.id}/confirm-receipt`,
+        {
+          rating,
+          comment
+        },
+        {
+          headers: {
+            'x-user-id': localStorage.getItem('userId')
+          }
+        }
+      );
+
+      if (response.data.success) {
+        onActionComplete && onActionComplete(response.data.transaction);
+        setShowConfirmModal(false);
+      }
+
+    } catch (err) {
+      console.error('Erreur confirmation réception:', err);
+      setError(err.response?.data?.message || 'Une erreur est survenue');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReportDispute = async (disputeData) => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await axios.post(
+        `${apiUrl}/api/transactions/${transaction.id}/report-dispute`,
+        disputeData,
+        {
+          headers: {
+            'x-user-id': localStorage.getItem('userId')
+          }
+        }
+      );
+
+      if (response.data.success) {
+        onActionComplete && onActionComplete({ status: TRANSACTION_STATUS.LITIGE_EN_COURS });
+        setShowDisputeModal(false);
+      }
+
+    } catch (err) {
+      console.error('Erreur signalement litige:', err);
+      setError(err.response?.data?.message || 'Une erreur est survenue');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ============================================
+  // RENDU CONDITIONNEL SELON STATUT ET RÔLE
+  // ============================================
+
+  const renderStatusBadge = () => (
+    <div className="status-badge" style={{ backgroundColor: STATUS_COLORS[transaction.statut] }}>
+      <div className="status-indicator"></div>
+      {STATUS_LABELS[transaction.statut]}
+    </div>
+  );
+
+  const renderSellerActions = () => {
+    if (transaction.statut !== TRANSACTION_STATUS.PAIEMENT_SEQUESTRE) {
+      return null;
+    }
+
+    return (
+      <div className="action-card seller">
+        <div className="card-header">
+          <h3>🔄 Action requise</h3>
+          <span className="role-badge seller">Vendeur</span>
+        </div>
+
+        <div className="card-content">
+          <p className="instruction">
+            Le paiement a été reçu et sécurisé. Veuillez maintenant transférer 
+            la réservation au nom de l'acheteur.
+          </p>
+
+          <div className="info-box">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+            <div>
+              <strong>Étapes à suivre :</strong>
+              <ol>
+                <li>Contactez le prestataire de la réservation</li>
+                <li>Demandez le changement de nom pour l'acheteur</li>
+                <li>Confirmez que le transfert est effectué</li>
+              </ol>
+            </div>
+          </div>
+
+          <button
+            className="action-button primary"
+            onClick={handleDeclareTransfert}
+            disabled={loading}
+          >
+            {loading ? (
+              <>
+                <span className="spinner"></span>
+                Traitement...
+              </>
+            ) : (
+              <>
+                ✓ J'ai transféré la réservation
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderBuyerActions = () => {
+    if (transaction.statut !== TRANSACTION_STATUS.TRANSFERT_DECLARE) {
+      return null;
+    }
+
+    return (
+      <div className="action-card buyer">
+        <div className="card-header">
+          <h3>✅ Vérification requise</h3>
+          <span className="role-badge buyer">Acheteur</span>
+        </div>
+
+        <div className="card-content">
+          <p className="instruction">
+            Le vendeur a déclaré avoir transféré la réservation. 
+            Veuillez vérifier auprès du prestataire que la réservation est bien à votre nom.
+          </p>
+
+          <div className="warning-box">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+            </svg>
+            <span>
+              <strong>Important :</strong> Ne confirmez que si la réservation est 
+              effectivement à votre nom. En cas de problème, signalez un litige.
+            </span>
+          </div>
+
+          <div className="action-buttons">
+            <button
+              className="action-button success"
+              onClick={() => setShowConfirmModal(true)}
+              disabled={loading}
+            >
+              ✓ Confirmer la réception
+            </button>
+
+            <button
+              className="action-button danger-outline"
+              onClick={() => setShowDisputeModal(true)}
+              disabled={loading}
+            >
+              ⚠ Signaler un problème
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderWaitingState = () => {
+    const messages = {
+      [TRANSACTION_STATUS.PAIEMENT_SEQUESTRE]: {
+        seller: null,
+        buyer: 'En attente que le vendeur transfère la réservation...'
+      },
+      [TRANSACTION_STATUS.TRANSFERT_DECLARE]: {
+        seller: 'En attente de la confirmation de l\'acheteur...',
+        buyer: null
+      },
+      [TRANSACTION_STATUS.RECEPTION_CONFIRMEE]: {
+        seller: 'Libération des fonds en cours...',
+        buyer: 'Libération des fonds en cours...'
+      },
+      [TRANSACTION_STATUS.FINALISE]: {
+        seller: 'Transaction finalisée. Les fonds ont été versés.',
+        buyer: 'Transaction finalisée. Profitez de votre réservation !'
+      },
+      [TRANSACTION_STATUS.LITIGE_EN_COURS]: {
+        seller: 'Un litige est en cours. Notre équipe examine la situation.',
+        buyer: 'Votre litige est en cours d\'examen. Nous vous contacterons sous 24-48h.'
+      }
+    };
+
+    const message = messages[transaction.statut]?.[userRole];
+
+    if (!message) return null;
+
+    return (
+      <div className="waiting-state">
+        <div className="waiting-icon">
+          {transaction.statut === TRANSACTION_STATUS.FINALISE ? '✓' : 
+           transaction.statut === TRANSACTION_STATUS.LITIGE_EN_COURS ? '⚠' : 
+           '⏳'}
+        </div>
+        <p>{message}</p>
+      </div>
+    );
+  };
+
+  return (
+    <div className="transaction-action-panel">
+      {renderStatusBadge()}
+
+      {error && (
+        <div className="error-message">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+          </svg>
+          {error}
+        </div>
+      )}
+
+      {userRole === 'seller' && renderSellerActions()}
+      {userRole === 'buyer' && renderBuyerActions()}
+      {renderWaitingState()}
+
+      {/* Modal de confirmation */}
+      {showConfirmModal && (
+        <ConfirmReceiptModal
+          onConfirm={handleConfirmReceipt}
+          onCancel={() => setShowConfirmModal(false)}
+          loading={loading}
+        />
+      )}
+
+      {/* Modal de litige */}
+      {showDisputeModal && (
+        <DisputeModal
+          onSubmit={handleReportDispute}
+          onCancel={() => setShowDisputeModal(false)}
+          loading={loading}
+        />
+      )}
+
+      <style jsx>{`
+        .transaction-action-panel {
+          max-width: 700px;
+          margin: 0 auto;
+        }
+
+        .status-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 16px;
+          border-radius: 20px;
+          color: white;
+          font-weight: 600;
+          font-size: 14px;
+          margin-bottom: 24px;
+        }
+
+        .status-indicator {
+          width: 8px;
+          height: 8px;
+          background: white;
+          border-radius: 50%;
+          animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+
+        .action-card {
+          background: white;
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          overflow: hidden;
+          margin-bottom: 20px;
+        }
+
+        .card-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 20px 24px;
+          border-bottom: 1px solid #e5e5e5;
+        }
+
+        .card-header h3 {
+          margin: 0;
+          font-size: 18px;
+          color: #1a1a1a;
+        }
+
+        .role-badge {
+          padding: 4px 12px;
+          border-radius: 12px;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .role-badge.seller {
+          background: #EEF2FF;
+          color: #4F46E5;
+        }
+
+        .role-badge.buyer {
+          background: #ECFDF5;
+          color: #059669;
+        }
+
+        .card-content {
+          padding: 24px;
+        }
+
+        .instruction {
+          font-size: 15px;
+          color: #4a4a4a;
+          line-height: 1.6;
+          margin-bottom: 20px;
+        }
+
+        .info-box, .warning-box {
+          display: flex;
+          gap: 12px;
+          padding: 16px;
+          border-radius: 8px;
+          margin-bottom: 20px;
+        }
+
+        .info-box {
+          background: #F0F9FF;
+          border: 1px solid #BAE6FD;
+          color: #0369A1;
+        }
+
+        .warning-box {
+          background: #FEF3C7;
+          border: 1px solid #FDE68A;
+          color: #92400E;
+        }
+
+        .info-box ol, .warning-box ol {
+          margin: 8px 0 0 0;
+          padding-left: 20px;
+        }
+
+        .info-box li, .warning-box li {
+          margin: 4px 0;
+        }
+
+        .action-button {
+          width: 100%;
+          padding: 14px 24px;
+          border: none;
+          border-radius: 8px;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: all 0.2s;
+        }
+
+        .action-button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .action-button.primary {
+          background: #4F46E5;
+          color: white;
+        }
+
+        .action-button.primary:hover:not(:disabled) {
+          background: #4338CA;
+          transform: translateY(-1px);
+        }
+
+        .action-button.success {
+          background: #10B981;
+          color: white;
+        }
+
+        .action-button.success:hover:not(:disabled) {
+          background: #059669;
+        }
+
+        .action-button.danger-outline {
+          background: white;
+          color: #EF4444;
+          border: 2px solid #EF4444;
+        }
+
+        .action-button.danger-outline:hover:not(:disabled) {
+          background: #FEF2F2;
+        }
+
+        .action-buttons {
+          display: grid;
+          gap: 12px;
+        }
+
+        .spinner {
+          width: 20px;
+          height: 20px;
+          border: 3px solid rgba(255, 255, 255, 0.3);
+          border-top-color: white;
+          border-radius: 50%;
+          animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .waiting-state {
+          text-align: center;
+          padding: 40px 20px;
+          background: #F9FAFB;
+          border-radius: 12px;
+        }
+
+        .waiting-icon {
+          font-size: 48px;
+          margin-bottom: 16px;
+        }
+
+        .waiting-state p {
+          font-size: 15px;
+          color: #6B7280;
+          margin: 0;
+        }
+
+        .error-message {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 16px;
+          background: #FEE2E2;
+          border: 1px solid #FCA5A5;
+          border-radius: 8px;
+          color: #991B1B;
+          margin-bottom: 20px;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+// ============================================
+// Modal de Confirmation de Réception
+// ============================================
+
+const ConfirmReceiptModal = ({ onConfirm, onCancel, loading }) => {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+
+  const handleSubmit = () => {
+    onConfirm(rating, comment);
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onCancel}>
+      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <h2>Confirmer la réception</h2>
+        
+        <p className="modal-description">
+          Avez-vous vérifié que la réservation est bien à votre nom ?
+        </p>
+
+        <div className="rating-section">
+          <label>Évaluez votre expérience (optionnel)</label>
+          <div className="stars">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                className={`star ${star <= rating ? 'filled' : ''}`}
+                onClick={() => setRating(star)}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="comment-section">
+          <label>Commentaire (optionnel)</label>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Partagez votre expérience avec ce vendeur..."
+            maxLength={500}
+          />
+        </div>
+
+        <div className="modal-actions">
+          <button className="button secondary" onClick={onCancel} disabled={loading}>
+            Annuler
+          </button>
+          <button className="button primary" onClick={handleSubmit} disabled={loading}>
+            {loading ? 'Confirmation...' : 'Confirmer la réception'}
+          </button>
+        </div>
+
+        <style jsx>{`
+          .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+          }
+
+          .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+          }
+
+          h2 {
+            margin: 0 0 16px 0;
+            font-size: 24px;
+            color: #1a1a1a;
+          }
+
+          .modal-description {
+            color: #6B7280;
+            margin-bottom: 24px;
+            line-height: 1.5;
+          }
+
+          .rating-section, .comment-section {
+            margin-bottom: 24px;
+          }
+
+          label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #374151;
+          }
+
+          .stars {
+            display: flex;
+            gap: 8px;
+          }
+
+          .star {
+            font-size: 36px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #D1D5DB;
+            transition: color 0.2s;
+          }
+
+          .star.filled {
+            color: #FBBF24;
+          }
+
+          textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 1px solid #D1D5DB;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+          }
+
+          .modal-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+          }
+
+          .button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+
+          .button.primary {
+            background: #10B981;
+            color: white;
+          }
+
+          .button.primary:hover:not(:disabled) {
+            background: #059669;
+          }
+
+          .button.secondary {
+            background: #F3F4F6;
+            color: #374151;
+          }
+
+          .button.secondary:hover:not(:disabled) {
+            background: #E5E7EB;
+          }
+
+          .button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+          }
+        `}</style>
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// Modal de Signalement de Litige
+// ============================================
+
+const DisputeModal = ({ onSubmit, onCancel, loading }) => {
+  const [reason, setReason] = useState('');
+  const [description, setDescription] = useState('');
+
+  const reasons = [
+    { value: 'reservation_invalide', label: 'La réservation n\'existe pas ou est invalide' },
+    { value: 'transfert_non_effectue', label: 'Le transfert n\'a pas été effectué' },
+    { value: 'informations_incorrectes', label: 'Les informations sont incorrectes' },
+    { value: 'fraude', label: 'Suspicion de fraude' },
+    { value: 'autre', label: 'Autre problème' }
+  ];
+
+  const handleSubmit = () => {
+    if (!reason || description.length < 20) {
+      alert('Veuillez remplir tous les champs requis');
+      return;
+    }
+    onSubmit({ reason, description });
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onCancel}>
+      <div className="modal-content dispute" onClick={(e) => e.stopPropagation()}>
+        <h2>⚠ Signaler un problème</h2>
+        
+        <p className="modal-description">
+          Décrivez le problème rencontré. Notre équipe examinera votre demande sous 24-48h.
+        </p>
+
+        <div className="form-group">
+          <label>Motif du litige *</label>
+          <select value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">Sélectionnez un motif</option>
+            {reasons.map((r) => (
+              <option key={r.value} value={r.value}>{r.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label>Description détaillée * (minimum 20 caractères)</label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Expliquez en détail le problème rencontré..."
+            minLength={20}
+            maxLength={2000}
+          />
+          <span className="char-count">{description.length}/2000 caractères</span>
+        </div>
+
+        <div className="warning-notice">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+          </svg>
+          <span>
+            Le dépôt d'un litige suspendra la transaction. Les fonds resteront 
+            bloqués jusqu'à résolution.
+          </span>
+        </div>
+
+        <div className="modal-actions">
+          <button className="button secondary" onClick={onCancel} disabled={loading}>
+            Annuler
+          </button>
+          <button className="button danger" onClick={handleSubmit} disabled={loading}>
+            {loading ? 'Envoi...' : 'Signaler le problème'}
+          </button>
+        </div>
+
+        <style jsx>{`
+          .modal-content.dispute {
+            max-width: 600px;
+          }
+
+          .form-group {
+            margin-bottom: 20px;
+          }
+
+          select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #D1D5DB;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+          }
+
+          select {
+            background: white;
+          }
+
+          textarea {
+            min-height: 150px;
+            resize: vertical;
+          }
+
+          .char-count {
+            display: block;
+            text-align: right;
+            font-size: 12px;
+            color: #6B7280;
+            margin-top: 4px;
+          }
+
+          .warning-notice {
+            display: flex;
+            gap: 12px;
+            padding: 16px;
+            background: #FEF3C7;
+            border: 1px solid #FDE68A;
+            border-radius: 8px;
+            color: #92400E;
+            margin-bottom: 24px;
+          }
+
+          .button.danger {
+            background: #EF4444;
+            color: white;
+          }
+
+          .button.danger:hover:not(:disabled) {
+            background: #DC2626;
+          }
+        `}</style>
+      </div>
+    </div>
+  );
+};
+
+export default TransactionActionPanel;

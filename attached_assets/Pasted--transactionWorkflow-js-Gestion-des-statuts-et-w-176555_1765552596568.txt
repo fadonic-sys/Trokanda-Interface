@@ -1,0 +1,675 @@
+// ============================================
+// transactionWorkflow.js - Gestion des statuts et workflow
+// ============================================
+
+const { Pool } = require('pg');
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+// ============================================
+// DÉFINITION DES STATUTS DE TRANSACTION
+// ============================================
+
+const TRANSACTION_STATUS = {
+  PENDING: 'pending',                    // Paiement en cours
+  PAIEMENT_SEQUESTRE: 'escrowed',       // Fonds séquestrés (post webhook)
+  TRANSFERT_DECLARE: 'transfer_declared', // Vendeur a déclaré le transfert
+  RECEPTION_CONFIRMEE: 'receipt_confirmed', // Acheteur confirme réception
+  FINALISE: 'completed',                 // Fonds libérés et versés
+  LITIGE_EN_COURS: 'disputed',          // Litige en cours
+  FAILED: 'failed',                      // Paiement échoué
+  REFUNDED: 'refunded',                  // Remboursé
+  CANCELLED: 'cancelled'                 // Annulé
+};
+
+// Transitions autorisées entre statuts
+const ALLOWED_TRANSITIONS = {
+  [TRANSACTION_STATUS.PAIEMENT_SEQUESTRE]: [
+    TRANSACTION_STATUS.TRANSFERT_DECLARE,
+    TRANSACTION_STATUS.LITIGE_EN_COURS,
+    TRANSACTION_STATUS.CANCELLED
+  ],
+  [TRANSACTION_STATUS.TRANSFERT_DECLARE]: [
+    TRANSACTION_STATUS.RECEPTION_CONFIRMEE,
+    TRANSACTION_STATUS.LITIGE_EN_COURS,
+    TRANSACTION_STATUS.FINALISE
+  ],
+  [TRANSACTION_STATUS.RECEPTION_CONFIRMEE]: [
+    TRANSACTION_STATUS.FINALISE,
+    TRANSACTION_STATUS.LITIGE_EN_COURS
+  ],
+  [TRANSACTION_STATUS.LITIGE_EN_COURS]: [
+    TRANSACTION_STATUS.FINALISE,
+    TRANSACTION_STATUS.REFUNDED
+  ]
+};
+
+/**
+ * Vérifier si une transition de statut est autorisée
+ */
+function isTransitionAllowed(currentStatus, newStatus) {
+  const allowedStatuses = ALLOWED_TRANSITIONS[currentStatus];
+  return allowedStatuses && allowedStatuses.includes(newStatus);
+}
+
+// ============================================
+// ENDPOINT: Déclarer le Transfert (VENDEUR)
+// ============================================
+
+/**
+ * POST /api/transactions/:id/declare-transfert
+ * Le vendeur déclare avoir transféré la réservation
+ */
+async function declareTransfert(req, res) {
+  const client = await pool.connect();
+  
+  try {
+    const { id: transactionId } = req.params;
+    const { userId } = req.user; // Depuis middleware d'authentification
+    const { notes } = req.body; // Notes optionnelles du vendeur
+
+    await client.query('BEGIN');
+
+    // 1. Récupérer la transaction avec lock
+    const transactionQuery = await client.query(
+      `SELECT t.*, a.titre as annonce_titre, 
+              u_acheteur.email as acheteur_email, u_acheteur.nom as acheteur_nom,
+              u_vendeur.email as vendeur_email
+       FROM transactions t
+       JOIN annonces a ON t.annonce_id = a.id
+       JOIN users u_acheteur ON t.acheteur_id = u_acheteur.id
+       JOIN users u_vendeur ON t.vendeur_id = u_vendeur.id
+       WHERE t.id = $1
+       FOR UPDATE`,
+      [transactionId]
+    );
+
+    if (transactionQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Transaction non trouvée' });
+    }
+
+    const transaction = transactionQuery.rows[0];
+
+    // 2. Vérifier que l'utilisateur est bien le vendeur
+    if (transaction.vendeur_id !== userId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ 
+        error: 'Non autorisé',
+        message: 'Seul le vendeur peut déclarer le transfert'
+      });
+    }
+
+    // 3. Vérifier que le statut actuel est PAIEMENT_SEQUESTRE
+    if (transaction.statut !== TRANSACTION_STATUS.PAIEMENT_SEQUESTRE) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: 'Statut invalide',
+        message: `Le statut actuel est "${transaction.statut}". Le transfert ne peut être déclaré que depuis le statut "escrowed".`,
+        currentStatus: transaction.statut
+      });
+    }
+
+    // 4. Mettre à jour le statut
+    const updateResult = await client.query(
+      `UPDATE transactions 
+       SET statut = $1, 
+           transfert_declared_at = NOW(),
+           transfert_notes = $2,
+           updated_at = NOW()
+       WHERE id = $3
+       RETURNING *`,
+      [TRANSACTION_STATUS.TRANSFERT_DECLARE, notes || null, transactionId]
+    );
+
+    // 5. Créer une entrée dans l'historique des statuts
+    await client.query(
+      `INSERT INTO transaction_status_history 
+       (transaction_id, from_status, to_status, changed_by, notes)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        transactionId,
+        TRANSACTION_STATUS.PAIEMENT_SEQUESTRE,
+        TRANSACTION_STATUS.TRANSFERT_DECLARE,
+        userId,
+        `Vendeur a déclaré avoir transféré la réservation`
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    // 6. Envoyer notification à l'acheteur
+    await sendEmailNotification({
+      to: transaction.acheteur_email,
+      template: 'transfer_declared',
+      data: {
+        buyerName: transaction.acheteur_nom,
+        reservationTitle: transaction.annonce_titre,
+        transactionId: transactionId,
+        vendorEmail: transaction.vendeur_email,
+        actionUrl: `${process.env.FRONTEND_URL}/transactions/${transactionId}`
+      }
+    });
+
+    // 7. Créer une notification in-app
+    await client.query(
+      `INSERT INTO notifications 
+       (user_id, type, titre, message, action_url)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        transaction.acheteur_id,
+        'transfer_declared',
+        'Transfert de réservation déclaré',
+        `Le vendeur a déclaré avoir transféré la réservation "${transaction.annonce_titre}". Veuillez vérifier et confirmer la réception.`,
+        `/transactions/${transactionId}`
+      ]
+    );
+
+    res.json({
+      success: true,
+      message: 'Transfert déclaré avec succès',
+      transaction: updateResult.rows[0],
+      nextAction: 'L\'acheteur doit maintenant confirmer la réception'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur déclaration transfert:', error);
+    res.status(500).json({ 
+      error: 'Erreur serveur',
+      message: error.message 
+    });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Confirmer Réception (ACHETEUR)
+// ============================================
+
+/**
+ * POST /api/transactions/:id/confirm-receipt
+ * L'acheteur confirme avoir reçu la réservation
+ * DÉCLENCHE LA LIBÉRATION DES FONDS
+ */
+async function confirmReceipt(req, res) {
+  const client = await pool.connect();
+  
+  try {
+    const { id: transactionId } = req.params;
+    const { userId } = req.user;
+    const { rating, comment } = req.body; // Note et commentaire optionnels
+
+    await client.query('BEGIN');
+
+    // 1. Récupérer la transaction avec lock
+    const transactionQuery = await client.query(
+      `SELECT t.*, a.titre as annonce_titre,
+              u_vendeur.email as vendeur_email, u_vendeur.nom as vendeur_nom,
+              u_vendeur.stripe_account_id
+       FROM transactions t
+       JOIN annonces a ON t.annonce_id = a.id
+       JOIN users u_vendeur ON t.vendeur_id = u_vendeur.id
+       WHERE t.id = $1
+       FOR UPDATE`,
+      [transactionId]
+    );
+
+    if (transactionQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Transaction non trouvée' });
+    }
+
+    const transaction = transactionQuery.rows[0];
+
+    // 2. Vérifier que l'utilisateur est bien l'acheteur
+    if (transaction.acheteur_id !== userId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ 
+        error: 'Non autorisé',
+        message: 'Seul l\'acheteur peut confirmer la réception'
+      });
+    }
+
+    // 3. Vérifier que le statut actuel est TRANSFERT_DECLARE
+    if (transaction.statut !== TRANSACTION_STATUS.TRANSFERT_DECLARE) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: 'Statut invalide',
+        message: `Le statut actuel est "${transaction.statut}". La confirmation ne peut être faite que depuis le statut "transfer_declared".`,
+        currentStatus: transaction.statut
+      });
+    }
+
+    // 4. Mettre à jour le statut à RECEPTION_CONFIRMEE
+    await client.query(
+      `UPDATE transactions 
+       SET statut = $1, 
+           receipt_confirmed_at = NOW(),
+           buyer_rating = $2,
+           buyer_comment = $3,
+           updated_at = NOW()
+       WHERE id = $4`,
+      [TRANSACTION_STATUS.RECEPTION_CONFIRMEE, rating || null, comment || null, transactionId]
+    );
+
+    // 5. Créer entrée historique
+    await client.query(
+      `INSERT INTO transaction_status_history 
+       (transaction_id, from_status, to_status, changed_by, notes)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        transactionId,
+        TRANSACTION_STATUS.TRANSFERT_DECLARE,
+        TRANSACTION_STATUS.RECEPTION_CONFIRMEE,
+        userId,
+        `Acheteur a confirmé la réception de la réservation`
+      ]
+    );
+
+    // 6. CRITIQUE: Déclencher la libération des fonds
+    console.log(`🔓 Déclenchement libération fonds pour transaction ${transactionId}`);
+    
+    const releaseResult = await releaseFundsAndCommission(transaction, client);
+
+    if (!releaseResult.success) {
+      // Si la libération échoue, on reste en RECEPTION_CONFIRMEE
+      // L'admin peut déclencher manuellement
+      await client.query(
+        `UPDATE transactions 
+         SET release_error = $1, release_attempted_at = NOW()
+         WHERE id = $2`,
+        [releaseResult.error, transactionId]
+      );
+      
+      await sendAdminAlert('ERREUR_LIBERATION_FONDS', {
+        transactionId,
+        error: releaseResult.error,
+        transaction
+      });
+    }
+
+    await client.query('COMMIT');
+
+    // 7. Notifications
+    await sendEmailNotification({
+      to: transaction.vendeur_email,
+      template: 'receipt_confirmed',
+      data: {
+        vendorName: transaction.vendeur_nom,
+        reservationTitle: transaction.annonce_titre,
+        amount: transaction.montant_vendeur,
+        transactionId: transactionId
+      }
+    });
+
+    res.json({
+      success: true,
+      message: 'Réception confirmée avec succès',
+      fundsReleased: releaseResult.success,
+      transaction: {
+        id: transactionId,
+        status: releaseResult.success ? TRANSACTION_STATUS.FINALISE : TRANSACTION_STATUS.RECEPTION_CONFIRMEE,
+        fundsReleasedAt: releaseResult.success ? new Date() : null
+      }
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur confirmation réception:', error);
+    res.status(500).json({ 
+      error: 'Erreur serveur',
+      message: error.message 
+    });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// ENDPOINT: Signaler un Litige (ACHETEUR)
+// ============================================
+
+/**
+ * POST /api/transactions/:id/report-dispute
+ * L'acheteur signale un problème avec la transaction
+ */
+async function reportDispute(req, res) {
+  const client = await pool.connect();
+  
+  try {
+    const { id: transactionId } = req.params;
+    const { userId } = req.user;
+    const { reason, description, evidence } = req.body;
+
+    // Validation
+    if (!reason || !description) {
+      return res.status(400).json({ 
+        error: 'Données manquantes',
+        message: 'Le motif et la description sont requis'
+      });
+    }
+
+    await client.query('BEGIN');
+
+    // 1. Récupérer la transaction
+    const transactionQuery = await client.query(
+      `SELECT t.*, a.titre as annonce_titre,
+              u_vendeur.email as vendeur_email,
+              u_acheteur.email as acheteur_email, u_acheteur.nom as acheteur_nom
+       FROM transactions t
+       JOIN annonces a ON t.annonce_id = a.id
+       JOIN users u_vendeur ON t.vendeur_id = u_vendeur.id
+       JOIN users u_acheteur ON t.acheteur_id = u_acheteur.id
+       WHERE t.id = $1
+       FOR UPDATE`,
+      [transactionId]
+    );
+
+    if (transactionQuery.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Transaction non trouvée' });
+    }
+
+    const transaction = transactionQuery.rows[0];
+
+    // 2. Vérifier que l'utilisateur est l'acheteur
+    if (transaction.acheteur_id !== userId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ 
+        error: 'Non autorisé',
+        message: 'Seul l\'acheteur peut signaler un litige'
+      });
+    }
+
+    // 3. Vérifier que le statut permet un litige
+    const disputeAllowedFrom = [
+      TRANSACTION_STATUS.TRANSFERT_DECLARE,
+      TRANSACTION_STATUS.RECEPTION_CONFIRMEE
+    ];
+
+    if (!disputeAllowedFrom.includes(transaction.statut)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: 'Statut invalide',
+        message: `Un litige ne peut être signalé depuis le statut "${transaction.statut}"`
+      });
+    }
+
+    const previousStatus = transaction.statut;
+
+    // 4. Mettre à jour le statut à LITIGE_EN_COURS
+    await client.query(
+      `UPDATE transactions 
+       SET statut = $1, 
+           dispute_opened_at = NOW(),
+           dispute_reason = $2,
+           dispute_description = $3,
+           dispute_evidence = $4,
+           updated_at = NOW()
+       WHERE id = $5`,
+      [
+        TRANSACTION_STATUS.LITIGE_EN_COURS,
+        reason,
+        description,
+        evidence || null,
+        transactionId
+      ]
+    );
+
+    // 5. Créer entrée historique
+    await client.query(
+      `INSERT INTO transaction_status_history 
+       (transaction_id, from_status, to_status, changed_by, notes)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        transactionId,
+        previousStatus,
+        TRANSACTION_STATUS.LITIGE_EN_COURS,
+        userId,
+        `Litige ouvert: ${reason}`
+      ]
+    );
+
+    // 6. Créer l'entrée de litige
+    const disputeResult = await client.query(
+      `INSERT INTO disputes 
+       (transaction_id, reported_by, reason, description, evidence, statut)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+      [transactionId, userId, reason, description, evidence, 'open']
+    );
+
+    const disputeId = disputeResult.rows[0].id;
+
+    await client.query('COMMIT');
+
+    // 7. CRITIQUE: Alerter l'administrateur
+    await sendAdminAlert('NOUVEAU_LITIGE', {
+      disputeId,
+      transactionId,
+      acheteurNom: transaction.acheteur_nom,
+      acheteurEmail: transaction.acheteur_email,
+      vendeurEmail: transaction.vendeur_email,
+      annonceTitle: transaction.annonce_titre,
+      montant: transaction.montant_total,
+      reason,
+      description,
+      urgency: 'HIGH'
+    });
+
+    // 8. Notifier le vendeur
+    await sendEmailNotification({
+      to: transaction.vendeur_email,
+      template: 'dispute_opened',
+      data: {
+        reservationTitle: transaction.annonce_titre,
+        transactionId: transactionId,
+        reason: reason
+      }
+    });
+
+    res.json({
+      success: true,
+      message: 'Litige signalé avec succès',
+      disputeId: disputeId,
+      transaction: {
+        id: transactionId,
+        status: TRANSACTION_STATUS.LITIGE_EN_COURS
+      },
+      nextSteps: 'Notre équipe va examiner votre demande sous 24-48h'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur signalement litige:', error);
+    res.status(500).json({ 
+      error: 'Erreur serveur',
+      message: error.message 
+    });
+  } finally {
+    client.release();
+  }
+}
+
+// ============================================
+// FONCTION CRITIQUE: Libération des Fonds
+// ============================================
+
+/**
+ * Libérer les fonds et effectuer le transfert vers le vendeur
+ * Cette fonction est CRITIQUE pour le business model
+ */
+async function releaseFundsAndCommission(transaction, dbClient) {
+  try {
+    console.log(`💰 Début libération fonds transaction ${transaction.id}`);
+    console.log(`   Payment Intent: ${transaction.stripe_payment_intent_id}`);
+    console.log(`   Montant vendeur: ${transaction.montant_vendeur}€`);
+
+    // 1. Vérifier que le Payment Intent existe et est succeeded
+    const paymentIntent = await stripe.paymentIntents.retrieve(
+      transaction.stripe_payment_intent_id
+    );
+
+    if (paymentIntent.status !== 'succeeded') {
+      throw new Error(`Payment Intent statut invalide: ${paymentIntent.status}`);
+    }
+
+    // 2. Vérifier que le compte du vendeur existe
+    if (!transaction.stripe_account_id) {
+      throw new Error('Compte Stripe vendeur non trouvé');
+    }
+
+    // 3. Les fonds ont déjà été transférés automatiquement lors du paiement
+    // grâce à transfer_data.destination dans le Payment Intent
+    // On va juste vérifier le transfert
+
+    // Récupérer l'ID du transfert depuis le Payment Intent
+    let transferId = null;
+    
+    if (paymentIntent.transfer_data && paymentIntent.transfer_data.destination) {
+      // Lister les transferts pour ce transfer_group
+      const transfers = await stripe.transfers.list({
+        transfer_group: transaction.stripe_transfer_group,
+        limit: 10
+      });
+
+      if (transfers.data.length > 0) {
+        transferId = transfers.data[0].id;
+        console.log(`✅ Transfert trouvé: ${transferId}`);
+      }
+    }
+
+    // 4. Mettre à jour la transaction en base de données
+    await dbClient.query(
+      `UPDATE transactions 
+       SET statut = $1,
+           funds_released_at = NOW(),
+           stripe_transfer_id = $2,
+           release_error = NULL,
+           updated_at = NOW()
+       WHERE id = $3`,
+      [TRANSACTION_STATUS.FINALISE, transferId, transaction.id]
+    );
+
+    // 5. Créer entrée historique
+    await dbClient.query(
+      `INSERT INTO transaction_status_history 
+       (transaction_id, from_status, to_status, changed_by, notes)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        transaction.id,
+        TRANSACTION_STATUS.RECEPTION_CONFIRMEE,
+        TRANSACTION_STATUS.FINALISE,
+        null, // Système
+        `Fonds libérés automatiquement. Transfer ID: ${transferId || 'N/A'}`
+      ]
+    );
+
+    console.log(`✅ Fonds libérés avec succès pour transaction ${transaction.id}`);
+
+    return {
+      success: true,
+      transferId: transferId,
+      message: 'Fonds libérés et transférés au vendeur'
+    };
+
+  } catch (error) {
+    console.error(`❌ Erreur libération fonds transaction ${transaction.id}:`, error);
+    
+    return {
+      success: false,
+      error: error.message
+    };
+  }
+}
+
+// ============================================
+// FONCTIONS UTILITAIRES: Notifications
+// ============================================
+
+/**
+ * Envoyer une notification email
+ * À implémenter avec SendGrid, Mailgun, etc.
+ */
+async function sendEmailNotification({ to, template, data }) {
+  try {
+    console.log(`📧 Envoi email: ${template} → ${to}`);
+    console.log(`   Données:`, data);
+    
+    // TODO: Implémenter avec votre service email
+    // Exemple avec SendGrid:
+    // await sgMail.send({
+    //   to: to,
+    //   from: 'noreply@trokanda.com',
+    //   templateId: templates[template],
+    //   dynamicTemplateData: data
+    // });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Erreur envoi email:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Envoyer une alerte à l'administrateur
+ */
+async function sendAdminAlert(type, data) {
+  try {
+    console.log(`🚨 ALERTE ADMIN: ${type}`);
+    console.log(JSON.stringify(data, null, 2));
+
+    // TODO: Implémenter selon vos besoins
+    // - Email urgent à l'équipe admin
+    // - Notification Slack
+    // - SMS si critique
+    // - Créer un ticket dans votre système
+
+    // Exemple simple: créer une notification en DB
+    const adminQuery = await pool.query(
+      `SELECT id FROM users WHERE role = 'admin'`
+    );
+
+    for (const admin of adminQuery.rows) {
+      await pool.query(
+        `INSERT INTO notifications 
+         (user_id, type, titre, message, action_url, lue)
+         VALUES ($1, $2, $3, $4, $5, false)`,
+        [
+          admin.id,
+          type,
+          `ALERTE: ${type}`,
+          JSON.stringify(data),
+          data.transactionId ? `/admin/transactions/${data.transactionId}` : null
+        ]
+      );
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('Erreur alerte admin:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+// ============================================
+// EXPORT DES ENDPOINTS
+// ============================================
+
+module.exports = {
+  TRANSACTION_STATUS,
+  ALLOWED_TRANSITIONS,
+  isTransitionAllowed,
+  declareTransfert,
+  confirmReceipt,
+  reportDispute,
+  releaseFundsAndCommission,
+  sendEmailNotification,
+  sendAdminAlert
+};

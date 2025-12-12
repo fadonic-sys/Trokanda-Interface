@@ -1,0 +1,475 @@
+🔄 TROKANDA - Étape A2 : Gestion des Transactions et Libération des Fonds
+📋 Vue d'ensemble
+L'étape A2 gère le workflow complet post-paiement, depuis la séquestration des fonds jusqu'à leur libération au vendeur. Ce système est critique pour la confiance et la sécurité de la plateforme.
+
+🔀 Diagramme du Workflow
+┌────────────────────────────────────────────────────────────┐
+│  WORKFLOW COMPLET DE TRANSACTION                           │
+└────────────────────────────────────────────────────────────┘
+
+1. PAIEMENT_SEQUESTRE (escrowed)
+   │
+   │  Acheteur a payé ✓
+   │  Fonds séquestrés chez Stripe ✓
+   │  
+   ▼
+   ┌──────────────────────────────────────┐
+   │  ⏰ VENDEUR : 48h pour agir         │
+   │  Action: Transférer la réservation   │
+   └──────────────────────────────────────┘
+   │
+   │  POST /api/transactions/:id/declare-transfert
+   │
+   ▼
+
+2. TRANSFERT_DECLARE (transfer_declared)
+   │
+   │  Vendeur a déclaré le transfert ✓
+   │  Notification envoyée à l'acheteur ✓
+   │
+   ▼
+   ┌──────────────────────────────────────┐
+   │  ⏰ ACHETEUR : 72h pour agir        │
+   │  Actions possibles:                  │
+   │  - Confirmer réception               │
+   │  - Signaler un litige                │
+   └──────────────────────────────────────┘
+   │
+   │  POST /api/transactions/:id/confirm-receipt
+   │  OU
+   │  POST /api/transactions/:id/report-dispute
+   │
+   ▼                                ▼
+
+3a. RECEPTION_CONFIRMEE          3b. LITIGE_EN_COURS
+    (receipt_confirmed)              (disputed)
+    │                                │
+    │  ✓ Acheteur confirme          │  ⚠ Problème signalé
+    │  ✓ Vérification OK             │  ⏸ Transaction gelée
+    │                                │  📧 Admin alerté
+    ▼                                │
+                                     │
+4. releaseFundsAndCommission()      │
+   │                                │
+   │  💰 Transfert Stripe           ▼
+   │  → Vendeur: 75€
+   │  → Plateforme: 25€         RÉSOLUTION MANUELLE
+   │                            (Admin intervient)
+   ▼
+
+5. FINALISE (completed)
+   
+   ✅ Fonds transférés
+   ✅ Transaction terminée
+   ✅ Notifications envoyées
+
+🎯 Statuts de Transaction
+StatutCodeDescriptionActeurDélaiPaiement séquestréescrowedFonds bloqués, attente action vendeurVendeur48hTransfert déclarétransfer_declaredVendeur affirme avoir transféréAcheteur72hRéception confirméereceipt_confirmedAcheteur valide, libération en coursSystèmeImmédiatFinalisécompletedFonds transférés au vendeur--Litige en coursdisputedProblème signalé, blocageAdminVariable
+
+🔧 Implémentation Backend
+1. Configuration des Routes
+javascript// Dans server.js, ajouter :
+const transactionRoutes = require('./routes/transactions');
+app.use('/api/transactions', transactionRoutes);
+2. Endpoints Critiques
+A. Déclaration du Transfert (Vendeur)
+Route: POST /api/transactions/:id/declare-transfert
+Headers:
+json{
+  "Content-Type": "application/json",
+  "x-user-id": "1" // Ou votre système d'auth
+}
+Body:
+json{
+  "notes": "Réservation transférée via email du 12/12/2024"
+}
+Réponse succès:
+json{
+  "success": true,
+  "message": "Transfert déclaré avec succès",
+  "transaction": {
+    "id": 42,
+    "statut": "transfer_declared",
+    "transfert_declared_at": "2024-12-12T10:30:00Z"
+  },
+  "nextAction": "L'acheteur doit maintenant confirmer la réception"
+}
+Validations:
+
+✅ Utilisateur est le vendeur
+✅ Statut actuel est escrowed
+✅ Transition autorisée
+
+B. Confirmation Réception (Acheteur)
+Route: POST /api/transactions/:id/confirm-receipt
+Body:
+json{
+  "rating": 5,
+  "comment": "Excellent vendeur, transfert rapide"
+}
+Réponse succès:
+json{
+  "success": true,
+  "message": "Réception confirmée avec succès",
+  "fundsReleased": true,
+  "transaction": {
+    "id": 42,
+    "status": "completed",
+    "fundsReleasedAt": "2024-12-12T11:00:00Z"
+  }
+}
+Actions automatiques:
+
+✅ Mise à jour statut → receipt_confirmed
+🔓 Appel releaseFundsAndCommission()
+💰 Transfert fonds vers vendeur
+📧 Notifications envoyées
+✅ Statut final → completed
+
+C. Signalement Litige (Acheteur)
+Route: POST /api/transactions/:id/report-dispute
+Body:
+json{
+  "reason": "transfert_non_effectue",
+  "description": "Le vendeur n'a pas effectué le changement de nom. Le prestataire confirme que la réservation est toujours au nom original.",
+  "evidence": ["url_screenshot_1", "url_email_prestataire"]
+}
+Motifs disponibles:
+
+reservation_invalide
+transfert_non_effectue
+informations_incorrectes
+fraude
+autre
+
+Actions automatiques:
+
+⏸ Blocage transaction → disputed
+🚨 Alerte admin immédiate
+📧 Notification vendeur
+🔒 Fonds restent séquestrés
+📝 Création entrée disputes
+
+
+💰 Fonction de Libération des Fonds
+Logique Critique
+javascriptasync function releaseFundsAndCommission(transaction, dbClient) {
+  // 1. Vérification Payment Intent
+  const paymentIntent = await stripe.paymentIntents.retrieve(
+    transaction.stripe_payment_intent_id
+  );
+  
+  // 2. Les fonds ont été transférés automatiquement lors du paiement
+  //    grâce à transfer_data.destination dans le Payment Intent
+  
+  // 3. On vérifie juste que le transfert existe
+  const transfers = await stripe.transfers.list({
+    transfer_group: transaction.stripe_transfer_group
+  });
+  
+  // 4. Mise à jour DB
+  await dbClient.query(
+    `UPDATE transactions 
+     SET statut = 'completed',
+         funds_released_at = NOW(),
+         stripe_transfer_id = $1
+     WHERE id = $2`,
+    [transfers.data[0].id, transaction.id]
+  );
+  
+  return { success: true };
+}
+Répartition des Fonds (Exemple 100€)
+PartieMontant%DestinationPrix réservation100.00€100%-Frais service5.00€5%PlateformeTotal acheteur105.00€-StripeCommission20.00€20%PlateformeNet vendeur75.00€75%Compte Connect VendeurRevenus plateforme25.00€25%20€ + 5€
+
+🎨 Implémentation Frontend
+Intégration du Composant
+javascript// pages/transaction/[id].jsx
+import TransactionActionPanel from '@/components/TransactionActionPanel';
+
+export default function TransactionDetailPage() {
+  const [transaction, setTransaction] = useState(null);
+  const [userRole, setUserRole] = useState(null);
+  
+  useEffect(() => {
+    fetchTransaction();
+  }, []);
+  
+  const handleActionComplete = (updatedTransaction) => {
+    setTransaction(updatedTransaction);
+    // Rafraîchir les données
+    fetchTransaction();
+  };
+  
+  return (
+    <div className="page-container">
+      <TransactionActionPanel
+        transaction={transaction}
+        userRole={userRole}
+        onActionComplete={handleActionComplete}
+      />
+    </div>
+  );
+}
+États d'Interface par Rôle
+Vendeur - Statut escrowed
+┌─────────────────────────────────────────┐
+│ 🔄 Action requise            [Vendeur] │
+├─────────────────────────────────────────┤
+│ Le paiement a été reçu et sécurisé.    │
+│ Veuillez maintenant transférer la      │
+│ réservation au nom de l'acheteur.      │
+│                                         │
+│ ℹ Étapes à suivre :                     │
+│ 1. Contactez le prestataire            │
+│ 2. Demandez le changement de nom       │
+│ 3. Confirmez le transfert               │
+│                                         │
+│ [✓ J'ai transféré la réservation]      │
+└─────────────────────────────────────────┘
+Acheteur - Statut transfer_declared
+┌─────────────────────────────────────────┐
+│ ✅ Vérification requise      [Acheteur]│
+├─────────────────────────────────────────┤
+│ Le vendeur a déclaré avoir transféré   │
+│ la réservation. Veuillez vérifier.    │
+│                                         │
+│ ⚠ Important: Ne confirmez que si la    │
+│ réservation est à votre nom.           │
+│                                         │
+│ [✓ Confirmer la réception]             │
+│ [⚠ Signaler un problème]               │
+└─────────────────────────────────────────┘
+
+📊 Base de Données
+Nouvelles Tables
+1. transaction_status_history
+sql-- Traçabilité complète des changements
+CREATE TABLE transaction_status_history (
+  id SERIAL PRIMARY KEY,
+  transaction_id INTEGER NOT NULL,
+  from_status VARCHAR(30),
+  to_status VARCHAR(30),
+  changed_by INTEGER, -- NULL si système
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+2. disputes
+sql-- Gestion des litiges
+CREATE TABLE disputes (
+  id SERIAL PRIMARY KEY,
+  transaction_id INTEGER NOT NULL,
+  reported_by INTEGER NOT NULL,
+  reason VARCHAR(100),
+  description TEXT,
+  evidence JSONB,
+  statut VARCHAR(30) DEFAULT 'open',
+  resolved_by INTEGER,
+  resolution_notes TEXT,
+  resolved_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+Vues Utiles
+Transactions Bloquées
+sql-- Vendeurs n'ayant pas agi dans les 48h
+SELECT * FROM transactions_blocked_seller;
+
+-- Acheteurs n'ayant pas confirmé dans les 72h
+SELECT * FROM transactions_blocked_buyer;
+
+-- Litiges ouverts
+SELECT * FROM open_disputes_summary;
+Métriques de Performance
+sql-- Statistiques du funnel
+SELECT * FROM transaction_funnel_stats;
+
+-- Délais moyens
+SELECT 
+  AVG(hours_to_declare) as avg_hours_vendor_action,
+  AVG(hours_to_confirm) as avg_hours_buyer_action,
+  AVG(hours_to_release) as avg_hours_fund_release
+FROM transaction_dashboard
+WHERE statut = 'completed';
+
+🚨 Gestion des Litiges
+Workflow Admin
+
+Réception Alerte
+
+Email immédiat à admin@trokanda.com
+Notification in-app
+Détails complets du litige
+
+
+Investigation (24-48h)
+
+Contacter les deux parties
+Examiner les preuves
+Vérifier auprès du prestataire
+
+
+Décision
+
+sql   -- Résoudre en faveur de l'acheteur (remboursement)
+   UPDATE disputes 
+   SET statut = 'resolved_buyer',
+       refund_amount = 105.00,
+       resolution_notes = 'Transfert non effectué confirmé'
+   WHERE id = 123;
+   
+   -- Procéder au remboursement via Stripe
+   -- (endpoint admin dédié)
+
+Clôture
+
+Notification aux parties
+Archivage du dossier
+Mise à jour métriques
+
+
+
+
+⚡ Automatisations Recommandées
+1. Relances Automatiques
+javascript// Cron job quotidien
+async function sendReminderEmails() {
+  // Vendeurs inactifs > 24h
+  const blockedSellers = await db.query(
+    `SELECT * FROM transactions_blocked_seller 
+     WHERE hours_elapsed > 24 AND hours_elapsed < 48`
+  );
+  
+  for (const t of blockedSellers) {
+    await sendEmail({
+      to: t.vendeur_email,
+      template: 'reminder_declare_transfer',
+      data: { transaction: t, hoursRemaining: 48 - t.hours_elapsed }
+    });
+  }
+  
+  // Acheteurs inactifs > 48h
+  const blockedBuyers = await db.query(
+    `SELECT * FROM transactions_blocked_buyer 
+     WHERE hours_elapsed > 48 AND hours_elapsed < 72`
+  );
+  
+  for (const t of blockedBuyers) {
+    await sendEmail({
+      to: t.acheteur_email,
+      template: 'reminder_confirm_receipt',
+      data: { transaction: t, hoursRemaining: 72 - t.hours_elapsed }
+    });
+  }
+}
+2. Libération Automatique (Optionnelle)
+javascript// Si acheteur ne répond pas après 72h
+async function autoConfirmReceipt() {
+  const expiredTransactions = await db.query(
+    `SELECT * FROM transactions 
+     WHERE statut = 'transfer_declared'
+     AND transfert_declared_at < NOW() - INTERVAL '72 hours'`
+  );
+  
+  for (const t of expiredTransactions) {
+    // Confirmer automatiquement
+    await confirmReceipt({ id: t.id }, { user: { userId: t.acheteur_id }});
+    
+    // Log admin
+    await sendAdminAlert('AUTO_CONFIRM', {
+      transactionId: t.id,
+      reason: 'Délai dépassé - confirmation automatique'
+    });
+  }
+}
+
+🧪 Tests Recommandés
+Test du Workflow Complet
+javascriptdescribe('Workflow Transaction A2', () => {
+  let transaction;
+  
+  beforeEach(async () => {
+    // Créer une transaction test en statut escrowed
+    transaction = await createTestTransaction({ 
+      statut: 'escrowed' 
+    });
+  });
+  
+  test('Vendeur peut déclarer le transfert', async () => {
+    const res = await request(app)
+      .post(`/api/transactions/${transaction.id}/declare-transfert`)
+      .set('x-user-id', transaction.vendeur_id)
+      .send({ notes: 'Test' });
+      
+    expect(res.status).toBe(200);
+    expect(res.body.transaction.statut).toBe('transfer_declared');
+  });
+  
+  test('Acheteur ne peut pas déclarer le transfert', async () => {
+    const res = await request(app)
+      .post(`/api/transactions/${transaction.id}/declare-transfert`)
+      .set('x-user-id', transaction.acheteur_id);
+      
+    expect(res.status).toBe(403);
+  });
+  
+  test('Confirmation déclenche la libération des fonds', async () => {
+    // 1. Vendeur déclare
+    await request(app)
+      .post(`/api/transactions/${transaction.id}/declare-transfert`)
+      .set('x-user-id', transaction.vendeur_id);
+    
+    // 2. Acheteur confirme
+    const res = await request(app)
+      .post(`/api/transactions/${transaction.id}/confirm-receipt`)
+      .set('x-user-id', transaction.acheteur_id)
+      .send({ rating: 5 });
+    
+    expect(res.body.fundsReleased).toBe(true);
+    expect(res.body.transaction.status).toBe('completed');
+  });
+  
+  test('Litige bloque la transaction', async () => {
+    const res = await request(app)
+      .post(`/api/transactions/${transaction.id}/report-dispute`)
+      .set('x-user-id', transaction.acheteur_id)
+      .send({
+        reason: 'transfert_non_effectue',
+        description: 'Test description avec plus de 20 caractères'
+      });
+    
+    expect(res.status).toBe(200);
+    
+    // Vérifier que les fonds restent bloqués
+    const updated = await getTransaction(transaction.id);
+    expect(updated.statut).toBe('disputed');
+    expect(updated.funds_released_at).toBeNull();
+  });
+});
+
+📈 Métriques Clés à Surveiller
+KPIs Opérationnels
+
+Taux de Conversion
+
+sql   SELECT 
+     ROUND(COUNT(CASE WHEN statut = 'completed' THEN 1 END) * 100.0 / 
+           COUNT(*), 2) as taux_completion
+   FROM transactions
+   WHERE created_at > NOW() - INTERVAL '30 days';
+
+Délais Moyens
+
+Temps vendeur → déclaration: Cible < 12h
+Temps acheteur → confirmation: Cible < 24h
+Temps libération fonds: Cible < 1h
+
+
+Taux de Litiges
+
+sql   SELECT 
+     COUNT(CASE WHEN statut = 'disputed' THEN 1 END) * 100.0 / 
+     COUNT(*) as taux_litige_pct
+   FROM transactions;
+
+✅ Cible: < 2%
+⚠ Alerte: > 5%
