@@ -78,10 +78,13 @@ type TransactionDetail = {
 };
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
-  pending: { label: "En attente de validation", color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400", icon: Clock },
+  pending: { label: "En attente de paiement", color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400", icon: Clock },
+  escrowed: { label: "Paiement reçu - En attente du vendeur", color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400", icon: Shield },
+  transfer_declared: { label: "Transfert déclaré - En attente de confirmation", color: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400", icon: Package },
+  receipt_confirmed: { label: "Réception confirmée - Finalisation", color: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400", icon: CheckCircle2 },
   validated: { label: "Validé - En attente de confirmation", color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400", icon: CheckCircle2 },
   completed: { label: "Terminé", color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400", icon: CheckCircle2 },
-  dispute: { label: "Litige en cours", color: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400", icon: AlertTriangle },
+  disputed: { label: "Litige en cours", color: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400", icon: AlertTriangle },
   cancelled: { label: "Annulé", color: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400", icon: XCircle },
   refunded: { label: "Remboursé", color: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400", icon: CreditCard },
 };
@@ -114,24 +117,33 @@ export default function TransactionDetailPage() {
     enabled: !!id,
   });
 
-  const validateMutation = useMutation({
-    mutationFn: () => apiRequest("PATCH", `/api/transactions/${id}/validate`),
-    onSuccess: () => {
+  const declareTransferMutation = useMutation({
+    mutationFn: (notes: string | undefined = undefined) => apiRequest("POST", `/api/transactions/${id}/declare-transfer`, { notes }),
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/transactions", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
-      toast({ title: "Transaction validée", description: "L'acheteur peut maintenant confirmer la réception." });
+      toast({ 
+        title: "Transfert déclaré", 
+        description: data.nextAction || "L'acheteur peut maintenant confirmer la réception." 
+      });
     },
     onError: (error: any) => {
       toast({ title: "Erreur", description: error.message, variant: "destructive" });
     },
   });
 
-  const completeMutation = useMutation({
-    mutationFn: () => apiRequest("PATCH", `/api/transactions/${id}/complete`),
-    onSuccess: () => {
+  const confirmReceiptMutation = useMutation({
+    mutationFn: (data: { rating?: string; comment?: string }) => 
+      apiRequest("POST", `/api/transactions/${id}/confirm-receipt`, data),
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/transactions", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
-      toast({ title: "Transaction terminée", description: "Les fonds ont été libérés au vendeur." });
+      toast({ 
+        title: "Réception confirmée", 
+        description: data.fundsReleased 
+          ? "Les fonds ont été versés au vendeur." 
+          : "La transaction est terminée."
+      });
     },
     onError: (error: any) => {
       toast({ title: "Erreur", description: error.message, variant: "destructive" });
@@ -219,11 +231,15 @@ export default function TransactionDetailPage() {
   const sellerReceives = parseFloat(transaction.amount) - parseFloat(transaction.sellerFee) - parseFloat(transaction.platformFee);
   const buyerPaid = parseFloat(transaction.amount) + parseFloat(transaction.buyerFee);
 
+  const isPaymentComplete = ["escrowed", "transfer_declared", "receipt_confirmed", "validated", "completed"].includes(transaction.status);
+  const isTransferDeclared = ["transfer_declared", "receipt_confirmed", "validated", "completed"].includes(transaction.status);
+  const isReceiptConfirmed = ["receipt_confirmed", "completed"].includes(transaction.status);
+  
   const workflowSteps = [
-    { id: 1, label: "Paiement", completed: true },
-    { id: 2, label: "Validation vendeur", completed: ["validated", "completed"].includes(transaction.status) },
-    { id: 3, label: "Confirmation acheteur", completed: transaction.status === "completed" },
-    { id: 4, label: "Fonds libérés", completed: !!transaction.fundsReleasedAt },
+    { id: 1, label: "Paiement", completed: isPaymentComplete },
+    { id: 2, label: "Déclaration transfert", completed: isTransferDeclared },
+    { id: 3, label: "Confirmation réception", completed: isReceiptConfirmed },
+    { id: 4, label: "Fonds libérés", completed: transaction.status === "completed" },
   ];
 
   return (
@@ -399,7 +415,7 @@ export default function TransactionDetailPage() {
                 </div>
               )}
 
-              {transaction.isSeller && transaction.status === "pending" && (
+              {transaction.isSeller && (transaction.status === "pending" || transaction.status === "escrowed") && (
                 <>
                   <input
                     type="file"
@@ -427,7 +443,7 @@ export default function TransactionDetailPage() {
           </Card>
         </div>
 
-        {transaction.status === "dispute" && transaction.dispute && (
+        {transaction.status === "disputed" && transaction.dispute && (
           <Card className="border-destructive">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg text-destructive">
@@ -469,37 +485,78 @@ export default function TransactionDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {transaction.isSeller && transaction.status === "pending" && (
-              <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Confirmez que vous avez transféré le billet/réservation à l'acheteur.
-                </p>
+            {/* Seller action: Declare transfer when payment is escrowed */}
+            {transaction.isSeller && (transaction.status === "escrowed" || transaction.status === "pending") && (
+              <div className="space-y-3">
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                  <h4 className="font-medium text-primary mb-1">Action requise</h4>
+                  <p className="text-sm text-muted-foreground">
+                    Le paiement a été reçu et est en séquestre. Veuillez transférer la réservation à l'acheteur puis déclarer le transfert.
+                  </p>
+                </div>
                 <Button
-                  onClick={() => validateMutation.mutate()}
-                  disabled={validateMutation.isPending}
+                  onClick={() => declareTransferMutation.mutate(undefined)}
+                  disabled={declareTransferMutation.isPending}
                   className="w-full"
-                  data-testid="button-validate"
+                  data-testid="button-declare-transfer"
                 >
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  {validateMutation.isPending ? "Validation..." : "Valider le transfert"}
+                  <Package className="h-4 w-4 mr-2" />
+                  {declareTransferMutation.isPending ? "Déclaration..." : "Déclarer le transfert effectué"}
                 </Button>
               </div>
             )}
 
-            {!transaction.isSeller && transaction.status === "validated" && (
-              <div className="space-y-2">
+            {/* Legacy: Seller validate for old pending transactions */}
+            {transaction.isSeller && transaction.status === "validated" && (
+              <div className="text-center py-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <CheckCircle2 className="h-8 w-8 text-blue-500 mx-auto mb-2" />
+                <p className="font-medium text-blue-700 dark:text-blue-400">En attente de confirmation</p>
                 <p className="text-sm text-muted-foreground">
-                  Confirmez que vous avez bien reçu le billet/réservation.
+                  L'acheteur doit confirmer la réception de la réservation.
                 </p>
+              </div>
+            )}
+
+            {/* Seller waiting for buyer confirmation after transfer declared */}
+            {transaction.isSeller && transaction.status === "transfer_declared" && (
+              <div className="text-center py-4 bg-teal-50 dark:bg-teal-900/20 rounded-lg">
+                <Package className="h-8 w-8 text-teal-500 mx-auto mb-2" />
+                <p className="font-medium text-teal-700 dark:text-teal-400">Transfert déclaré</p>
+                <p className="text-sm text-muted-foreground">
+                  En attente de confirmation de réception par l'acheteur. Les fonds seront libérés automatiquement.
+                </p>
+              </div>
+            )}
+
+            {/* Buyer action: Confirm receipt when transfer is declared */}
+            {!transaction.isSeller && (transaction.status === "transfer_declared" || transaction.status === "validated") && (
+              <div className="space-y-3">
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                  <h4 className="font-medium text-primary mb-1">Action requise</h4>
+                  <p className="text-sm text-muted-foreground">
+                    Le vendeur a déclaré avoir effectué le transfert. Vérifiez que vous avez bien reçu la réservation puis confirmez.
+                  </p>
+                </div>
                 <Button
-                  onClick={() => completeMutation.mutate()}
-                  disabled={completeMutation.isPending}
+                  onClick={() => confirmReceiptMutation.mutate({})}
+                  disabled={confirmReceiptMutation.isPending}
                   className="w-full"
                   data-testid="button-confirm-receipt"
                 >
                   <CheckCircle2 className="h-4 w-4 mr-2" />
-                  {completeMutation.isPending ? "Confirmation..." : "Confirmer la réception"}
+                  {confirmReceiptMutation.isPending ? "Confirmation..." : "Confirmer la réception"}
                 </Button>
+              </div>
+            )}
+
+            {/* Buyer waiting state when payment is escrowed */}
+            {!transaction.isSeller && transaction.status === "escrowed" && (
+              <div className="text-center py-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <Shield className="h-8 w-8 text-blue-500 mx-auto mb-2" />
+                <p className="font-medium text-blue-700 dark:text-blue-400">Paiement sécurisé</p>
+                <p className="text-sm text-muted-foreground">
+                  Votre paiement est en séquestre. Le vendeur va transférer la réservation.
+                </p>
               </div>
             )}
 
@@ -515,7 +572,7 @@ export default function TransactionDetailPage() {
               </div>
             )}
 
-            {transaction.status !== "completed" && transaction.status !== "refunded" && transaction.status !== "dispute" && (
+            {transaction.status !== "completed" && transaction.status !== "refunded" && transaction.status !== "disputed" && (
               <Dialog open={isDisputeDialogOpen} onOpenChange={setIsDisputeDialogOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" className="w-full" data-testid="button-open-dispute">
