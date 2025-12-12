@@ -103,12 +103,22 @@ function CheckoutForm({
       setErrorMessage(error.message || "Une erreur est survenue lors du paiement");
       setIsProcessing(false);
     } else if (paymentIntent && paymentIntent.status === "succeeded") {
-      await confirmPaymentMutation.mutateAsync(paymentIntentId);
-      toast({
-        title: "Paiement réussi",
-        description: "Votre achat a été confirmé !",
-      });
-      onSuccess();
+      try {
+        await confirmPaymentMutation.mutateAsync(paymentIntentId);
+        toast({
+          title: "Paiement réussi",
+          description: "Votre achat a été confirmé !",
+        });
+        onSuccess();
+      } catch (confirmError: any) {
+        setErrorMessage(confirmError.message || "Erreur lors de la confirmation. Veuillez contacter le support.");
+        setIsProcessing(false);
+        toast({
+          title: "Erreur de confirmation",
+          description: "Le paiement a été effectué mais la confirmation a échoué. Veuillez contacter le support.",
+          variant: "destructive",
+        });
+      }
     } else {
       setIsProcessing(false);
     }
