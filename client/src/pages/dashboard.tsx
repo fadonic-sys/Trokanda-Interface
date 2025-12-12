@@ -225,7 +225,7 @@ export default function DashboardPage() {
                         isSeller: transaction.isSeller,
                         otherParty: { name: transaction.otherUser?.name || "Utilisateur" },
                       }}
-                      onViewDetails={(id) => console.log("Détails:", id)}
+                      onViewDetails={(id) => navigate(`/transaction/${id}`)}
                       onMessage={(id) => {
                         const t = transactions.find((t) => t.id === id);
                         if (t?.otherUser) {

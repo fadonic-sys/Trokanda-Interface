@@ -2,10 +2,41 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertListingSchema, insertMessageSchema } from "@shared/schema";
+import { insertListingSchema, insertMessageSchema, insertDisputeSchema } from "@shared/schema";
 import { z } from "zod";
 import { stripeService, calculateFees, COMMISSION } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+
+const uploadDir = path.join(process.cwd(), "uploads");
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const multerStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + "-" + file.originalname);
+  },
+});
+
+const upload = multer({ 
+  storage: multerStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Invalid file type. Only PDF, JPG, and PNG are allowed."));
+    }
+  }
+});
 
 export async function registerRoutes(
   httpServer: Server,
@@ -385,6 +416,38 @@ export async function registerRoutes(
   });
 
   // Transaction management routes
+  app.get("/api/transactions/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      if (transaction.buyerId !== userId && transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const listing = await storage.getListing(transaction.listingId);
+      const buyer = await storage.getUser(transaction.buyerId);
+      const seller = await storage.getUser(transaction.sellerId);
+      const dispute = await storage.getDisputeByTransaction(transaction.id);
+      
+      res.json({
+        ...transaction,
+        listing,
+        buyer,
+        seller,
+        dispute,
+        isSeller: transaction.sellerId === userId,
+      });
+    } catch (error) {
+      console.error("Error fetching transaction:", error);
+      res.status(500).json({ message: "Failed to fetch transaction" });
+    }
+  });
+
   app.patch("/api/transactions/:id/validate", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -394,12 +457,15 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Transaction not found" });
       }
       
-      // Only seller can validate (confirm they will transfer the ticket)
       if (transaction.sellerId !== userId) {
         return res.status(403).json({ message: "Not authorized" });
       }
       
-      const updated = await storage.updateTransactionStatus(req.params.id, "validated");
+      if (transaction.status !== "pending") {
+        return res.status(400).json({ message: "Transaction cannot be validated in current status" });
+      }
+      
+      const updated = await storage.updateTransactionValidation(req.params.id);
       res.json(updated);
     } catch (error) {
       console.error("Error validating transaction:", error);
@@ -416,18 +482,15 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Transaction not found" });
       }
       
-      // Only buyer can confirm completion (they received the ticket)
       if (transaction.buyerId !== userId) {
         return res.status(403).json({ message: "Not authorized" });
       }
       
       if (transaction.status !== "validated") {
-        return res.status(400).json({ message: "Transaction must be validated first" });
+        return res.status(400).json({ message: "Transaction must be validated by seller first" });
       }
       
-      const updated = await storage.updateTransactionStatus(req.params.id, "completed");
-      
-      // Mark listing as sold
+      const updated = await storage.completeTransaction(req.params.id);
       await storage.updateListingStatus(transaction.listingId, "sold");
       
       res.json(updated);
@@ -437,7 +500,8 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/transactions/:id/dispute", isAuthenticated, async (req: any, res) => {
+  // Document upload for transaction
+  app.post("/api/transactions/:id/upload-document", isAuthenticated, upload.single("document"), async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const transaction = await storage.getTransaction(req.params.id);
@@ -446,16 +510,118 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Transaction not found" });
       }
       
-      // Either party can open a dispute
+      if (transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Only seller can upload documents" });
+      }
+      
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+      
+      const documentUrl = `/api/transactions/${req.params.id}/document/${req.file.filename}`;
+      const updated = await storage.updateTransactionDocument(req.params.id, documentUrl);
+      
+      res.json({ documentUrl, transaction: updated });
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      res.status(500).json({ message: "Failed to upload document" });
+    }
+  });
+
+  // Download transaction document
+  app.get("/api/transactions/:id/document/:filename", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
       if (transaction.buyerId !== userId && transaction.sellerId !== userId) {
         return res.status(403).json({ message: "Not authorized" });
       }
       
-      const updated = await storage.updateTransactionStatus(req.params.id, "dispute");
-      res.json(updated);
+      const filePath = path.join(uploadDir, req.params.filename);
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+      
+      res.download(filePath);
     } catch (error) {
-      console.error("Error disputing transaction:", error);
-      res.status(500).json({ message: "Failed to open dispute" });
+      console.error("Error downloading document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
+  // Create dispute
+  app.post("/api/transactions/:id/dispute", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      if (transaction.buyerId !== userId && transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      if (transaction.status === "completed" || transaction.status === "refunded") {
+        return res.status(400).json({ message: "Cannot dispute a completed or refunded transaction" });
+      }
+      
+      const existingDispute = await storage.getDisputeByTransaction(transaction.id);
+      if (existingDispute) {
+        return res.status(400).json({ message: "A dispute already exists for this transaction" });
+      }
+      
+      const { reason, description } = req.body;
+      
+      const dispute = await storage.createDispute({
+        transactionId: transaction.id,
+        initiatorId: userId,
+        reason,
+        description,
+      });
+      
+      await storage.updateTransactionStatus(req.params.id, "dispute");
+      
+      res.status(201).json(dispute);
+    } catch (error) {
+      console.error("Error creating dispute:", error);
+      res.status(500).json({ message: "Failed to create dispute" });
+    }
+  });
+
+  // Get dispute for a transaction
+  app.get("/api/transactions/:id/dispute", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transaction = await storage.getTransaction(req.params.id);
+      
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+      
+      if (transaction.buyerId !== userId && transaction.sellerId !== userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const dispute = await storage.getDisputeByTransaction(transaction.id);
+      
+      if (!dispute) {
+        return res.status(404).json({ message: "No dispute found" });
+      }
+      
+      const initiator = await storage.getUser(dispute.initiatorId);
+      
+      res.json({ ...dispute, initiator });
+    } catch (error) {
+      console.error("Error fetching dispute:", error);
+      res.status(500).json({ message: "Failed to fetch dispute" });
     }
   });
 

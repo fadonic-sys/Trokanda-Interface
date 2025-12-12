@@ -13,6 +13,7 @@ import RegisterPage from "@/pages/register";
 import ListingDetailPage from "@/pages/listing-detail";
 import CheckoutPage from "@/pages/checkout";
 import CheckoutSuccessPage from "@/pages/checkout-success";
+import TransactionDetailPage from "@/pages/transaction-detail";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/listing/:id" component={ListingDetailPage} />
       <Route path="/checkout/success" component={CheckoutSuccessPage} />
       <Route path="/checkout/:listingId" component={CheckoutPage} />
+      <Route path="/transaction/:id" component={TransactionDetailPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -84,9 +84,38 @@ export const transactions = pgTable("transactions", {
   platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
   status: text("status").notNull().$type<TransactionStatus>().default("pending"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
+  transferDocumentUrl: text("transfer_document_url"),
+  validatedAt: timestamp("validated_at"),
+  fundsReleasedAt: timestamp("funds_released_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),
 });
+
+export const disputeStatuses = ["open", "under_review", "resolved_buyer", "resolved_seller", "closed"] as const;
+export type DisputeStatus = (typeof disputeStatuses)[number];
+
+export const disputes = pgTable("disputes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").notNull().references(() => transactions.id),
+  initiatorId: varchar("initiator_id").notNull().references(() => users.id),
+  reason: text("reason").notNull(),
+  description: text("description"),
+  status: text("status").notNull().$type<DisputeStatus>().default("open"),
+  resolution: text("resolution"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const insertDisputeSchema = createInsertSchema(disputes).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+  status: true,
+  resolution: true,
+});
+
+export type InsertDispute = z.infer<typeof insertDisputeSchema>;
+export type Dispute = typeof disputes.$inferSelect;
 
 export const insertTransactionSchema = createInsertSchema(transactions).omit({
   id: true,

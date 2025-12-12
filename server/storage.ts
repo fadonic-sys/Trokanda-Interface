@@ -4,8 +4,9 @@ import {
   type Transaction, type InsertTransaction,
   type Message, type InsertMessage,
   type Favorite, type InsertFavorite,
-  users, listings, transactions, messages, favorites,
-  type ListingStatus, type TransactionStatus
+  type Dispute, type InsertDispute,
+  users, listings, transactions, messages, favorites, disputes,
+  type ListingStatus, type TransactionStatus, type DisputeStatus
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-orm";
@@ -37,6 +38,15 @@ export interface IStorage {
   getTransactionsByListing(listingId: string): Promise<Transaction[]>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
   updateTransactionStatus(id: string, status: TransactionStatus): Promise<Transaction | undefined>;
+  updateTransactionDocument(id: string, documentUrl: string): Promise<Transaction | undefined>;
+  updateTransactionValidation(id: string): Promise<Transaction | undefined>;
+  completeTransaction(id: string): Promise<Transaction | undefined>;
+  
+  getDispute(id: string): Promise<Dispute | undefined>;
+  getDisputeByTransaction(transactionId: string): Promise<Dispute | undefined>;
+  getDisputesByUser(userId: string): Promise<Dispute[]>;
+  createDispute(dispute: InsertDispute): Promise<Dispute>;
+  updateDisputeStatus(id: string, status: DisputeStatus, resolution?: string): Promise<Dispute | undefined>;
   
   getMessages(userId: string, otherUserId: string, listingId?: string): Promise<Message[]>;
   getConversations(userId: string): Promise<{userId: string; lastMessage: Message}[]>;
@@ -197,6 +207,70 @@ export class DatabaseStorage implements IStorage {
     }
     const [transaction] = await db.update(transactions).set(updateData).where(eq(transactions.id, id)).returning();
     return transaction;
+  }
+
+  async updateTransactionDocument(id: string, documentUrl: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ transferDocumentUrl: documentUrl })
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  async updateTransactionValidation(id: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ 
+        status: "validated" as TransactionStatus,
+        validatedAt: new Date()
+      })
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  async completeTransaction(id: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ 
+        status: "completed" as TransactionStatus,
+        completedAt: new Date(),
+        fundsReleasedAt: new Date()
+      })
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  async getDispute(id: string): Promise<Dispute | undefined> {
+    const [dispute] = await db.select().from(disputes).where(eq(disputes.id, id));
+    return dispute;
+  }
+
+  async getDisputeByTransaction(transactionId: string): Promise<Dispute | undefined> {
+    const [dispute] = await db.select().from(disputes).where(eq(disputes.transactionId, transactionId));
+    return dispute;
+  }
+
+  async getDisputesByUser(userId: string): Promise<Dispute[]> {
+    return await db.select().from(disputes)
+      .where(eq(disputes.initiatorId, userId))
+      .orderBy(desc(disputes.createdAt));
+  }
+
+  async createDispute(insertDispute: InsertDispute): Promise<Dispute> {
+    const [dispute] = await db.insert(disputes).values(insertDispute).returning();
+    return dispute;
+  }
+
+  async updateDisputeStatus(id: string, status: DisputeStatus, resolution?: string): Promise<Dispute | undefined> {
+    const updateData: any = { status };
+    if (resolution) {
+      updateData.resolution = resolution;
+    }
+    if (status !== "open" && status !== "under_review") {
+      updateData.resolvedAt = new Date();
+    }
+    const [dispute] = await db.update(disputes).set(updateData).where(eq(disputes.id, id)).returning();
+    return dispute;
   }
 
   async getMessages(userId: string, otherUserId: string, listingId?: string): Promise<Message[]> {
