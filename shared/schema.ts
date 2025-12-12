@@ -20,6 +20,7 @@ export const users = pgTable("users", {
   avatarUrl: text("avatar_url"),
   phone: text("phone"),
   country: text("country"),
+  isAdmin: boolean("is_admin").default(false),
   stripeAccountId: text("stripe_account_id"),
   stripeAccountComplete: boolean("stripe_account_complete").default(false),
   stripeOnboardingStartedAt: timestamp("stripe_onboarding_started_at"),
@@ -33,6 +34,7 @@ export type User = typeof users.$inferSelect;
 
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
+  isAdmin: true,
   createdAt: true,
   updatedAt: true,
 });

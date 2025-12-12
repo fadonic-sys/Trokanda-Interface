@@ -900,23 +900,52 @@ export async function registerRoutes(
     }
   });
 
+  // Check admin status endpoint
+  app.get("/api/admin/check", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.json({ isAdmin: false });
+      }
+      
+      const user = await storage.getUser(userId);
+      return res.json({ isAdmin: user?.isAdmin || false });
+    } catch (error) {
+      console.error("Error checking admin status:", error);
+      return res.json({ isAdmin: false });
+    }
+  });
+
   // ============================================
   // ADMIN DISPUTE MANAGEMENT ENDPOINTS
   // ============================================
 
-  // Admin middleware - check for admin role (for now, any authenticated user can be admin for development)
-  // In production, this should check for an admin role/flag
-  const isAdmin = (req: any, res: any, next: any) => {
+  // Admin middleware - check for admin role
+  const isAdminMiddleware = async (req: any, res: any, next: any) => {
     if (!req.isAuthenticated || !req.isAuthenticated()) {
       return res.status(401).json({ message: "Non authentifié" });
     }
-    // TODO: Add proper admin role check in production
-    // For now, allow any authenticated user to access admin features
-    next();
+    
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Utilisateur non identifié" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user || !user.isAdmin) {
+        return res.status(403).json({ message: "Accès refusé. Droits administrateur requis." });
+      }
+      
+      next();
+    } catch (error) {
+      console.error("Error checking admin status:", error);
+      return res.status(500).json({ message: "Erreur serveur" });
+    }
   };
 
   // List all disputes (ADMIN)
-  app.get("/api/admin/disputes", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.get("/api/admin/disputes", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
       const { status, page = "1", limit = "20" } = req.query;
       
@@ -971,7 +1000,7 @@ export async function registerRoutes(
   });
 
   // Get dispute statistics (ADMIN)
-  app.get("/api/admin/disputes/stats", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.get("/api/admin/disputes/stats", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
       const stats = await storage.getDisputeStats();
       res.json({
@@ -991,7 +1020,7 @@ export async function registerRoutes(
   });
 
   // Get dispute details (ADMIN)
-  app.get("/api/admin/disputes/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.get("/api/admin/disputes/:id", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
       const dispute = await storage.getDispute(req.params.id);
       
@@ -1059,7 +1088,7 @@ export async function registerRoutes(
   });
 
   // Add message to dispute (ADMIN)
-  app.post("/api/admin/disputes/:id/messages", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post("/api/admin/disputes/:id/messages", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const { message, attachments } = req.body;
@@ -1098,7 +1127,7 @@ export async function registerRoutes(
   });
 
   // Update dispute status (ADMIN)
-  app.patch("/api/admin/disputes/:id/status", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.patch("/api/admin/disputes/:id/status", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const { status, notes } = req.body;
@@ -1134,7 +1163,7 @@ export async function registerRoutes(
   });
 
   // Resolve dispute with refund (ADMIN)
-  app.post("/api/admin/disputes/:id/resolve", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post("/api/admin/disputes/:id/resolve", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const { resolution, refundType, refundAmount, resolutionNotes } = req.body;
@@ -1151,6 +1180,14 @@ export async function registerRoutes(
       const validRefundTypes = ["full", "partial", "seller_fee", "none"];
       if (!validRefundTypes.includes(refundType)) {
         return res.status(400).json({ message: "Type de remboursement invalide" });
+      }
+
+      // Validate partial refund amount
+      if (refundType === "partial") {
+        const amount = parseFloat(refundAmount);
+        if (isNaN(amount) || amount <= 0) {
+          return res.status(400).json({ message: "Montant de remboursement partiel invalide" });
+        }
       }
 
       const dispute = await storage.getDispute(req.params.id);

@@ -159,3 +159,20 @@ Core entities:
 - **Webhook Handlers**: account.updated, transfer.created, transfer.reversed events are handled
 - **Escrow Flow**: Funds are held until buyer confirms, then transferred to seller's Connect account
 - **Fee Structure**: Platform (20%) + seller (5%) + buyer (5%) = 30% total commission
+
+### December 2024 - Admin Dispute Management System
+- **Admin Authentication**: Added isAdmin field to users table with security hardening (excluded from public insert schema)
+- **Admin Disputes Page** (`/admin/disputes`): Dashboard with statistics, dispute list with filtering, and resolution workflow
+- **Dispute Statuses**: open → investigating → awaiting_info → resolved_buyer/resolved_seller/resolved_partial → closed
+- **Refund Processing**: Integrated Stripe refund API with support for full, partial, seller_fee, and no refund options
+- **Dispute Messages**: Admin can communicate with parties via dispute_messages table
+- **Resolution Workflow**: Complete audit trail with status history, transaction updates, and automatic fund handling
+- **Dashboard Integration**: Admin users see admin section in Dashboard > Settings with link to dispute management
+- **Admin API Routes**:
+  - `GET /api/admin/check` - Check if current user is admin
+  - `GET /api/admin/disputes` - List disputes with filters and pagination
+  - `GET /api/admin/disputes/stats` - Dispute statistics (open, investigating, resolved, refunds)
+  - `GET /api/admin/disputes/:id` - Full dispute details with transaction, users, messages, history
+  - `POST /api/admin/disputes/:id/messages` - Add admin message to dispute
+  - `PATCH /api/admin/disputes/:id/status` - Update dispute status
+  - `POST /api/admin/disputes/:id/resolve` - Resolve dispute with optional refund

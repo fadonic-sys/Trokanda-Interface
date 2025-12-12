@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Plane, MessageCircle, History, Settings, Heart, AlertCircle, CreditCard } from "lucide-react";
+import { Plus, Plane, MessageCircle, History, Settings, Heart, AlertCircle, CreditCard, Shield, Scale } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { SellerOnboarding } from "@/components/SellerOnboarding";
@@ -62,6 +62,11 @@ export default function DashboardPage() {
 
   const { data: favorites = [], isLoading: favoritesLoading } = useQuery<Listing[]>({
     queryKey: ["/api/favorites"],
+    enabled: isAuthenticated,
+  });
+
+  const { data: adminStatus } = useQuery<{ isAdmin: boolean }>({
+    queryKey: ["/api/admin/check"],
     enabled: isAuthenticated,
   });
 
@@ -391,6 +396,28 @@ export default function DashboardPage() {
                     </a>
                   </CardContent>
                 </Card>
+
+                {adminStatus?.isAdmin && (
+                  <Card className="border-primary/30">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Shield className="h-5 w-5 text-primary" />
+                        Administration
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <p className="text-sm text-muted-foreground">
+                        Accès aux outils d'administration de la plateforme.
+                      </p>
+                      <Link href="/admin/disputes">
+                        <Button className="gap-2" data-testid="button-admin-disputes">
+                          <Scale className="h-4 w-4" />
+                          Gestion des litiges
+                        </Button>
+                      </Link>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             </TabsContent>
           </Tabs>

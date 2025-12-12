@@ -108,13 +108,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    // Explicitly exclude isAdmin from updates to prevent privilege escalation
+    const { isAdmin, ...safeUserData } = userData;
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values({ ...safeUserData, isAdmin: false })
       .onConflictDoUpdate({
         target: users.id,
         set: {
-          ...userData,
+          ...safeUserData,
           updatedAt: new Date(),
         },
       })
