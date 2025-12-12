@@ -1347,5 +1347,417 @@ export async function registerRoutes(
     }
   });
 
+  // ==========================================
+  // LISTING DOCUMENTS ROUTES
+  // ==========================================
+
+  // Get documents for a listing
+  app.get("/api/listings/:id/documents", isAuthenticated, async (req: any, res) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      const userId = req.user.claims.sub;
+      
+      // Check access: owner or buyer with transaction
+      const transactions = await storage.getTransactionsByListing(req.params.id);
+      const isBuyer = transactions.some(t => t.buyerId === userId);
+      const isOwner = listing.sellerId === userId;
+      
+      if (!isOwner && !isBuyer) {
+        return res.status(403).json({ message: "Accès non autorisé" });
+      }
+
+      const documents = await storage.getListingDocuments(req.params.id);
+      res.json({ documents });
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Upload document for a listing
+  app.post("/api/listings/:id/documents", isAuthenticated, upload.single("document"), async (req: any, res) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      const userId = req.user.claims.sub;
+      if (listing.sellerId !== userId) {
+        return res.status(403).json({ message: "Non autorisé" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "Aucun fichier uploadé" });
+      }
+
+      const document = await storage.createListingDocument({
+        listingId: req.params.id,
+        documentType: req.body.document_type || "reservation_confirmation",
+        filename: req.file.filename,
+        originalName: req.file.originalname,
+        filePath: req.file.path,
+        fileSize: req.file.size.toString(),
+        mimeType: req.file.mimetype,
+        description: req.body.description,
+        uploadedBy: userId,
+      });
+
+      res.json({
+        success: true,
+        document,
+        message: "Document uploadé avec succès",
+      });
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Delete document
+  app.delete("/api/documents/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const document = await storage.getListingDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ message: "Document non trouvé" });
+      }
+
+      const userId = req.user.claims.sub;
+      if (document.uploadedBy !== userId) {
+        return res.status(403).json({ message: "Non autorisé" });
+      }
+
+      await storage.deleteListingDocument(req.params.id);
+      res.json({ success: true, message: "Document supprimé" });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get pending documents
+  app.get("/api/admin/documents/pending", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { limit = 50, offset = 0 } = req.query;
+      const { documents, total } = await storage.getPendingDocuments(
+        parseInt(limit as string),
+        parseInt(offset as string)
+      );
+
+      // Enrich with listing and user data
+      const enrichedDocs = await Promise.all(
+        documents.map(async (doc) => {
+          const listing = await storage.getListing(doc.listingId);
+          const uploader = await storage.getUser(doc.uploadedBy);
+          return {
+            ...doc,
+            listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination } : null,
+            uploader: uploader ? { id: uploader.id, name: uploader.name, email: uploader.email } : null,
+          };
+        })
+      );
+
+      res.json({ documents: enrichedDocs, total });
+    } catch (error) {
+      console.error("Error fetching pending documents:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Verify document
+  app.patch("/api/admin/documents/:id/verify", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { status, notes } = req.body;
+      const userId = req.user.claims.sub;
+
+      if (!["verified", "rejected"].includes(status)) {
+        return res.status(400).json({ message: "Statut invalide" });
+      }
+
+      const document = await storage.getListingDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ message: "Document non trouvé" });
+      }
+
+      const updated = await storage.verifyListingDocument(
+        req.params.id,
+        status,
+        userId,
+        notes
+      );
+
+      // Notify the uploader
+      await storage.createNotification({
+        userId: document.uploadedBy,
+        type: status === "verified" ? "document_verified" : "document_rejected",
+        title: status === "verified" ? "Document vérifié" : "Document rejeté",
+        message: status === "verified" 
+          ? "Votre document a été vérifié avec succès"
+          : `Votre document a été rejeté. ${notes || ""}`,
+        actionUrl: `/listings/${document.listingId}`,
+      });
+
+      // Audit log
+      await storage.createAuditLog({
+        adminId: userId,
+        action: "document_verified",
+        targetType: "document",
+        targetId: req.params.id,
+        details: { status, notes, listingId: document.listingId },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, document: updated });
+    } catch (error) {
+      console.error("Error verifying document:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // ==========================================
+  // REVIEWS ROUTES
+  // ==========================================
+
+  // Check if user can review a transaction
+  app.get("/api/transactions/:id/can-review", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const result = await storage.canUserReview(req.params.id, userId);
+      res.json(result);
+    } catch (error) {
+      console.error("Error checking review eligibility:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Create a review
+  app.post("/api/reviews", isAuthenticated, async (req: any, res) => {
+    try {
+      const { transactionId, rating, comment } = req.body;
+      const userId = req.user.claims.sub;
+
+      if (!transactionId || !rating) {
+        return res.status(400).json({ message: "Transaction ID et note requis" });
+      }
+
+      const ratingNum = parseInt(rating);
+      if (ratingNum < 1 || ratingNum > 5) {
+        return res.status(400).json({ message: "Note invalide (1-5)" });
+      }
+
+      // Check eligibility
+      const { canReview, reason } = await storage.canUserReview(transactionId, userId);
+      if (!canReview) {
+        return res.status(400).json({ message: reason });
+      }
+
+      const transaction = await storage.getTransaction(transactionId);
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction non trouvée" });
+      }
+
+      // Determine reviewee (the other party)
+      const revieweeId = transaction.buyerId === userId ? transaction.sellerId : transaction.buyerId;
+
+      const review = await storage.createReview({
+        transactionId,
+        reviewerId: userId,
+        revieweeId,
+        rating: rating.toString(),
+        comment,
+      });
+
+      // Notify the reviewee
+      await storage.createNotification({
+        userId: revieweeId,
+        type: "new_review",
+        title: "Nouvel avis reçu",
+        message: `Vous avez reçu un avis ${rating}/5`,
+        actionUrl: `/profile/reviews`,
+      });
+
+      res.json({ success: true, review });
+    } catch (error) {
+      console.error("Error creating review:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get reviews for a user
+  app.get("/api/users/:id/reviews", async (req, res) => {
+    try {
+      const { limit = 20, offset = 0 } = req.query;
+      const result = await storage.getUserReviews(
+        req.params.id,
+        parseInt(limit as string),
+        parseInt(offset as string)
+      );
+
+      // Enrich reviews with reviewer info
+      const enrichedReviews = await Promise.all(
+        result.reviews.map(async (review) => {
+          const reviewer = await storage.getUser(review.reviewerId);
+          const transaction = await storage.getTransaction(review.transactionId);
+          const listing = transaction ? await storage.getListing(transaction.listingId) : null;
+          return {
+            ...review,
+            reviewer: reviewer ? { id: reviewer.id, name: reviewer.name, avatarUrl: reviewer.avatarUrl } : null,
+            listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination } : null,
+          };
+        })
+      );
+
+      res.json({
+        reviews: enrichedReviews,
+        total: result.total,
+        stats: result.stats,
+      });
+    } catch (error) {
+      console.error("Error fetching user reviews:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Reply to a review
+  app.post("/api/reviews/:id/reply", isAuthenticated, async (req: any, res) => {
+    try {
+      const { reply } = req.body;
+      const userId = req.user.claims.sub;
+
+      if (!reply || reply.trim().length === 0) {
+        return res.status(400).json({ message: "Réponse vide" });
+      }
+
+      if (reply.length > 500) {
+        return res.status(400).json({ message: "Réponse trop longue (maximum 500 caractères)" });
+      }
+
+      const review = await storage.getReview(req.params.id);
+      if (!review) {
+        return res.status(404).json({ message: "Avis non trouvé" });
+      }
+
+      if (review.revieweeId !== userId) {
+        return res.status(403).json({ message: "Seul l'utilisateur évalué peut répondre" });
+      }
+
+      if (review.reply) {
+        return res.status(400).json({ message: "Réponse déjà envoyée" });
+      }
+
+      const updated = await storage.replyToReview(req.params.id, reply.trim());
+      res.json({ success: true, review: updated });
+    } catch (error) {
+      console.error("Error replying to review:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Report a review
+  app.post("/api/reviews/:id/report", isAuthenticated, async (req: any, res) => {
+    try {
+      const { reason, details } = req.body;
+      const userId = req.user.claims.sub;
+
+      if (!reason) {
+        return res.status(400).json({ message: "Raison requise" });
+      }
+
+      const review = await storage.getReview(req.params.id);
+      if (!review) {
+        return res.status(404).json({ message: "Avis non trouvé" });
+      }
+
+      const report = await storage.createReviewReport({
+        reviewId: req.params.id,
+        reportedBy: userId,
+        reason,
+        details,
+      });
+
+      res.json({
+        success: true,
+        message: "Avis signalé, notre équipe va l'examiner",
+      });
+    } catch (error) {
+      console.error("Error reporting review:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // ==========================================
+  // NOTIFICATIONS ROUTES
+  // ==========================================
+
+  // Get user notifications
+  app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { limit = 50 } = req.query;
+      const notificationsList = await storage.getUserNotifications(userId, parseInt(limit as string));
+      const unreadCount = await storage.getUnreadNotificationCount(userId);
+      res.json({ notifications: notificationsList, unreadCount });
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Mark notification as read
+  app.post("/api/notifications/:id/read", isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.markNotificationAsRead(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get unread notification count
+  app.get("/api/notifications/unread-count", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const count = await storage.getUnreadNotificationCount(userId);
+      res.json({ unreadCount: count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // ==========================================
+  // ENHANCED MESSAGING ROUTES
+  // ==========================================
+
+  // Get conversations with unread counts
+  app.get("/api/conversations/enhanced", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const conversations = await storage.getConversationsWithUnread(userId);
+      res.json({ conversations });
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get unread message count
+  app.get("/api/messages/unread-count", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const count = await storage.getUnreadMessageCount(userId);
+      res.json({ unreadCount: count });
+    } catch (error) {
+      console.error("Error fetching unread message count:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   return httpServer;
 }

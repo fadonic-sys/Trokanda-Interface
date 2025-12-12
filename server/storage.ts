@@ -8,8 +8,13 @@ import {
   type DisputeMessage, type InsertDisputeMessage,
   type TransactionStatusHistory, type InsertTransactionStatusHistory,
   type AdminAuditLog, type InsertAdminAuditLog,
+  type ListingDocument, type InsertListingDocument,
+  type Review, type InsertReview,
+  type ReviewReport, type InsertReviewReport,
+  type Notification, type InsertNotification,
   users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
-  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType
+  listingDocuments, reviews, reviewReports, notifications,
+  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-orm";
@@ -85,6 +90,36 @@ export interface IStorage {
   addFavorite(userId: string, listingId: string): Promise<Favorite>;
   removeFavorite(userId: string, listingId: string): Promise<boolean>;
   isFavorite(userId: string, listingId: string): Promise<boolean>;
+
+  // Listing Documents
+  getListingDocuments(listingId: string): Promise<ListingDocument[]>;
+  getListingDocument(id: string): Promise<ListingDocument | undefined>;
+  createListingDocument(document: InsertListingDocument): Promise<ListingDocument>;
+  deleteListingDocument(id: string): Promise<boolean>;
+  verifyListingDocument(id: string, status: DocumentStatus, verifiedBy: string, notes?: string): Promise<ListingDocument | undefined>;
+  getPendingDocuments(limit?: number, offset?: number): Promise<{ documents: ListingDocument[]; total: number }>;
+  
+  // Reviews
+  getReview(id: string): Promise<Review | undefined>;
+  getReviewByTransaction(transactionId: string, reviewerId: string): Promise<Review | undefined>;
+  getUserReviews(userId: string, limit?: number, offset?: number): Promise<{ reviews: Review[]; total: number; stats: any }>;
+  createReview(review: InsertReview): Promise<Review>;
+  replyToReview(id: string, reply: string): Promise<Review | undefined>;
+  canUserReview(transactionId: string, userId: string): Promise<{ canReview: boolean; reason?: string }>;
+  updateUserRatingStats(userId: string): Promise<void>;
+  
+  // Review Reports
+  createReviewReport(report: InsertReviewReport): Promise<ReviewReport>;
+  
+  // Notifications
+  getUserNotifications(userId: string, limit?: number): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationAsRead(id: string): Promise<void>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+  
+  // Enhanced Messaging
+  getConversationsWithUnread(userId: string): Promise<any[]>;
+  getUnreadMessageCount(userId: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -643,6 +678,263 @@ export class DatabaseStorage implements IStorage {
 
     const results = await query.orderBy(desc(adminAuditLog.createdAt));
     return filters?.limit ? results.slice(0, filters.limit) : results;
+  }
+
+  // ==========================================
+  // LISTING DOCUMENTS
+  // ==========================================
+  
+  async getListingDocuments(listingId: string): Promise<ListingDocument[]> {
+    return db.select().from(listingDocuments)
+      .where(eq(listingDocuments.listingId, listingId))
+      .orderBy(desc(listingDocuments.uploadedAt));
+  }
+
+  async getListingDocument(id: string): Promise<ListingDocument | undefined> {
+    const [doc] = await db.select().from(listingDocuments).where(eq(listingDocuments.id, id));
+    return doc;
+  }
+
+  async createListingDocument(document: InsertListingDocument): Promise<ListingDocument> {
+    const [created] = await db.insert(listingDocuments).values({
+      ...document,
+      documentType: document.documentType || "reservation_confirmation",
+    } as any).returning();
+    return created;
+  }
+
+  async deleteListingDocument(id: string): Promise<boolean> {
+    const result = await db.delete(listingDocuments).where(eq(listingDocuments.id, id));
+    return true;
+  }
+
+  async verifyListingDocument(
+    id: string, 
+    status: DocumentStatus, 
+    verifiedBy: string, 
+    notes?: string
+  ): Promise<ListingDocument | undefined> {
+    const [updated] = await db.update(listingDocuments)
+      .set({
+        status,
+        verifiedBy,
+        verifiedAt: new Date(),
+        verificationNotes: notes,
+      })
+      .where(eq(listingDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getPendingDocuments(limit = 50, offset = 0): Promise<{ documents: ListingDocument[]; total: number }> {
+    const allPending = await db.select().from(listingDocuments)
+      .where(eq(listingDocuments.status, "pending_verification"))
+      .orderBy(asc(listingDocuments.uploadedAt));
+    
+    const documents = allPending.slice(offset, offset + limit);
+    return { documents, total: allPending.length };
+  }
+
+  // ==========================================
+  // REVIEWS
+  // ==========================================
+
+  async getReview(id: string): Promise<Review | undefined> {
+    const [review] = await db.select().from(reviews).where(eq(reviews.id, id));
+    return review;
+  }
+
+  async getReviewByTransaction(transactionId: string, reviewerId: string): Promise<Review | undefined> {
+    const [review] = await db.select().from(reviews)
+      .where(and(
+        eq(reviews.transactionId, transactionId),
+        eq(reviews.reviewerId, reviewerId)
+      ));
+    return review;
+  }
+
+  async getUserReviews(userId: string, limit = 20, offset = 0): Promise<{ reviews: Review[]; total: number; stats: any }> {
+    const allReviews = await db.select().from(reviews)
+      .where(eq(reviews.revieweeId, userId))
+      .orderBy(desc(reviews.createdAt));
+    
+    const userReviews = allReviews.slice(offset, offset + limit);
+    
+    // Calculate stats
+    const ratings = allReviews.map(r => parseInt(r.rating) || 0);
+    const avgRating = ratings.length > 0 
+      ? ratings.reduce((a, b) => a + b, 0) / ratings.length 
+      : 0;
+    
+    const ratingCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    ratings.forEach(r => {
+      if (r >= 1 && r <= 5) ratingCounts[r as keyof typeof ratingCounts]++;
+    });
+
+    return {
+      reviews: userReviews,
+      total: allReviews.length,
+      stats: {
+        averageRating: parseFloat(avgRating.toFixed(2)),
+        totalReviews: allReviews.length,
+        ratingBreakdown: ratingCounts,
+      },
+    };
+  }
+
+  async createReview(review: InsertReview): Promise<Review> {
+    const [created] = await db.insert(reviews).values(review).returning();
+    // Update user rating stats
+    await this.updateUserRatingStats(review.revieweeId);
+    return created;
+  }
+
+  async replyToReview(id: string, reply: string): Promise<Review | undefined> {
+    const [updated] = await db.update(reviews)
+      .set({ reply, replyAt: new Date() })
+      .where(eq(reviews.id, id))
+      .returning();
+    return updated;
+  }
+
+  async canUserReview(transactionId: string, userId: string): Promise<{ canReview: boolean; reason?: string }> {
+    const transaction = await this.getTransaction(transactionId);
+    if (!transaction) {
+      return { canReview: false, reason: "Transaction non trouvée" };
+    }
+
+    if (transaction.status !== "completed") {
+      return { canReview: false, reason: "Transaction non finalisée" };
+    }
+
+    const isBuyer = transaction.buyerId === userId;
+    const isSeller = transaction.sellerId === userId;
+    if (!isBuyer && !isSeller) {
+      return { canReview: false, reason: "Vous ne faites pas partie de cette transaction" };
+    }
+
+    const existingReview = await this.getReviewByTransaction(transactionId, userId);
+    if (existingReview) {
+      return { canReview: false, reason: "Vous avez déjà noté cette transaction" };
+    }
+
+    return { canReview: true };
+  }
+
+  async updateUserRatingStats(userId: string): Promise<void> {
+    const { stats } = await this.getUserReviews(userId);
+    await db.update(users)
+      .set({
+        averageRating: stats.averageRating.toString(),
+        reviewCount: stats.totalReviews.toString(),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+  }
+
+  // ==========================================
+  // REVIEW REPORTS
+  // ==========================================
+
+  async createReviewReport(report: InsertReviewReport): Promise<ReviewReport> {
+    const [created] = await db.insert(reviewReports).values(report as any).returning();
+    return created;
+  }
+
+  // ==========================================
+  // NOTIFICATIONS
+  // ==========================================
+
+  async getUserNotifications(userId: string, limit = 50): Promise<Notification[]> {
+    return db.select().from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit);
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const [created] = await db.insert(notifications).values(notification as any).returning();
+    return created;
+  }
+
+  async markNotificationAsRead(id: string): Promise<void> {
+    await db.update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, id));
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const unread = await db.select().from(notifications)
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ));
+    return unread.length;
+  }
+
+  // ==========================================
+  // ENHANCED MESSAGING
+  // ==========================================
+
+  async getConversationsWithUnread(userId: string): Promise<any[]> {
+    const userMessages = await db.select().from(messages)
+      .where(or(
+        eq(messages.senderId, userId),
+        eq(messages.receiverId, userId)
+      ))
+      .orderBy(desc(messages.createdAt));
+
+    // Group by other party and listing
+    const conversationsMap = new Map<string, {
+      otherUserId: string;
+      listingId: string | null;
+      lastMessage: Message;
+      unreadCount: number;
+    }>();
+
+    for (const msg of userMessages) {
+      const otherUserId = msg.senderId === userId ? msg.receiverId : msg.senderId;
+      const key = `${otherUserId}_${msg.listingId || 'none'}`;
+      
+      if (!conversationsMap.has(key)) {
+        conversationsMap.set(key, {
+          otherUserId,
+          listingId: msg.listingId,
+          lastMessage: msg,
+          unreadCount: 0,
+        });
+      }
+      
+      // Count unread messages from other party
+      if (msg.senderId !== userId && !msg.isRead) {
+        const conv = conversationsMap.get(key)!;
+        conv.unreadCount++;
+      }
+    }
+
+    // Enrich with user and listing data
+    const result = await Promise.all(
+      Array.from(conversationsMap.values()).map(async (conv) => {
+        const otherUser = await this.getUser(conv.otherUserId);
+        const listing = conv.listingId ? await this.getListing(conv.listingId) : null;
+        return {
+          ...conv,
+          otherUser: otherUser ? { id: otherUser.id, name: otherUser.name, avatarUrl: otherUser.avatarUrl } : null,
+          listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination } : null,
+        };
+      })
+    );
+
+    return result;
+  }
+
+  async getUnreadMessageCount(userId: string): Promise<number> {
+    const unread = await db.select().from(messages)
+      .where(and(
+        eq(messages.receiverId, userId),
+        eq(messages.isRead, false)
+      ));
+    return unread.length;
   }
 }
 

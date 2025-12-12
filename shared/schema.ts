@@ -25,6 +25,8 @@ export const users = pgTable("users", {
   stripeAccountComplete: boolean("stripe_account_complete").default(false),
   stripeOnboardingStartedAt: timestamp("stripe_onboarding_started_at"),
   stripeOnboardingCompletedAt: timestamp("stripe_onboarding_completed_at"),
+  averageRating: decimal("average_rating", { precision: 3, scale: 2 }),
+  reviewCount: text("review_count").default("0"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -273,3 +275,132 @@ export const insertAdminAuditLogSchema = createInsertSchema(adminAuditLog).omit(
 
 export type InsertAdminAuditLog = z.infer<typeof insertAdminAuditLogSchema>;
 export type AdminAuditLog = typeof adminAuditLog.$inferSelect;
+
+// Document types for listing verification
+export const documentTypes = [
+  "reservation_confirmation",
+  "booking_reference",
+  "invoice",
+  "identity_proof",
+  "other"
+] as const;
+export type DocumentType = (typeof documentTypes)[number];
+
+export const documentStatuses = [
+  "pending_verification",
+  "verified",
+  "rejected"
+] as const;
+export type DocumentStatus = (typeof documentStatuses)[number];
+
+// Listing Documents for verification workflow
+export const listingDocuments = pgTable("listing_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").notNull().references(() => listings.id),
+  documentType: text("document_type").notNull().$type<DocumentType>().default("reservation_confirmation"),
+  filename: text("filename").notNull(),
+  originalName: text("original_name").notNull(),
+  filePath: text("file_path").notNull(),
+  fileSize: text("file_size"),
+  mimeType: text("mime_type"),
+  description: text("description"),
+  status: text("status").notNull().$type<DocumentStatus>().default("pending_verification"),
+  uploadedBy: varchar("uploaded_by").notNull().references(() => users.id),
+  uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: varchar("verified_by").references(() => users.id),
+  verificationNotes: text("verification_notes"),
+});
+
+export const insertListingDocumentSchema = createInsertSchema(listingDocuments).omit({
+  id: true,
+  uploadedAt: true,
+  verifiedAt: true,
+  verifiedBy: true,
+  verificationNotes: true,
+  status: true,
+});
+
+export type InsertListingDocument = z.infer<typeof insertListingDocumentSchema>;
+export type ListingDocument = typeof listingDocuments.$inferSelect;
+
+// Reviews system - separate from transaction buyerRating for full functionality
+export const reviews = pgTable("reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  transactionId: varchar("transaction_id").notNull().references(() => transactions.id),
+  reviewerId: varchar("reviewer_id").notNull().references(() => users.id),
+  revieweeId: varchar("reviewee_id").notNull().references(() => users.id),
+  rating: text("rating").notNull(), // 1-5
+  comment: text("comment"),
+  reply: text("reply"),
+  replyAt: timestamp("reply_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertReviewSchema = createInsertSchema(reviews).omit({
+  id: true,
+  createdAt: true,
+  reply: true,
+  replyAt: true,
+});
+
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+export type Review = typeof reviews.$inferSelect;
+
+// Review Reports for flagging abusive reviews
+export const reviewReportReasons = [
+  "inappropriate_content",
+  "false_information",
+  "harassment",
+  "spam",
+  "other"
+] as const;
+export type ReviewReportReason = (typeof reviewReportReasons)[number];
+
+export const reviewReports = pgTable("review_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reviewId: varchar("review_id").notNull().references(() => reviews.id),
+  reportedBy: varchar("reported_by").notNull().references(() => users.id),
+  reason: text("reason").notNull().$type<ReviewReportReason>(),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertReviewReportSchema = createInsertSchema(reviewReports).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertReviewReport = z.infer<typeof insertReviewReportSchema>;
+export type ReviewReport = typeof reviewReports.$inferSelect;
+
+// Notifications system
+export const notificationTypes = [
+  "new_message",
+  "document_verified",
+  "document_rejected",
+  "new_review",
+  "transaction_update",
+  "dispute_update"
+] as const;
+export type NotificationType = (typeof notificationTypes)[number];
+
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  type: text("type").notNull().$type<NotificationType>(),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  actionUrl: text("action_url"),
+  isRead: boolean("is_read").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  isRead: true,
+});
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
