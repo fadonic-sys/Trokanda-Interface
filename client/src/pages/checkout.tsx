@@ -308,9 +308,9 @@ export default function CheckoutPage() {
     isLoading: paymentLoading,
     error: paymentError,
   } = useQuery<PaymentIntentResponse>({
-    queryKey: ["/api/checkout/create-payment-intent", listingId],
+    queryKey: ["/api/checkout/create-connect-payment-intent", listingId],
     queryFn: async () => {
-      const response = await apiRequest("POST", "/api/checkout/create-payment-intent", {
+      const response = await apiRequest("POST", "/api/checkout/create-connect-payment-intent", {
         listingId,
       });
       if (!response.ok) {
