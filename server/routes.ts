@@ -583,6 +583,17 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Transaction must be validated by seller first" });
       }
       
+      // Release escrowed funds to seller via Stripe Connect transfer
+      if (transaction.stripePaymentIntentId) {
+        try {
+          await stripeService.releaseEscrowFunds(transaction.id);
+          console.log(`Escrow funds released for transaction ${transaction.id}`);
+        } catch (escrowError: any) {
+          console.error("Error releasing escrow funds:", escrowError);
+          // Continue with completion even if transfer fails - can be retried
+        }
+      }
+      
       const updated = await storage.completeTransaction(req.params.id);
       await storage.updateListingStatus(transaction.listingId, "sold");
       

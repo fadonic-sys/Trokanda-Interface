@@ -40,6 +40,7 @@ export interface IStorage {
   getTransactionByListing(listingId: string): Promise<Transaction | undefined>;
   getTransactionsByListing(listingId: string): Promise<Transaction[]>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
+  updateTransaction(id: string, updates: Partial<InsertTransaction>): Promise<Transaction | undefined>;
   updateTransactionStatus(id: string, status: TransactionStatus): Promise<Transaction | undefined>;
   updateTransactionDocument(id: string, documentUrl: string): Promise<Transaction | undefined>;
   updateTransactionValidation(id: string): Promise<Transaction | undefined>;
@@ -226,6 +227,11 @@ export class DatabaseStorage implements IStorage {
 
   async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
     const [transaction] = await db.insert(transactions).values(insertTransaction).returning();
+    return transaction;
+  }
+
+  async updateTransaction(id: string, updates: Partial<InsertTransaction>): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions).set(updates).where(eq(transactions.id, id)).returning();
     return transaction;
   }
 

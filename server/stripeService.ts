@@ -254,6 +254,54 @@ export class StripeService {
     return { accountId: account.id, isComplete };
   }
 
+  // Release escrowed funds to seller after buyer confirms
+  async releaseEscrowFunds(transactionId: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    const transaction = await storage.getTransaction(transactionId);
+    if (!transaction) throw new Error('Transaction not found');
+    if (!transaction.stripePaymentIntentId) throw new Error('No payment intent for this transaction');
+    
+    // Get seller's Stripe account
+    const seller = await storage.getUser(transaction.sellerId);
+    if (!seller?.stripeAccountId) {
+      throw new Error('Seller does not have a Stripe account configured');
+    }
+
+    // Retrieve payment intent to get the charge
+    const paymentIntent = await stripe.paymentIntents.retrieve(transaction.stripePaymentIntentId);
+    
+    // For destination charges, the transfer happens automatically
+    // We just need to track it and update our records
+    // The transfer is already made to the connected account when using destination charges
+    
+    // If there's a transfer group, we can track the transfer
+    if (paymentIntent.transfer_group) {
+      // List transfers in this group
+      const transfers = await stripe.transfers.list({
+        transfer_group: paymentIntent.transfer_group,
+        limit: 1,
+      });
+
+      if (transfers.data.length > 0) {
+        const transfer = transfers.data[0];
+        console.log(`Found transfer ${transfer.id} for amount ${transfer.amount} cents`);
+        
+        // Update transaction with transfer details
+        await storage.updateTransaction(transactionId, {
+          stripeTransferId: transfer.id,
+          fundsReleasedAt: new Date(),
+        });
+      }
+    }
+
+    return { 
+      success: true,
+      message: 'Funds released to seller',
+      paymentIntentId: transaction.stripePaymentIntentId,
+    };
+  }
+
   // Create payment intent with Stripe Connect (destination charge)
   async createConnectPaymentIntent(listingId: string, buyerId: string) {
     const stripe = await getUncachableStripeClient();

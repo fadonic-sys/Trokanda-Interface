@@ -33,6 +33,19 @@ export class WebhookHandlers {
           console.log('[webhook] Payment failed:', event.data.object.id);
           break;
 
+        case 'account.updated':
+          console.log('[webhook] Stripe Connect account updated:', event.data.object.id);
+          await stripeService.handleAccountUpdated(event.data.object);
+          break;
+
+        case 'transfer.created':
+          console.log('[webhook] Transfer created:', event.data.object.id);
+          break;
+
+        case 'transfer.reversed':
+          console.log('[webhook] Transfer reversed:', event.data.object.id);
+          break;
+
         default:
           console.log(`[webhook] Unhandled event type: ${event.type}`);
       }
