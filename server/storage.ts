@@ -324,7 +324,7 @@ export class DatabaseStorage implements IStorage {
     if (resolution) {
       updateData.resolution = resolution;
     }
-    if (status !== "open" && status !== "under_review") {
+    if (status !== "open" && status !== "investigating" && status !== "awaiting_info") {
       updateData.resolvedAt = new Date();
     }
     const [dispute] = await db.update(disputes).set(updateData).where(eq(disputes.id, id)).returning();

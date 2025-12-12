@@ -900,5 +900,361 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // ADMIN DISPUTE MANAGEMENT ENDPOINTS
+  // ============================================
+
+  // Admin middleware - check for admin role (for now, any authenticated user can be admin for development)
+  // In production, this should check for an admin role/flag
+  const isAdmin = (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ message: "Non authentifié" });
+    }
+    // TODO: Add proper admin role check in production
+    // For now, allow any authenticated user to access admin features
+    next();
+  };
+
+  // List all disputes (ADMIN)
+  app.get("/api/admin/disputes", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { status, page = "1", limit = "20" } = req.query;
+      
+      const { disputes, total } = await storage.getAllDisputes({
+        status: status as any,
+        page: parseInt(page as string),
+        limit: parseInt(limit as string),
+      });
+
+      // Enrich disputes with transaction and user info
+      const enrichedDisputes = await Promise.all(
+        disputes.map(async (dispute) => {
+          const transaction = await storage.getTransaction(dispute.transactionId);
+          if (!transaction) return { ...dispute, transaction: null, buyer: null, seller: null, listing: null };
+          
+          const [buyer, seller, listing] = await Promise.all([
+            storage.getUser(transaction.buyerId),
+            storage.getUser(transaction.sellerId),
+            storage.getListing(transaction.listingId),
+          ]);
+          
+          const hoursOpen = (Date.now() - new Date(dispute.createdAt).getTime()) / (1000 * 60 * 60);
+          
+          return {
+            ...dispute,
+            hoursOpen,
+            transaction: {
+              id: transaction.id,
+              amount: transaction.amount,
+              status: transaction.status,
+            },
+            buyer: buyer ? { id: buyer.id, name: buyer.name, email: buyer.email } : null,
+            seller: seller ? { id: seller.id, name: seller.name, email: seller.email } : null,
+            listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination } : null,
+          };
+        })
+      );
+
+      res.json({
+        disputes: enrichedDisputes,
+        pagination: {
+          page: parseInt(page as string),
+          limit: parseInt(limit as string),
+          total,
+          totalPages: Math.ceil(total / parseInt(limit as string)),
+        },
+      });
+    } catch (error) {
+      console.error("Error listing disputes:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get dispute statistics (ADMIN)
+  app.get("/api/admin/disputes/stats", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const stats = await storage.getDisputeStats();
+      res.json({
+        overview: {
+          open_disputes: stats.openDisputes,
+          investigating: stats.investigating,
+          resolved: stats.resolved,
+          avg_resolution_hours: stats.avgResolutionHours,
+          dispute_rate_pct: stats.disputeRatePct.toFixed(2),
+          total_refunded: stats.totalRefunded,
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching dispute stats:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get dispute details (ADMIN)
+  app.get("/api/admin/disputes/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const dispute = await storage.getDispute(req.params.id);
+      
+      if (!dispute) {
+        return res.status(404).json({ message: "Litige non trouvé" });
+      }
+
+      const transaction = await storage.getTransaction(dispute.transactionId);
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction non trouvée" });
+      }
+
+      const [buyer, seller, listing, messages, transactionHistory] = await Promise.all([
+        storage.getUser(transaction.buyerId),
+        storage.getUser(transaction.sellerId),
+        storage.getListing(transaction.listingId),
+        storage.getDisputeMessages(dispute.id),
+        storage.getTransactionStatusHistory(transaction.id),
+      ]);
+
+      const initiator = await storage.getUser(dispute.initiatorId);
+      let resolvedByUser = null;
+      if (dispute.resolvedBy) {
+        resolvedByUser = await storage.getUser(dispute.resolvedBy);
+      }
+
+      // Enrich messages with sender info
+      const enrichedMessages = await Promise.all(
+        messages.map(async (msg) => {
+          const sender = await storage.getUser(msg.senderId);
+          return {
+            ...msg,
+            senderName: sender?.name || "Inconnu",
+            senderEmail: sender?.email,
+          };
+        })
+      );
+
+      res.json({
+        dispute: {
+          ...dispute,
+          initiatorName: initiator?.name,
+          resolvedByName: resolvedByUser?.name,
+        },
+        transaction: {
+          ...transaction,
+          stripePaymentIntentId: transaction.stripePaymentIntentId,
+        },
+        buyer: buyer ? { id: buyer.id, name: buyer.name, email: buyer.email, phone: buyer.phone } : null,
+        seller: seller ? { 
+          id: seller.id, 
+          name: seller.name, 
+          email: seller.email, 
+          phone: seller.phone,
+          stripeAccountId: seller.stripeAccountId,
+        } : null,
+        listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination, travelDate: listing.travelDate, sellingPrice: listing.sellingPrice } : null,
+        messages: enrichedMessages,
+        transactionHistory,
+      });
+    } catch (error) {
+      console.error("Error fetching dispute details:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Add message to dispute (ADMIN)
+  app.post("/api/admin/disputes/:id/messages", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { message, attachments } = req.body;
+
+      if (!message || message.trim().length === 0) {
+        return res.status(400).json({ message: "Message requis" });
+      }
+
+      const dispute = await storage.getDispute(req.params.id);
+      if (!dispute) {
+        return res.status(404).json({ message: "Litige non trouvé" });
+      }
+
+      const created = await storage.createDisputeMessage({
+        disputeId: req.params.id,
+        senderId: userId,
+        message: message.trim(),
+        attachments: attachments || null,
+        isAdminMessage: true,
+      });
+
+      const sender = await storage.getUser(userId);
+
+      res.json({
+        success: true,
+        message: {
+          ...created,
+          senderName: sender?.name || "Admin",
+          senderEmail: sender?.email,
+        },
+      });
+    } catch (error) {
+      console.error("Error adding dispute message:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Update dispute status (ADMIN)
+  app.patch("/api/admin/disputes/:id/status", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { status, notes } = req.body;
+
+      const validStatuses = ["open", "investigating", "awaiting_info", "resolved_buyer", "resolved_seller", "resolved_partial", "closed"];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ message: "Statut invalide" });
+      }
+
+      const dispute = await storage.getDispute(req.params.id);
+      if (!dispute) {
+        return res.status(404).json({ message: "Litige non trouvé" });
+      }
+
+      const updated = await storage.updateDisputeStatus(req.params.id, status);
+
+      // Add a note as a message
+      await storage.createDisputeMessage({
+        disputeId: req.params.id,
+        senderId: userId,
+        message: notes || `Statut changé à: ${status}`,
+        isAdminMessage: true,
+      });
+
+      res.json({
+        success: true,
+        dispute: updated,
+      });
+    } catch (error) {
+      console.error("Error updating dispute status:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Resolve dispute with refund (ADMIN)
+  app.post("/api/admin/disputes/:id/resolve", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { resolution, refundType, refundAmount, resolutionNotes } = req.body;
+
+      if (!resolution || !refundType) {
+        return res.status(400).json({ message: "Résolution et type de remboursement requis" });
+      }
+
+      const validResolutions = ["resolved_buyer", "resolved_seller", "resolved_partial"];
+      if (!validResolutions.includes(resolution)) {
+        return res.status(400).json({ message: "Résolution invalide" });
+      }
+
+      const validRefundTypes = ["full", "partial", "seller_fee", "none"];
+      if (!validRefundTypes.includes(refundType)) {
+        return res.status(400).json({ message: "Type de remboursement invalide" });
+      }
+
+      const dispute = await storage.getDispute(req.params.id);
+      if (!dispute) {
+        return res.status(404).json({ message: "Litige non trouvé" });
+      }
+
+      const closedStatuses = ["resolved_buyer", "resolved_seller", "resolved_partial", "closed"];
+      if (closedStatuses.includes(dispute.status)) {
+        return res.status(400).json({ message: "Ce litige est déjà résolu" });
+      }
+
+      const transaction = await storage.getTransaction(dispute.transactionId);
+      if (!transaction) {
+        return res.status(404).json({ message: "Transaction non trouvée" });
+      }
+
+      let stripeRefundId: string | undefined;
+      let actualRefundAmount: string | undefined;
+
+      // Process refund if needed
+      if (refundType !== "none" && transaction.stripePaymentIntentId) {
+        try {
+          const totalAmount = parseFloat(transaction.amount);
+          
+          let refundAmountCents: number;
+          if (refundType === "full") {
+            refundAmountCents = Math.round(totalAmount * 100);
+            actualRefundAmount = totalAmount.toFixed(2);
+          } else if (refundType === "partial") {
+            refundAmountCents = Math.round(parseFloat(refundAmount) * 100);
+            actualRefundAmount = parseFloat(refundAmount).toFixed(2);
+          } else if (refundType === "seller_fee") {
+            // Refund platform fees only (25% = 20% platform + 5% seller)
+            const platformFees = parseFloat(transaction.platformFee) + parseFloat(transaction.sellerFee);
+            refundAmountCents = Math.round(platformFees * 100);
+            actualRefundAmount = platformFees.toFixed(2);
+          } else {
+            refundAmountCents = 0;
+          }
+
+          if (refundAmountCents > 0) {
+            const refund = await stripeService.createRefund(
+              transaction.stripePaymentIntentId,
+              refundAmountCents,
+              `Résolution litige #${dispute.id}`
+            );
+            stripeRefundId = refund.id;
+          }
+        } catch (refundError: any) {
+          console.error("Error processing refund:", refundError);
+          return res.status(500).json({ 
+            message: "Erreur lors du remboursement",
+            error: refundError.message 
+          });
+        }
+      }
+
+      // Update dispute
+      const updated = await storage.resolveDispute(
+        req.params.id,
+        resolution,
+        userId,
+        refundType,
+        actualRefundAmount,
+        stripeRefundId,
+        resolutionNotes
+      );
+
+      // Update transaction status
+      if (resolution === "resolved_buyer") {
+        await storage.updateTransactionStatus(transaction.id, "refunded");
+      } else if (resolution === "resolved_seller") {
+        await storage.updateTransactionStatus(transaction.id, "completed");
+      }
+
+      // Add status history
+      await storage.addStatusHistory({
+        transactionId: transaction.id,
+        fromStatus: transaction.status,
+        toStatus: resolution === "resolved_buyer" ? "refunded" : "completed",
+        changedBy: userId,
+        notes: `Litige résolu: ${resolution}. ${resolutionNotes || ''}`,
+      });
+
+      // Add resolution message
+      await storage.createDisputeMessage({
+        disputeId: req.params.id,
+        senderId: userId,
+        message: `Litige résolu: ${resolution}. ${refundType !== "none" ? `Remboursement: ${actualRefundAmount}€` : "Aucun remboursement."}${resolutionNotes ? ` Notes: ${resolutionNotes}` : ""}`,
+        isAdminMessage: true,
+      });
+
+      res.json({
+        success: true,
+        dispute: updated,
+        refundId: stripeRefundId,
+        refundAmount: actualRefundAmount,
+      });
+    } catch (error) {
+      console.error("Error resolving dispute:", error);
+      res.status(500).json({ message: "Erreur lors de la résolution" });
+    }
+  });
+
   return httpServer;
 }

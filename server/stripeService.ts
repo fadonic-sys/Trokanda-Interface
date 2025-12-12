@@ -440,6 +440,29 @@ export class StripeService {
       transferGroup,
     };
   }
+
+  // Create a refund for dispute resolution
+  async createRefund(paymentIntentId: string, amountCents: number, reason?: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    const refund = await stripe.refunds.create({
+      payment_intent: paymentIntentId,
+      amount: amountCents,
+      reason: 'requested_by_customer',
+      metadata: {
+        reason: reason || 'Dispute resolution',
+        resolvedAt: new Date().toISOString(),
+      },
+    });
+
+    return refund;
+  }
+
+  // Get refund details
+  async getRefund(refundId: string) {
+    const stripe = await getUncachableStripeClient();
+    return await stripe.refunds.retrieve(refundId);
+  }
 }
 
 export const stripeService = new StripeService();
