@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plane, Building2, Compass, MessageCircle, ChevronRight } from "lucide-react";
 
-type TransactionStatus = "pending" | "validated" | "completed" | "dispute" | "cancelled" | "refunded";
+type TransactionStatus = "pending" | "validated" | "completed" | "dispute" | "cancelled" | "refunded" | "escrowed" | "transfer_declared" | "receipt_confirmed" | "disputed";
 type ListingType = "flight" | "hotel" | "activity";
 
 interface Transaction {
@@ -27,12 +27,16 @@ interface TransactionCardProps {
   onMessage?: (id: string) => void;
 }
 
-const statusConfig = {
-  pending: { label: "En attente", color: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" },
+const statusConfig: Record<TransactionStatus, { label: string; color: string }> = {
+  pending: { label: "En attente", color: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  escrowed: { label: "Paiement reçu", color: "bg-sky-500/10 text-sky-600 dark:text-sky-400" },
+  transfer_declared: { label: "Transfert déclaré", color: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" },
+  receipt_confirmed: { label: "Réception confirmée", color: "bg-teal-500/10 text-teal-600 dark:text-teal-400" },
   validated: { label: "Validé", color: "bg-blue-500/10 text-blue-600 dark:text-blue-400" },
-  completed: { label: "Terminé", color: "bg-green-500/10 text-green-600 dark:text-green-400" },
+  completed: { label: "Terminé", color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   dispute: { label: "Litige", color: "bg-red-500/10 text-red-600 dark:text-red-400" },
-  cancelled: { label: "Annulé", color: "bg-gray-500/10 text-gray-600 dark:text-gray-400" },
+  disputed: { label: "En litige", color: "bg-red-500/10 text-red-600 dark:text-red-400" },
+  cancelled: { label: "Annulé", color: "bg-slate-500/10 text-slate-600 dark:text-slate-400" },
   refunded: { label: "Remboursé", color: "bg-orange-500/10 text-orange-600 dark:text-orange-400" },
 };
 

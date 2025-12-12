@@ -2,35 +2,46 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Menu, X, Plane, LogIn, UserPlus } from "lucide-react";
+import NotificationBell from "@/components/NotificationBell";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Menu, X, Plane, LogIn, User, LayoutDashboard, LogOut, Plus } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [location] = useLocation();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   const navLinks = [
     { href: "/", label: "Accueil" },
     { href: "/search", label: "Explorer" },
     { href: "/sell", label: "Vendre" },
-    { href: "/how-it-works", label: "Comment ça marche" },
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4">
-        <Link href="/" className="flex items-center gap-2" data-testid="link-logo">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-            <Plane className="h-5 w-5 text-primary-foreground" />
+    <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80">
+      <div className="container-page flex h-14 items-center justify-between gap-4 sm:h-16">
+        <Link href="/" className="flex items-center gap-2.5" data-testid="link-logo">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary shadow-sm sm:h-9 sm:w-9">
+            <Plane className="h-4 w-4 text-primary-foreground sm:h-5 sm:w-5" />
           </div>
-          <span className="font-serif text-xl font-bold tracking-tight">TROKANDA</span>
+          <span className="font-serif text-lg font-bold tracking-tight sm:text-xl">TROKANDA</span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-0.5 lg:flex">
           {navLinks.map((link) => (
             <Link key={link.href} href={link.href}>
               <Button
                 variant="ghost"
-                className={location === link.href ? "bg-muted" : ""}
+                size="sm"
+                className={`text-sm font-medium ${location === link.href ? "bg-muted text-foreground" : "text-muted-foreground"}`}
                 data-testid={`link-nav-${link.label.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 {link.label}
@@ -39,26 +50,79 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          {isAuthenticated && user && (
+            <>
+              <Link href="/sell" className="hidden sm:block">
+                <Button size="sm" className="gap-1.5" data-testid="button-new-listing-header">
+                  <Plus className="h-4 w-4" />
+                  <span className="hidden md:inline">Vendre</span>
+                </Button>
+              </Link>
+              <NotificationBell />
+            </>
+          )}
+          
           <ThemeToggle />
-          <div className="hidden items-center gap-2 sm:flex">
-            <Link href="/login">
-              <Button variant="ghost" data-testid="button-login">
-                <LogIn className="mr-2 h-4 w-4" />
-                Connexion
-              </Button>
-            </Link>
-            <Link href="/register">
-              <Button data-testid="button-register">
-                <UserPlus className="mr-2 h-4 w-4" />
-                S'inscrire
-              </Button>
-            </Link>
-          </div>
+          
+          {!isLoading && (
+            <>
+              {isAuthenticated ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="relative" data-testid="button-user-menu">
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage src={user?.profileImageUrl || undefined} alt={user?.name || "User"} />
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
+                          {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                        </AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <div className="px-2 py-1.5">
+                      <p className="text-sm font-medium truncate">{user?.name || "Utilisateur"}</p>
+                      <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+                    </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard" className="flex items-center gap-2 cursor-pointer">
+                        <LayoutDashboard className="h-4 w-4" />
+                        Tableau de bord
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard?tab=settings" className="flex items-center gap-2 cursor-pointer">
+                        <User className="h-4 w-4" />
+                        Profil
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <a href="/api/logout" className="flex items-center gap-2 cursor-pointer text-destructive">
+                        <LogOut className="h-4 w-4" />
+                        Déconnexion
+                      </a>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <div className="hidden items-center gap-1.5 sm:flex">
+                  <a href="/api/login">
+                    <Button variant="ghost" size="sm" data-testid="button-login">
+                      <LogIn className="mr-1.5 h-4 w-4" />
+                      Connexion
+                    </Button>
+                  </a>
+                </div>
+              )}
+            </>
+          )}
+          
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             data-testid="button-mobile-menu"
           >
@@ -68,8 +132,8 @@ export function Header() {
       </div>
 
       {isMenuOpen && (
-        <div className="border-t bg-background md:hidden">
-          <nav className="container mx-auto flex flex-col gap-1 p-4">
+        <div className="border-t bg-background lg:hidden animate-fade-in">
+          <nav className="container-page flex flex-col gap-1 py-4">
             {navLinks.map((link) => (
               <Link key={link.href} href={link.href}>
                 <Button
@@ -82,20 +146,32 @@ export function Header() {
                 </Button>
               </Link>
             ))}
-            <div className="mt-4 flex flex-col gap-2 border-t pt-4">
-              <Link href="/login">
-                <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
-                  <LogIn className="mr-2 h-4 w-4" />
-                  Connexion
-                </Button>
-              </Link>
-              <Link href="/register">
-                <Button className="w-full" onClick={() => setIsMenuOpen(false)}>
-                  <UserPlus className="mr-2 h-4 w-4" />
-                  S'inscrire
-                </Button>
-              </Link>
-            </div>
+            {!isAuthenticated && !isLoading && (
+              <div className="mt-3 flex flex-col gap-2 border-t pt-4">
+                <a href="/api/login">
+                  <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Connexion
+                  </Button>
+                </a>
+              </div>
+            )}
+            {isAuthenticated && (
+              <div className="mt-3 flex flex-col gap-2 border-t pt-4">
+                <Link href="/dashboard">
+                  <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                    <LayoutDashboard className="mr-2 h-4 w-4" />
+                    Tableau de bord
+                  </Button>
+                </Link>
+                <Link href="/sell">
+                  <Button className="w-full" onClick={() => setIsMenuOpen(false)}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Nouvelle annonce
+                  </Button>
+                </Link>
+              </div>
+            )}
           </nav>
         </div>
       )}

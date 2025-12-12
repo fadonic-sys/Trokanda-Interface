@@ -5,9 +5,10 @@
 /* ============================================
    TROKANDA DESIGN SYSTEM
    Premium Travel Marketplace
+   Version 2.0 - Brand Identity Refresh
    ============================================ */
 
-/* LIGHT MODE - Sea Teal & Warm Neutrals */
+/* LIGHT MODE - Ocean Teal & Golden Sunset */
 :root {
   /* Elevation & Interaction System */
   --button-outline: rgba(0,0,0, .10);
@@ -16,88 +17,88 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  /* Core Surfaces */
-  --background: 210 25% 98%;
-  --foreground: 210 24% 10%;
-  --border: 210 20% 88%;
+  /* Core Surfaces - Warm Ivory Base */
+  --background: 40 30% 98%;
+  --foreground: 220 20% 12%;
+  --border: 40 15% 88%;
 
-  /* Card Surfaces */
+  /* Card Surfaces - Pure White with Warmth */
   --card: 0 0% 100%;
-  --card-foreground: 210 24% 10%;
-  --card-border: 210 18% 90%;
+  --card-foreground: 220 20% 12%;
+  --card-border: 40 12% 90%;
 
-  /* Sidebar */
-  --sidebar: 210 25% 97%;
-  --sidebar-foreground: 210 24% 10%;
-  --sidebar-border: 210 18% 88%;
-  --sidebar-primary: 174 50% 40%;
+  /* Sidebar - Subtle Warm Tint */
+  --sidebar: 40 25% 97%;
+  --sidebar-foreground: 220 20% 12%;
+  --sidebar-border: 40 15% 88%;
+  --sidebar-primary: 172 55% 38%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 210 20% 93%;
-  --sidebar-accent-foreground: 210 24% 10%;
-  --sidebar-ring: 174 50% 40%;
+  --sidebar-accent: 40 20% 93%;
+  --sidebar-accent-foreground: 220 20% 12%;
+  --sidebar-ring: 172 55% 38%;
 
   /* Popover */
   --popover: 0 0% 100%;
-  --popover-foreground: 210 24% 10%;
-  --popover-border: 210 18% 88%;
+  --popover-foreground: 220 20% 12%;
+  --popover-border: 40 12% 88%;
 
-  /* Primary - Sea Teal (Premium Travel) */
-  --primary: 174 50% 40%;
+  /* Primary - Deep Ocean Teal (Trust & Premium) */
+  --primary: 172 55% 38%;
   --primary-foreground: 0 0% 100%;
 
-  /* Secondary - Slate */
-  --secondary: 210 16% 93%;
-  --secondary-foreground: 210 24% 16%;
+  /* Secondary - Warm Sand */
+  --secondary: 40 18% 93%;
+  --secondary-foreground: 220 18% 18%;
 
-  /* Muted */
-  --muted: 210 18% 95%;
-  --muted-foreground: 210 12% 45%;
+  /* Muted - Soft Neutral */
+  --muted: 40 15% 95%;
+  --muted-foreground: 220 15% 38%;
 
-  /* Accent - Warm Sunrise Orange */
-  --accent: 24 95% 53%;
+  /* Accent - Golden Sunset (Energy & CTA) */
+  --accent: 28 92% 52%;
   --accent-foreground: 0 0% 100%;
 
-  /* Semantic Colors */
-  --success: 152 69% 31%;
+  /* Semantic Colors - Refined */
+  --success: 158 64% 32%;
   --success-foreground: 0 0% 100%;
-  --warning: 32 95% 44%;
-  --warning-foreground: 0 0% 100%;
-  --destructive: 4 90% 58%;
+  --warning: 38 92% 48%;
+  --warning-foreground: 220 20% 12%;
+  --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
 
   /* Form Inputs */
-  --input: 210 18% 88%;
-  --ring: 174 50% 40%;
+  --input: 40 15% 88%;
+  --ring: 172 55% 38%;
 
-  /* Charts */
-  --chart-1: 174 50% 40%;
-  --chart-2: 197 71% 52%;
-  --chart-3: 24 95% 53%;
-  --chart-4: 280 65% 55%;
-  --chart-5: 152 69% 42%;
+  /* Charts - Harmonious Palette */
+  --chart-1: 172 55% 38%;
+  --chart-2: 199 68% 50%;
+  --chart-3: 28 92% 52%;
+  --chart-4: 262 52% 55%;
+  --chart-5: 158 64% 42%;
 
   /* Typography */
-  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-serif: 'Bebas Neue', 'Impact', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
 
-  /* Border Radius */
-  --radius: 0.75rem;
-  --radius-sm: 0.5rem;
-  --radius-lg: 1rem;
+  /* Border Radius - Refined */
+  --radius: 0.625rem;
+  --radius-sm: 0.375rem;
+  --radius-lg: 0.875rem;
   --radius-xl: 1.25rem;
 
-  /* Shadows - Premium Depth */
-  --shadow-2xs: 0 1px 2px 0 rgba(11, 23, 38, 0.04);
-  --shadow-xs: 0 1px 3px 0 rgba(11, 23, 38, 0.06);
-  --shadow-sm: 0 1px 2px -1px rgba(11, 23, 38, 0.08), 0 2px 4px 0 rgba(11, 23, 38, 0.06);
-  --shadow: 0 2px 4px -2px rgba(11, 23, 38, 0.1), 0 4px 8px -1px rgba(11, 23, 38, 0.08);
-  --shadow-md: 0 4px 6px -4px rgba(11, 23, 38, 0.1), 0 8px 16px -2px rgba(11, 23, 38, 0.08);
-  --shadow-lg: 0 8px 10px -6px rgba(11, 23, 38, 0.1), 0 16px 32px -4px rgba(11, 23, 38, 0.12);
-  --shadow-xl: 0 12px 16px -8px rgba(11, 23, 38, 0.12), 0 24px 48px -6px rgba(11, 23, 38, 0.14);
-  --shadow-2xl: 0 24px 48px -12px rgba(11, 23, 38, 0.25);
+  /* Shadows - Softer, More Natural */
+  --shadow-2xs: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+  --shadow-xs: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 2px -1px rgba(15, 23, 42, 0.06), 0 2px 4px 0 rgba(15, 23, 42, 0.04);
+  --shadow: 0 2px 4px -2px rgba(15, 23, 42, 0.08), 0 4px 8px -1px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 6px -4px rgba(15, 23, 42, 0.08), 0 8px 16px -2px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 8px 10px -6px rgba(15, 23, 42, 0.08), 0 20px 25px -5px rgba(15, 23, 42, 0.1);
+  --shadow-xl: 0 12px 16px -8px rgba(15, 23, 42, 0.1), 0 25px 50px -12px rgba(15, 23, 42, 0.15);
+  --shadow-2xl: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
 
-  /* Spacing Base */
+  /* Spacing Base (8px grid system) */
   --spacing: 0.25rem;
   --tracking-normal: 0em;
 
@@ -118,84 +119,84 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
-/* DARK MODE - Deep Ocean */
+/* DARK MODE - Deep Ocean Night */
 .dark {
   /* Elevation & Interaction System */
   --button-outline: rgba(255,255,255, .12);
   --badge-outline: rgba(255,255,255, .06);
   --opaque-button-border-intensity: 10;
-  --elevate-1: rgba(255,255,255, .05);
-  --elevate-2: rgba(255,255,255, .10);
+  --elevate-1: rgba(255,255,255, .04);
+  --elevate-2: rgba(255,255,255, .08);
 
-  /* Core Surfaces - Deep Navy */
-  --background: 215 28% 8%;
-  --foreground: 210 20% 95%;
-  --border: 215 22% 18%;
+  /* Core Surfaces - Deep Navy with Warmth */
+  --background: 220 25% 8%;
+  --foreground: 40 15% 95%;
+  --border: 220 20% 16%;
 
-  /* Card Surfaces */
-  --card: 215 26% 11%;
-  --card-foreground: 210 20% 95%;
-  --card-border: 215 22% 16%;
+  /* Card Surfaces - Elevated Dark */
+  --card: 220 22% 11%;
+  --card-foreground: 40 15% 95%;
+  --card-border: 220 18% 15%;
 
   /* Sidebar */
-  --sidebar: 215 28% 9%;
-  --sidebar-foreground: 210 20% 95%;
-  --sidebar-border: 215 22% 16%;
-  --sidebar-primary: 174 62% 50%;
-  --sidebar-primary-foreground: 210 24% 10%;
-  --sidebar-accent: 215 22% 16%;
-  --sidebar-accent-foreground: 210 20% 95%;
-  --sidebar-ring: 174 62% 50%;
+  --sidebar: 220 25% 9%;
+  --sidebar-foreground: 40 15% 95%;
+  --sidebar-border: 220 20% 15%;
+  --sidebar-primary: 172 60% 48%;
+  --sidebar-primary-foreground: 220 20% 8%;
+  --sidebar-accent: 220 18% 15%;
+  --sidebar-accent-foreground: 40 15% 95%;
+  --sidebar-ring: 172 60% 48%;
 
   /* Popover */
-  --popover: 215 26% 12%;
-  --popover-foreground: 210 20% 95%;
-  --popover-border: 215 22% 18%;
+  --popover: 220 22% 12%;
+  --popover-foreground: 40 15% 95%;
+  --popover-border: 220 18% 18%;
 
-  /* Primary - Bright Teal (Enhanced for Dark) */
-  --primary: 174 62% 50%;
-  --primary-foreground: 210 24% 10%;
+  /* Primary - Luminous Teal */
+  --primary: 172 60% 48%;
+  --primary-foreground: 220 25% 8%;
 
   /* Secondary */
-  --secondary: 215 22% 18%;
-  --secondary-foreground: 210 20% 95%;
+  --secondary: 220 18% 16%;
+  --secondary-foreground: 40 15% 95%;
 
   /* Muted */
-  --muted: 215 20% 20%;
-  --muted-foreground: 210 15% 60%;
+  --muted: 220 18% 18%;
+  --muted-foreground: 220 12% 58%;
 
-  /* Accent - Warm Orange */
-  --accent: 24 95% 58%;
+  /* Accent - Warm Sunset Glow */
+  --accent: 28 90% 55%;
   --accent-foreground: 0 0% 100%;
 
   /* Semantic Colors */
-  --success: 152 69% 42%;
+  --success: 158 60% 45%;
   --success-foreground: 0 0% 100%;
-  --warning: 32 95% 52%;
-  --warning-foreground: 0 0% 100%;
-  --destructive: 4 90% 58%;
+  --warning: 38 90% 52%;
+  --warning-foreground: 220 20% 12%;
+  --destructive: 0 70% 55%;
   --destructive-foreground: 0 0% 100%;
 
   /* Form Inputs */
-  --input: 215 22% 22%;
-  --ring: 174 62% 50%;
+  --input: 220 18% 20%;
+  --ring: 172 60% 48%;
 
   /* Charts */
-  --chart-1: 174 62% 55%;
-  --chart-2: 197 71% 60%;
-  --chart-3: 24 95% 60%;
-  --chart-4: 280 65% 62%;
-  --chart-5: 152 69% 50%;
+  --chart-1: 172 60% 52%;
+  --chart-2: 199 65% 55%;
+  --chart-3: 28 90% 58%;
+  --chart-4: 262 50% 60%;
+  --chart-5: 158 58% 48%;
 
   /* Shadows - Subtle Dark Mode */
-  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.2);
-  --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.25);
-  --shadow-sm: 0 1px 2px -1px rgba(0, 0, 0, 0.3), 0 2px 4px 0 rgba(0, 0, 0, 0.2);
-  --shadow: 0 2px 4px -2px rgba(0, 0, 0, 0.35), 0 4px 8px -1px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 4px 6px -4px rgba(0, 0, 0, 0.35), 0 8px 16px -2px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 8px 10px -6px rgba(0, 0, 0, 0.4), 0 16px 32px -4px rgba(0, 0, 0, 0.35);
-  --shadow-xl: 0 12px 16px -8px rgba(0, 0, 0, 0.45), 0 24px 48px -6px rgba(0, 0, 0, 0.4);
-  --shadow-2xl: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px -1px rgba(0, 0, 0, 0.35), 0 2px 4px 0 rgba(0, 0, 0, 0.25);
+  --shadow: 0 2px 4px -2px rgba(0, 0, 0, 0.4), 0 4px 8px -1px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -4px rgba(0, 0, 0, 0.4), 0 8px 16px -2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 8px 10px -6px rgba(0, 0, 0, 0.45), 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 12px 16px -8px rgba(0, 0, 0, 0.5), 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
 
   /* Computed Border Colors */
   --sidebar-primary-border: hsl(var(--sidebar-primary));
@@ -248,79 +249,171 @@
    COMPONENT LAYER
    ============================================ */
 @layer components {
+  /* ============================================
+     SECTION PATTERNS - Visual Hierarchy
+     ============================================ */
+  
+  /* Section with alternating background - Mobile-first responsive */
+  .section-default {
+    @apply py-10 sm:py-14 md:py-16 lg:py-20;
+  }
+  
+  .section-alt {
+    @apply py-10 sm:py-14 md:py-16 lg:py-20 bg-muted/40;
+  }
+  
+  /* Section header with consistent spacing */
+  .section-header {
+    @apply mb-8 sm:mb-10 lg:mb-12;
+  }
+  
+  .section-title {
+    @apply font-serif text-display-sm font-bold sm:text-display-md text-balance;
+  }
+  
+  .section-subtitle {
+    @apply mt-3 text-body-md text-muted-foreground max-w-2xl;
+  }
+  
+  /* Container with consistent max-width */
+  .container-page {
+    @apply container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* ============================================
+     CARD PATTERNS
+     ============================================ */
+  
   /* Premium Card Hover Effect */
   .card-hover {
-    @apply transition-all duration-300 ease-out;
+    @apply transition-all duration-200 ease-out shadow-sm;
   }
   
   .card-hover:hover {
-    @apply -translate-y-1;
-    box-shadow: var(--shadow-lg);
+    @apply -translate-y-0.5 shadow-md;
   }
+
+  /* Card with subtle border emphasis */
+  .card-premium {
+    @apply border-card-border bg-card shadow-sm;
+  }
+
+  /* ============================================
+     TEXT EFFECTS
+     ============================================ */
 
   /* Gradient Text Effect */
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(174 62% 35%) 100%);
+    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(172 45% 32%) 100%);
   }
 
   .dark .text-gradient {
-    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(174 62% 60%) 100%);
+    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(172 55% 58%) 100%);
   }
 
-  /* Hero Overlay */
+  /* ============================================
+     OVERLAY PATTERNS
+     ============================================ */
+
+  /* Hero Overlay - Improved for readability */
   .hero-overlay {
     background: linear-gradient(
       180deg,
-      rgba(11, 23, 38, 0.5) 0%,
-      rgba(11, 23, 38, 0.3) 50%,
-      rgba(11, 23, 38, 0.6) 100%
+      rgba(15, 23, 42, 0.55) 0%,
+      rgba(15, 23, 42, 0.35) 45%,
+      rgba(15, 23, 42, 0.65) 100%
     );
   }
 
-  /* Status Badges */
+  /* Image overlay for cards */
+  .image-overlay {
+    @apply bg-gradient-to-t from-black/70 via-black/20 to-transparent;
+  }
+
+  /* ============================================
+     STATUS BADGES - Semantic Colors
+     ============================================ */
   .status-pending {
-    @apply bg-amber-500/10 text-amber-600 dark:text-amber-400;
+    @apply bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400;
+  }
+  
+  .status-escrowed {
+    @apply bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400;
   }
   
   .status-validated {
-    @apply bg-blue-500/10 text-blue-600 dark:text-blue-400;
+    @apply bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400;
   }
   
   .status-completed {
-    @apply bg-emerald-500/10 text-emerald-600 dark:text-emerald-400;
+    @apply bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400;
   }
   
   .status-dispute {
-    @apply bg-red-500/10 text-red-600 dark:text-red-400;
+    @apply bg-red-500/10 text-red-700 dark:bg-red-500/15 dark:text-red-400;
   }
 
-  /* Type Badges */
+  /* ============================================
+     TYPE BADGES - Category Colors
+     ============================================ */
   .type-flight {
-    @apply bg-sky-500/10 text-sky-600 dark:text-sky-400;
+    @apply bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400;
   }
   
   .type-hotel {
-    @apply bg-violet-500/10 text-violet-600 dark:text-violet-400;
+    @apply bg-violet-500/10 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400;
   }
   
   .type-activity {
-    @apply bg-orange-500/10 text-orange-600 dark:text-orange-400;
+    @apply bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400;
   }
 
   /* Discount Badge */
   .badge-discount {
-    @apply bg-emerald-500 text-white font-semibold;
+    @apply bg-emerald-600 text-white font-semibold shadow-sm;
   }
+
+  /* ============================================
+     GLASS & SURFACE EFFECTS
+     ============================================ */
 
   /* Glass Effect */
   .glass {
-    @apply bg-white/80 dark:bg-card/80 backdrop-blur-lg;
+    @apply bg-white/85 dark:bg-card/85 backdrop-blur-xl border border-white/20 dark:border-white/10;
   }
+
+  /* Frosted glass for overlays */
+  .glass-frosted {
+    @apply bg-white/60 dark:bg-black/40 backdrop-blur-md;
+  }
+
+  /* ============================================
+     FORM ELEMENTS
+     ============================================ */
 
   /* Premium Input */
   .input-premium {
-    @apply border-border/50 bg-background/50 focus:border-primary focus:bg-background transition-colors;
+    @apply border-border/60 bg-background/60 focus:border-primary focus:bg-background transition-colors duration-150;
+  }
+
+  /* ============================================
+     LAZY LOADING & PERFORMANCE
+     ============================================ */
+  
+  /* Image lazy load placeholder */
+  .img-lazy {
+    @apply bg-muted animate-pulse;
+  }
+  
+  .img-lazy[data-loaded="true"] {
+    @apply animate-none;
+  }
+
+  /* Content visibility for performance */
+  .content-visibility-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 500px;
   }
 }
 
@@ -507,12 +600,25 @@
 }
 
 /* ============================================
-   ANIMATIONS
+   ANIMATIONS - Performance Optimized
+   Using transform & opacity only (GPU accelerated)
    ============================================ */
+
+/* Prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -523,11 +629,33 @@
 @keyframes slide-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -536,26 +664,78 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.7;
+    opacity: 0.75;
   }
 }
 
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+/* Animation Classes */
 .animate-fade-in {
-  animation: fade-in 0.3s ease-out forwards;
+  animation: fade-in 0.25s ease-out forwards;
 }
 
 .animate-slide-up {
-  animation: slide-up 0.4s ease-out forwards;
+  animation: slide-up 0.35s ease-out forwards;
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.3s ease-out forwards;
+}
+
+.animate-scale-in {
+  animation: scale-in 0.2s ease-out forwards;
 }
 
 .animate-pulse-soft {
   animation: pulse-soft 2s ease-in-out infinite;
 }
 
-/* Staggered Animation */
-.stagger-1 { animation-delay: 0.05s; }
-.stagger-2 { animation-delay: 0.1s; }
-.stagger-3 { animation-delay: 0.15s; }
-.stagger-4 { animation-delay: 0.2s; }
-.stagger-5 { animation-delay: 0.25s; }
-.stagger-6 { animation-delay: 0.3s; }
+/* Skeleton shimmer effect */
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--muted-foreground) / 0.1) 50%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* Staggered Animation - Optimized delays */
+.stagger-1 { animation-delay: 0.04s; }
+.stagger-2 { animation-delay: 0.08s; }
+.stagger-3 { animation-delay: 0.12s; }
+.stagger-4 { animation-delay: 0.16s; }
+.stagger-5 { animation-delay: 0.2s; }
+.stagger-6 { animation-delay: 0.24s; }
+
+/* Image loading animation */
+.img-loading {
+  @apply relative overflow-hidden;
+}
+
+.img-loading::before {
+  content: "";
+  @apply absolute inset-0 bg-muted;
+  animation: shimmer 1.5s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--muted-foreground) / 0.08) 50%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 200% 100%;
+}
+
+.img-loading.loaded::before {
+  display: none;
+}

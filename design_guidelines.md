@@ -16,55 +16,55 @@ TROKANDA is a premium B2C travel marketplace for reselling unused travel booking
 
 ## Color System
 
-### Primary - Sea Teal
-A sophisticated teal that evokes ocean horizons and premium travel.
+### Primary - Ocean Teal
+Deep, trustworthy teal that evokes ocean horizons and premium travel experiences.
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `primary` | `hsl(174 50% 40%)` / `#2D9A8C` | `hsl(174 62% 50%)` / `#2DD4BF` | Primary actions, links, focus states |
-| `primary-foreground` | `#FFFFFF` | `hsl(210 24% 10%)` | Text on primary backgrounds |
+| `primary` | `hsl(172 55% 38%)` | `hsl(172 60% 48%)` | Primary actions, links, focus states |
+| `primary-foreground` | `#FFFFFF` | `hsl(220 25% 8%)` | Text on primary backgrounds |
 
-### Secondary - Slate
-Neutral tones for supporting elements.
+### Secondary - Warm Sand
+Warm neutral tones for supporting elements.
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `secondary` | `hsl(210 16% 93%)` | `hsl(215 22% 18%)` | Secondary buttons, backgrounds |
-| `secondary-foreground` | `hsl(210 24% 16%)` | `hsl(210 20% 95%)` | Text on secondary backgrounds |
+| `secondary` | `hsl(40 18% 93%)` | `hsl(220 18% 16%)` | Secondary buttons, backgrounds |
+| `secondary-foreground` | `hsl(220 18% 18%)` | `hsl(40 15% 95%)` | Text on secondary backgrounds |
 
-### Accent - Sunrise Orange
+### Accent - Golden Sunset
 Warm, energetic accent for CTAs and highlights.
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `accent` | `hsl(24 95% 53%)` / `#F97316` | `hsl(24 95% 58%)` / `#FB923C` | Special CTAs, promotions, badges |
+| `accent` | `hsl(28 92% 52%)` | `hsl(28 90% 55%)` | Special CTAs, promotions, badges |
 | `accent-foreground` | `#FFFFFF` | `#FFFFFF` | Text on accent backgrounds |
 
 ### Semantic Colors
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `success` | `hsl(152 69% 31%)` | Completed states, positive feedback |
-| `warning` | `hsl(32 95% 44%)` | Pending states, cautions |
-| `destructive` | `hsl(4 90% 58%)` | Errors, delete actions, disputes |
+| Token | Light Mode | Dark Mode | Usage |
+|-------|-------|-------|-------|
+| `success` | `hsl(158 64% 32%)` | `hsl(158 60% 45%)` | Completed states, positive feedback |
+| `warning` | `hsl(38 92% 48%)` | `hsl(38 90% 52%)` | Pending states, cautions |
+| `destructive` | `hsl(0 72% 51%)` | `hsl(0 70% 55%)` | Errors, delete actions, disputes |
 
 ### Neutral Palette
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `background` | `hsl(210 25% 98%)` | `hsl(215 28% 8%)` | Page background |
-| `foreground` | `hsl(210 24% 10%)` | `hsl(210 20% 95%)` | Primary text |
-| `muted` | `hsl(210 18% 95%)` | `hsl(215 20% 20%)` | Subtle backgrounds |
-| `muted-foreground` | `hsl(210 12% 45%)` | `hsl(210 15% 60%)` | Secondary text |
-| `border` | `hsl(210 20% 88%)` | `hsl(215 22% 18%)` | Borders, dividers |
+| `background` | `hsl(40 30% 98%)` | `hsl(220 25% 8%)` | Page background (warm ivory / deep navy) |
+| `foreground` | `hsl(220 20% 12%)` | `hsl(40 15% 95%)` | Primary text |
+| `muted` | `hsl(40 15% 95%)` | `hsl(220 18% 18%)` | Subtle backgrounds |
+| `muted-foreground` | `hsl(220 10% 45%)` | `hsl(220 12% 58%)` | Secondary text |
+| `border` | `hsl(40 15% 88%)` | `hsl(220 20% 16%)` | Borders, dividers |
 
 ### Card Surfaces
 
 | Token | Light Mode | Dark Mode |
 |-------|------------|-----------|
-| `card` | `#FFFFFF` | `hsl(215 26% 11%)` |
-| `card-foreground` | `hsl(210 24% 10%)` | `hsl(210 20% 95%)` |
-| `card-border` | `hsl(210 18% 90%)` | `hsl(215 22% 16%)` |
+| `card` | `#FFFFFF` | `hsl(220 22% 11%)` |
+| `card-foreground` | `hsl(220 20% 12%)` | `hsl(40 15% 95%)` |
+| `card-border` | `hsl(40 12% 90%)` | `hsl(220 18% 15%)` |
 
 ---
 
