@@ -183,3 +183,40 @@ Core entities:
 - **Urgency Indicators**: Badges based on hours open (Critique > 72h, Urgent > 48h, Prioritaire > 24h)
 - **Admin Audit Logging**: All admin actions logged to admin_audit_log table with adminId, action, targetType, targetId, details, ipAddress, userAgent
 - **Frontend Enhancements**: Enhanced stats cards, reason breakdown display, urgency badges on dispute list
+
+### December 2024 - Document Verification, Reviews & Notifications System
+- **Listing Documents** (`listing_documents` table): Complete document upload/verification workflow for listings
+  - Document types: electronic_ticket, reservation_confirmation, receipt, identity_document, other
+  - Verification statuses: pending_verification → verified/rejected
+  - Admin verification workflow with notes and notifications
+- **Review System** (`reviews` table): Post-transaction rating system with seller/buyer reviews
+  - 1-5 star ratings with optional comments
+  - Reply functionality for reviewees
+  - User rating aggregation (averageRating, reviewCount)
+  - Review reporting system for abuse/spam
+- **Notifications** (`notifications` table): Real-time user notification system
+  - Types: new_message, document_verified, document_rejected, new_review, transaction_update, dispute_update
+  - NotificationBell component with unread count badge
+  - Mark as read functionality
+- **Enhanced Messaging**: Unread message counts and conversation enrichment
+- **Frontend Components**:
+  - DocumentUploader: File upload with type selection and verification status display
+  - ReviewList: Rating statistics with breakdown, user reviews with replies
+  - ReviewForm: Star rating input with comment field for post-transaction reviews
+  - NotificationBell: Dropdown notification panel with real-time polling
+- **New API Routes**:
+  - `GET /api/listings/:id/documents` - Get listing documents (owner/buyer access)
+  - `POST /api/listings/:id/documents` - Upload document (owner only, multipart form)
+  - `DELETE /api/documents/:id` - Delete document (owner only)
+  - `GET /api/admin/documents/pending` - List pending documents for verification
+  - `PATCH /api/admin/documents/:id/verify` - Verify/reject document with notes
+  - `GET /api/transactions/:id/can-review` - Check if user can review transaction
+  - `POST /api/reviews` - Create review for transaction
+  - `GET /api/users/:id/reviews` - Get user reviews with stats
+  - `POST /api/reviews/:id/reply` - Reply to a review
+  - `POST /api/reviews/:id/report` - Report abusive review
+  - `GET /api/notifications` - Get user notifications with unread count
+  - `POST /api/notifications/:id/read` - Mark notification as read
+  - `GET /api/notifications/unread-count` - Get unread notification count
+  - `GET /api/conversations/enhanced` - Conversations with unread counts
+  - `GET /api/messages/unread-count` - Total unread messages count
