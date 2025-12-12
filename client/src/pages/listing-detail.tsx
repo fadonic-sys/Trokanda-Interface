@@ -177,7 +177,7 @@ export default function ListingDetailPage() {
         title: "Connexion requise",
         description: "Veuillez vous connecter pour effectuer un achat",
       });
-      navigate("/api/login");
+      window.location.href = "/api/login";
       return;
     }
     navigate(`/checkout/${listing.id}`);
@@ -189,7 +189,7 @@ export default function ListingDetailPage() {
         title: "Connexion requise",
         description: "Veuillez vous connecter pour contacter le vendeur",
       });
-      navigate("/api/login");
+      window.location.href = "/api/login";
       return;
     }
     navigate(`/dashboard?tab=messages&userId=${listing.sellerId}&listingId=${listing.id}`);

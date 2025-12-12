@@ -329,9 +329,9 @@ export default function CheckoutPage() {
         title: "Connexion requise",
         description: "Veuillez vous connecter pour effectuer un achat",
       });
-      navigate("/api/login");
+      window.location.href = "/api/login";
     }
-  }, [authLoading, isAuthenticated, navigate, toast]);
+  }, [authLoading, isAuthenticated, toast]);
 
   const handleSuccess = () => {
     navigate("/checkout/success");
