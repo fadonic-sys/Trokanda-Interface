@@ -14,9 +14,12 @@ import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-o
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByStripeAccountId(stripeAccountId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  updateUserStripeAccount(userId: string, stripeAccountId: string): Promise<User | undefined>;
+  updateStripeAccountStatus(stripeAccountId: string, isComplete: boolean): Promise<User | undefined>;
   
   getListings(filters?: {
     type?: string;
@@ -92,6 +95,32 @@ export class DatabaseStorage implements IStorage {
         },
       })
       .returning();
+    return user;
+  }
+
+  async getUserByStripeAccountId(stripeAccountId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.stripeAccountId, stripeAccountId));
+    return user;
+  }
+
+  async updateUserStripeAccount(userId: string, stripeAccountId: string): Promise<User | undefined> {
+    const [user] = await db.update(users).set({
+      stripeAccountId,
+      stripeOnboardingStartedAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(users.id, userId)).returning();
+    return user;
+  }
+
+  async updateStripeAccountStatus(stripeAccountId: string, isComplete: boolean): Promise<User | undefined> {
+    const updateData: any = {
+      stripeAccountComplete: isComplete,
+      updatedAt: new Date(),
+    };
+    if (isComplete) {
+      updateData.stripeOnboardingCompletedAt = new Date();
+    }
+    const [user] = await db.update(users).set(updateData).where(eq(users.stripeAccountId, stripeAccountId)).returning();
     return user;
   }
 

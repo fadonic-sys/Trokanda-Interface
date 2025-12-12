@@ -415,6 +415,99 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // STRIPE CONNECT ENDPOINTS (Seller Onboarding)
+  // ============================================
+
+  // Create a Stripe Connect Express account for the authenticated user (seller)
+  app.post("/api/stripe/create-connect-account", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const result = await stripeService.createConnectAccount(userId, user.email || "");
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error creating Stripe Connect account:", error);
+      res.status(400).json({ message: error.message || "Failed to create Stripe account" });
+    }
+  });
+
+  // Generate onboarding link for the seller's Stripe account
+  app.post("/api/stripe/create-account-link", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeAccountId) {
+        return res.status(400).json({ message: "User does not have a Stripe account. Create one first." });
+      }
+
+      const baseUrl = process.env.REPLIT_DEPLOYMENT === "true" 
+        ? `https://${process.env.REPL_SLUG}.${process.env.REPLIT_OWNER}.repl.co`
+        : process.env.REPLIT_DEV_DOMAIN 
+          ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+          : `http://localhost:5000`;
+
+      const result = await stripeService.createAccountLink(
+        user.stripeAccountId,
+        `${baseUrl}/seller/onboarding/refresh`,
+        `${baseUrl}/seller/onboarding/complete`
+      );
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error creating account link:", error);
+      res.status(400).json({ message: error.message || "Failed to create onboarding link" });
+    }
+  });
+
+  // Check the status of a seller's Stripe account
+  app.get("/api/stripe/account-status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeAccountId) {
+        return res.json({ 
+          hasAccount: false,
+          isComplete: false,
+          message: "No Stripe account configured" 
+        });
+      }
+
+      const status = await stripeService.checkAccountStatus(user.stripeAccountId);
+      res.json({
+        hasAccount: true,
+        ...status,
+      });
+    } catch (error: any) {
+      console.error("Error checking account status:", error);
+      res.status(400).json({ message: error.message || "Failed to check account status" });
+    }
+  });
+
+  // Create payment intent with Stripe Connect (for listings with verified sellers)
+  app.post("/api/checkout/create-connect-payment-intent", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { listingId } = req.body;
+      
+      if (!listingId) {
+        return res.status(400).json({ message: "Listing ID is required" });
+      }
+
+      const result = await stripeService.createConnectPaymentIntent(listingId, userId);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error creating Connect payment intent:", error);
+      res.status(400).json({ message: error.message || "Failed to create payment" });
+    }
+  });
+
   // Transaction management routes
   app.get("/api/transactions/:id", isAuthenticated, async (req: any, res) => {
     try {

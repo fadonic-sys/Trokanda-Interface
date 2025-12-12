@@ -1,0 +1,253 @@
+-- schema.sql - Schéma PostgreSQL pour TROKANDA
+
+-- Table Users (Vendeurs et Acheteurs)
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  nom VARCHAR(100) NOT NULL,
+  prenom VARCHAR(100) NOT NULL,
+  telephone VARCHAR(20),
+  role VARCHAR(20) DEFAULT 'user', -- 'user', 'admin'
+  
+  -- Stripe Connect
+  stripe_account_id VARCHAR(100) UNIQUE,
+  stripe_account_complete BOOLEAN DEFAULT FALSE,
+  
+  -- Métadonnées
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  last_login TIMESTAMP
+);
+
+-- Index pour performances
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_stripe_account ON users(stripe_account_id);
+
+-- Table Avis (Reviews)
+CREATE TABLE avis (
+  id SERIAL PRIMARY KEY,
+  transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  evaluateur_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  evalue_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  
+  note INTEGER NOT NULL CHECK (note >= 1 AND note <= 5),
+  commentaire TEXT,
+  
+  created_at TIMESTAMP DEFAULT NOW(),
+  
+  UNIQUE(transaction_id, evaluateur_id)
+);
+
+CREATE INDEX idx_avis_evalue ON avis(evalue_id);
+CREATE INDEX idx_avis_transaction ON avis(transaction_id);
+
+-- Vue pour statistiques vendeurs
+CREATE VIEW vendeur_stats AS
+SELECT 
+  u.id as vendeur_id,
+  u.email,
+  u.nom,
+  u.prenom,
+  COUNT(DISTINCT a.id) as total_annonces,
+  COUNT(DISTINCT CASE WHEN a.statut = 'sold' THEN a.id END) as annonces_vendues,
+  COUNT(DISTINCT t.id) as total_transactions,
+  COALESCE(SUM(CASE WHEN t.statut = 'completed' THEN t.montant_vendeur END), 0) as revenus_total,
+  COALESCE(AVG(av.note), 0) as note_moyenne,
+  COUNT(av.id) as nombre_avis
+FROM users u
+LEFT JOIN annonces a ON u.id = a.vendeur_id
+LEFT JOIN transactions t ON u.id = t.vendeur_id
+LEFT JOIN avis av ON u.id = av.evalue_id
+WHERE u.stripe_account_id IS NOT NULL
+GROUP BY u.id, u.email, u.nom, u.prenom;
+
+-- Fonctions utilitaires
+
+-- Fonction pour calculer automatiquement les montants d'une transaction
+CREATE OR REPLACE FUNCTION calculer_montants_transaction(
+  p_prix_revente DECIMAL
+) RETURNS TABLE (
+  montant_total DECIMAL,
+  frais_service DECIMAL,
+  commission_plateforme DECIMAL,
+  montant_vendeur DECIMAL
+) AS $
+BEGIN
+  RETURN QUERY SELECT
+    p_prix_revente * 1.05 as montant_total,
+    p_prix_revente * 0.05 as frais_service,
+    p_prix_revente * 0.20 as commission_plateforme,
+    p_prix_revente * 0.75 as montant_vendeur;
+END;
+$ LANGUAGE plpgsql;
+
+-- Trigger pour mettre à jour updated_at automatiquement
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+
+CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_annonces_updated_at BEFORE UPDATE ON annonces
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_transactions_updated_at BEFORE UPDATE ON transactions
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Données d'exemple pour développement (à supprimer en production)
+-- INSERT INTO users (email, nom, prenom, telephone, stripe_account_complete) VALUES
+-- ('vendeur@example.com', 'Dupont', 'Jean', '+33612345678', TRUE),
+-- ('acheteur@example.com', 'Martin', 'Marie', '+33698765432', FALSE);nnonces (Réservations en revente)
+CREATE TABLE annonces (
+  id SERIAL PRIMARY KEY,
+  vendeur_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  
+  -- Détails de la réservation
+  titre VARCHAR(255) NOT NULL,
+  description TEXT,
+  type_reservation VARCHAR(50) NOT NULL, -- 'hotel', 'vol', 'train', 'activite'
+  destination VARCHAR(200) NOT NULL,
+  date_debut DATE NOT NULL,
+  date_fin DATE,
+  nombre_personnes INTEGER DEFAULT 1,
+  
+  -- Prix et finance
+  prix_original DECIMAL(10, 2) NOT NULL,
+  prix_revente DECIMAL(10, 2) NOT NULL,
+  
+  -- Documents justificatifs
+  reference_reservation VARCHAR(100),
+  documents_urls TEXT[], -- URLs des documents uploadés
+  
+  -- Statut
+  statut VARCHAR(30) DEFAULT 'active', 
+  -- Valeurs possibles: 'active', 'pending_payment', 'sold', 'cancelled', 'expired'
+  
+  -- Métadonnées
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  expires_at TIMESTAMP,
+  
+  -- Contraintes
+  CONSTRAINT prix_revente_positive CHECK (prix_revente > 0),
+  CONSTRAINT date_debut_valide CHECK (date_debut >= CURRENT_DATE)
+);
+
+-- Index pour recherches et performances
+CREATE INDEX idx_annonces_vendeur ON annonces(vendeur_id);
+CREATE INDEX idx_annonces_statut ON annonces(statut);
+CREATE INDEX idx_annonces_destination ON annonces(destination);
+CREATE INDEX idx_annonces_dates ON annonces(date_debut, date_fin);
+CREATE INDEX idx_annonces_type ON annonces(type_reservation);
+
+-- Table Transactions (CRITIQUE pour Escrow)
+CREATE TABLE transactions (
+  id SERIAL PRIMARY KEY,
+  
+  -- Relations
+  annonce_id INTEGER NOT NULL REFERENCES annonces(id) ON DELETE CASCADE,
+  acheteur_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vendeur_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  
+  -- Montants (en EUR)
+  montant_total DECIMAL(10, 2) NOT NULL, -- Prix revente + frais service
+  frais_service DECIMAL(10, 2) NOT NULL, -- 5% acheteur
+  commission_plateforme DECIMAL(10, 2) NOT NULL, -- 20% vendeur
+  montant_vendeur DECIMAL(10, 2) GENERATED ALWAYS AS 
+    (montant_total - frais_service - commission_plateforme) STORED,
+  
+  -- Stripe Escrow (CRITIQUE)
+  stripe_payment_intent_id VARCHAR(100) UNIQUE NOT NULL,
+  stripe_transfer_group VARCHAR(100) UNIQUE NOT NULL,
+  stripe_transfer_id VARCHAR(100), -- ID du transfert une fois effectué
+  
+  -- Statuts de la transaction
+  statut VARCHAR(30) DEFAULT 'pending',
+  -- Valeurs: 'pending', 'escrowed', 'completed', 'failed', 'refunded', 'disputed'
+  
+  -- Timestamps critiques pour le workflow Escrow
+  created_at TIMESTAMP DEFAULT NOW(),
+  payment_completed_at TIMESTAMP, -- Quand le paiement est séquestré
+  funds_released_at TIMESTAMP, -- Quand les fonds sont libérés au vendeur
+  validated_by INTEGER REFERENCES users(id), -- Qui a validé la libération
+  updated_at TIMESTAMP DEFAULT NOW(),
+  
+  -- Métadonnées additionnelles
+  notes TEXT,
+  
+  -- Contraintes
+  CONSTRAINT montant_positif CHECK (montant_total > 0),
+  CONSTRAINT frais_positif CHECK (frais_service >= 0),
+  CONSTRAINT commission_positive CHECK (commission_plateforme >= 0)
+);
+
+-- Index critiques pour performances
+CREATE INDEX idx_transactions_annonce ON transactions(annonce_id);
+CREATE INDEX idx_transactions_acheteur ON transactions(acheteur_id);
+CREATE INDEX idx_transactions_vendeur ON transactions(vendeur_id);
+CREATE INDEX idx_transactions_statut ON transactions(statut);
+CREATE INDEX idx_transactions_payment_intent ON transactions(stripe_payment_intent_id);
+CREATE INDEX idx_transactions_transfer_group ON transactions(stripe_transfer_group);
+CREATE INDEX idx_transactions_created ON transactions(created_at DESC);
+
+-- Table Conversations (Messages entre acheteur/vendeur)
+CREATE TABLE conversations (
+  id SERIAL PRIMARY KEY,
+  annonce_id INTEGER NOT NULL REFERENCES annonces(id) ON DELETE CASCADE,
+  acheteur_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  vendeur_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  
+  dernier_message TEXT,
+  dernier_message_at TIMESTAMP,
+  
+  created_at TIMESTAMP DEFAULT NOW(),
+  
+  UNIQUE(annonce_id, acheteur_id)
+);
+
+CREATE INDEX idx_conversations_acheteur ON conversations(acheteur_id);
+CREATE INDEX idx_conversations_vendeur ON conversations(vendeur_id);
+
+-- Table Messages
+CREATE TABLE messages (
+  id SERIAL PRIMARY KEY,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  
+  contenu TEXT NOT NULL,
+  lu BOOLEAN DEFAULT FALSE,
+  
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_messages_conversation ON messages(conversation_id);
+CREATE INDEX idx_messages_sender ON messages(sender_id);
+CREATE INDEX idx_messages_created ON messages(created_at DESC);
+
+-- Table Notifications
+CREATE TABLE notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  
+  type VARCHAR(50) NOT NULL, 
+  -- 'nouveau_message', 'paiement_recu', 'reservation_vendue', etc.
+  
+  titre VARCHAR(255) NOT NULL,
+  message TEXT NOT NULL,
+  
+  lue BOOLEAN DEFAULT FALSE,
+  action_url VARCHAR(500),
+  
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX idx_notifications_user ON notifications(user_id);
+CREATE INDEX idx_notifications_lue ON notifications(lue);
+CREATE INDEX idx_notifications_created ON notifications(created_at DESC);
+
+-- Table A

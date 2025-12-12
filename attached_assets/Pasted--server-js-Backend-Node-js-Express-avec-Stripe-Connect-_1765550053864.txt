@@ -1,0 +1,408 @@
+// server.js - Backend Node.js/Express avec Stripe Connect
+const express = require('express');
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const { Pool } = require('pg');
+const cors = require('cors');
+
+const app = express();
+app.use(express.json());
+app.use(cors());
+
+// Configuration PostgreSQL
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+// ============================================
+// CONFIGURATION STRIPE CONNECT
+// ============================================
+// Les vendeurs doivent créer un compte Stripe Express/Standard
+// via l'endpoint d'onboarding ci-dessous
+
+/**
+ * Endpoint pour créer un compte Stripe Connect pour un vendeur
+ */
+app.post('/api/stripe/create-connect-account', async (req, res) => {
+  try {
+    const { userId, email } = req.body;
+
+    const account = await stripe.accounts.create({
+      type: 'express', // ou 'standard' selon vos besoins
+      country: 'FR',
+      email: email,
+      capabilities: {
+        card_payments: { requested: true },
+        transfers: { requested: true },
+      },
+    });
+
+    // Sauvegarder l'ID du compte connecté dans votre DB
+    await pool.query(
+      'UPDATE users SET stripe_account_id = $1 WHERE id = $2',
+      [account.id, userId]
+    );
+
+    res.json({ accountId: account.id });
+  } catch (error) {
+    console.error('Erreur création compte Connect:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * Endpoint pour générer le lien d'onboarding Stripe
+ */
+app.post('/api/stripe/create-account-link', async (req, res) => {
+  try {
+    const { accountId } = req.body;
+
+    const accountLink = await stripe.accountLinks.create({
+      account: accountId,
+      refresh_url: `${process.env.FRONTEND_URL}/seller/onboarding/refresh`,
+      return_url: `${process.env.FRONTEND_URL}/seller/onboarding/complete`,
+      type: 'account_onboarding',
+    });
+
+    res.json({ url: accountLink.url });
+  } catch (error) {
+    console.error('Erreur création account link:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================
+// LOGIQUE CRITIQUE D'ESCROW
+// ============================================
+
+/**
+ * Endpoint principal pour créer un Payment Intent avec Escrow
+ * 
+ * Logique:
+ * 1. Récupère l'annonce et vérifie disponibilité
+ * 2. Récupère le compte Stripe du vendeur
+ * 3. Calcule: Prix + 5% frais service acheteur
+ * 4. Calcule la commission plateforme: 20% du prix revente
+ * 5. Crée un Payment Intent avec application_fee (commission + frais)
+ * 6. Les fonds sont automatiquement séquestrés jusqu'au transfert
+ */
+app.post('/api/create-payment-intent', async (req, res) => {
+  const client = await pool.connect();
+  
+  try {
+    const { annonceId, acheteurId } = req.body;
+
+    // Validation
+    if (!annonceId || !acheteurId) {
+      return res.status(400).json({ error: 'Paramètres manquants' });
+    }
+
+    // Récupérer l'annonce et le vendeur
+    const annonceQuery = await client.query(
+      `SELECT a.id, a.prix_revente, a.statut, a.vendeur_id, 
+              u.stripe_account_id, u.email as vendeur_email
+       FROM annonces a
+       JOIN users u ON a.vendeur_id = u.id
+       WHERE a.id = $1`,
+      [annonceId]
+    );
+
+    if (annonceQuery.rows.length === 0) {
+      return res.status(404).json({ error: 'Annonce non trouvée' });
+    }
+
+    const annonce = annonceQuery.rows[0];
+
+    // Vérifications
+    if (annonce.statut !== 'active') {
+      return res.status(400).json({ error: 'Annonce non disponible' });
+    }
+
+    if (!annonce.stripe_account_id) {
+      return res.status(400).json({ 
+        error: 'Le vendeur doit compléter son onboarding Stripe' 
+      });
+    }
+
+    // CALCULS CRITIQUES
+    const prixRevente = parseFloat(annonce.prix_revente);
+    const fraisServiceAcheteur = prixRevente * 0.05; // 5% frais acheteur
+    const commissionVendeur = prixRevente * 0.20; // 20% commission plateforme
+    const montantTotal = prixRevente + fraisServiceAcheteur;
+    
+    // Application fee = commission vendeur (20%) + frais service (5%)
+    const applicationFee = commissionVendeur + fraisServiceAcheteur;
+
+    // Conversion en centimes pour Stripe
+    const amountInCents = Math.round(montantTotal * 100);
+    const applicationFeeInCents = Math.round(applicationFee * 100);
+
+    // Générer un transfer_group unique pour tracer les fonds
+    const transferGroup = `TROKANDA_${annonceId}_${Date.now()}`;
+
+    // CRÉATION DU PAYMENT INTENT AVEC ESCROW
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: amountInCents,
+      currency: 'eur',
+      application_fee_amount: applicationFeeInCents,
+      transfer_data: {
+        destination: annonce.stripe_account_id,
+      },
+      transfer_group: transferGroup,
+      metadata: {
+        annonce_id: annonceId,
+        acheteur_id: acheteurId,
+        vendeur_id: annonce.vendeur_id,
+        prix_revente: prixRevente.toFixed(2),
+        frais_service: fraisServiceAcheteur.toFixed(2),
+        commission: commissionVendeur.toFixed(2),
+      },
+    });
+
+    // Créer l'enregistrement Transaction en DB
+    const transactionResult = await client.query(
+      `INSERT INTO transactions 
+       (annonce_id, acheteur_id, vendeur_id, montant_total, 
+        frais_service, commission_plateforme, statut, 
+        stripe_payment_intent_id, stripe_transfer_group, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+       RETURNING id`,
+      [
+        annonceId,
+        acheteurId,
+        annonce.vendeur_id,
+        montantTotal,
+        fraisServiceAcheteur,
+        commissionVendeur,
+        'pending', // Statut initial
+        paymentIntent.id,
+        transferGroup,
+      ]
+    );
+
+    const transactionId = transactionResult.rows[0].id;
+
+    // Mettre à jour l'annonce en "en attente de paiement"
+    await client.query(
+      'UPDATE annonces SET statut = $1 WHERE id = $2',
+      ['pending_payment', annonceId]
+    );
+
+    res.json({
+      clientSecret: paymentIntent.client_secret,
+      transactionId: transactionId,
+      montantTotal: montantTotal,
+      fraisService: fraisServiceAcheteur,
+      prixRevente: prixRevente,
+    });
+
+  } catch (error) {
+    console.error('Erreur création Payment Intent:', error);
+    res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ============================================
+// WEBHOOKS STRIPE
+// ============================================
+
+/**
+ * Endpoint pour gérer les webhooks Stripe
+ * CRITIQUE: Valide la signature du webhook pour la sécurité
+ */
+app.post('/api/webhooks/stripe', 
+  express.raw({ type: 'application/json' }), 
+  async (req, res) => {
+    const sig = req.headers['stripe-signature'];
+    const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    let event;
+
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);
+    } catch (err) {
+      console.error('Erreur validation webhook:', err.message);
+      return res.status(400).send(`Webhook Error: ${err.message}`);
+    }
+
+    // Traiter les événements
+    switch (event.type) {
+      case 'payment_intent.succeeded':
+        await handlePaymentSuccess(event.data.object);
+        break;
+
+      case 'payment_intent.payment_failed':
+        await handlePaymentFailed(event.data.object);
+        break;
+
+      case 'account.updated':
+        await handleAccountUpdated(event.data.object);
+        break;
+
+      default:
+        console.log(`Événement non géré: ${event.type}`);
+    }
+
+    res.json({ received: true });
+  }
+);
+
+/**
+ * Gérer le succès du paiement
+ * Met à jour le statut de la transaction et de l'annonce
+ */
+async function handlePaymentSuccess(paymentIntent) {
+  const client = await pool.connect();
+  
+  try {
+    await client.query('BEGIN');
+
+    // Mettre à jour la transaction
+    await client.query(
+      `UPDATE transactions 
+       SET statut = $1, payment_completed_at = NOW()
+       WHERE stripe_payment_intent_id = $2`,
+      ['escrowed', paymentIntent.id] // Fonds séquestrés
+    );
+
+    // Récupérer l'annonce_id depuis les metadata
+    const annonceId = paymentIntent.metadata.annonce_id;
+
+    // Mettre à jour l'annonce
+    await client.query(
+      `UPDATE annonces 
+       SET statut = $1, updated_at = NOW()
+       WHERE id = $2`,
+      ['sold', annonceId]
+    );
+
+    await client.query('COMMIT');
+    
+    console.log(`✅ Paiement réussi pour PI: ${paymentIntent.id}`);
+    
+    // TODO: Envoyer notifications email aux parties
+    
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur handlePaymentSuccess:', error);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Gérer l'échec du paiement
+ */
+async function handlePaymentFailed(paymentIntent) {
+  const client = await pool.connect();
+  
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `UPDATE transactions 
+       SET statut = $1, updated_at = NOW()
+       WHERE stripe_payment_intent_id = $2`,
+      ['failed', paymentIntent.id]
+    );
+
+    const annonceId = paymentIntent.metadata.annonce_id;
+    
+    // Remettre l'annonce en active
+    await client.query(
+      `UPDATE annonces 
+       SET statut = $1, updated_at = NOW()
+       WHERE id = $2`,
+      ['active', annonceId]
+    );
+
+    await client.query('COMMIT');
+    
+    console.log(`❌ Paiement échoué pour PI: ${paymentIntent.id}`);
+    
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Erreur handlePaymentFailed:', error);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Gérer la mise à jour du compte Connect
+ */
+async function handleAccountUpdated(account) {
+  try {
+    await pool.query(
+      `UPDATE users 
+       SET stripe_account_complete = $1, updated_at = NOW()
+       WHERE stripe_account_id = $2`,
+      [account.charges_enabled && account.details_submitted, account.id]
+    );
+    
+    console.log(`📝 Compte Stripe mis à jour: ${account.id}`);
+  } catch (error) {
+    console.error('Erreur handleAccountUpdated:', error);
+  }
+}
+
+// ============================================
+// ENDPOINT POUR LIBÉRER LES FONDS (APRÈS VALIDATION)
+// ============================================
+
+/**
+ * Libérer les fonds après validation de la réservation
+ * À appeler après que l'acheteur confirme la validité de la réservation
+ */
+app.post('/api/release-funds', async (req, res) => {
+  const client = await pool.connect();
+  
+  try {
+    const { transactionId, validatedBy } = req.body;
+
+    // Récupérer la transaction
+    const transactionQuery = await client.query(
+      `SELECT * FROM transactions WHERE id = $1 AND statut = $2`,
+      [transactionId, 'escrowed']
+    );
+
+    if (transactionQuery.rows.length === 0) {
+      return res.status(404).json({ 
+        error: 'Transaction non trouvée ou fonds déjà libérés' 
+      });
+    }
+
+    const transaction = transactionQuery.rows[0];
+
+    // Mettre à jour le statut
+    await client.query(
+      `UPDATE transactions 
+       SET statut = $1, funds_released_at = NOW(), validated_by = $2
+       WHERE id = $3`,
+      ['completed', validatedBy, transactionId]
+    );
+
+    console.log(`✅ Fonds libérés pour transaction: ${transactionId}`);
+
+    res.json({ 
+      success: true, 
+      message: 'Fonds libérés avec succès' 
+    });
+
+  } catch (error) {
+    console.error('Erreur libération fonds:', error);
+    res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ============================================
+// DÉMARRAGE SERVEUR
+// ============================================
+
+const PORT = process.env.PORT || 3001;
+app.listen(PORT, () => {
+  console.log(`🚀 Serveur TROKANDA démarré sur le port ${PORT}`);
+  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);

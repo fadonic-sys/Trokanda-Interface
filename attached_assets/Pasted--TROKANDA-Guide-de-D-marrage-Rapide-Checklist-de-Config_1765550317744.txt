@@ -1,0 +1,360 @@
+🚀 TROKANDA - Guide de Démarrage Rapide
+✅ Checklist de Configuration Complète
+Phase 1: Configuration Initiale (30 minutes)
+1.1 Compte Stripe
+
+ Créer un compte sur Stripe Dashboard
+ Activer Stripe Connect dans les paramètres
+ Récupérer les clés API (mode Test):
+
+ sk_test_... (Secret Key)
+ pk_test_... (Publishable Key)
+
+
+ Noter les clés dans un fichier sécurisé
+
+1.2 Base de Données PostgreSQL
+
+ Installer PostgreSQL localement OU
+ Créer une instance sur Supabase / Neon
+ Noter la DATABASE_URL
+ Créer la base de données: createdb trokanda_db
+ Exécuter le schéma: psql -d trokanda_db -f schema.sql
+
+1.3 Installation du Code
+bash# Backend
+mkdir trokanda-backend && cd trokanda-backend
+npm init -y
+npm install express stripe pg cors dotenv express-validator helmet compression morgan
+
+# Copier les fichiers:
+# - server.js
+# - schema.sql
+# - utils/stripeHelpers.js
+# - middleware/validation.js
+# - middleware/errorHandler.js
+
+# Créer .env et remplir les variables
+cp .env.example .env
+bash# Frontend
+npx create-next-app@latest trokanda-frontend
+cd trokanda-frontend
+npm install @stripe/stripe-js @stripe/react-stripe-js axios swr
+
+# Copier les composants:
+# - components/CheckoutSummary.jsx
+# - components/StripePaymentForm.jsx
+# - pages/checkout/[annonceId].jsx
+Phase 2: Tests Locaux (15 minutes)
+2.1 Tester la Connexion Stripe
+bashnode scripts/testStripeConnection.js
+✅ Attendu: "Tous les tests Stripe sont passés avec succès!"
+2.2 Créer des Données de Test
+bashnode scripts/createTestData.js
+✅ Attendu: Utilisateurs et annonces créés dans la DB
+2.3 Démarrer les Services
+bash# Terminal 1: Backend
+npm run dev
+
+# Terminal 2: Frontend
+cd ../trokanda-frontend
+npm run dev
+
+# Terminal 3: Stripe CLI (webhooks locaux)
+stripe listen --forward-to localhost:3001/api/webhooks/stripe
+✅ Attendu:
+
+Backend sur http://localhost:3001
+Frontend sur http://localhost:3000
+Webhooks écoutés par Stripe CLI
+
+2.4 Test Complet du Flux
+
+Ouvrir http://localhost:3000
+Naviguer vers une annonce test
+Cliquer sur "Acheter"
+Utiliser la carte test: 4242 4242 4242 4242
+Vérifier:
+
+ Payment Intent créé
+ Fonds séquestrés
+ Webhook reçu
+ Transaction en DB statut escrowed
+
+
+
+
+📊 Diagramme du Flux de Paiement
+┌─────────────┐
+│  Acheteur   │
+└──────┬──────┘
+       │
+       │ 1. Clique "Acheter"
+       ▼
+┌─────────────────────────────┐
+│  Frontend (Next.js)         │
+│  - Affiche CheckoutSummary  │
+│  - Appelle API Backend      │
+└──────────┬──────────────────┘
+           │
+           │ 2. POST /api/create-payment-intent
+           ▼
+┌────────────────────────────────────────┐
+│  Backend (Node.js/Express)             │
+│  ┌──────────────────────────────────┐  │
+│  │ 1. Récupère annonce + vendeur    │  │
+│  │ 2. Vérifie compte Stripe vendeur │  │
+│  │ 3. Calcule montants:             │  │
+│  │    - Prix: 100€                  │  │
+│  │    - Frais: 5€ (5%)              │  │
+│  │    - Commission: 20€ (20%)       │  │
+│  │    - Total: 105€                 │  │
+│  └──────────────────────────────────┘  │
+│                   │                     │
+│                   │ 3. Crée Payment Intent
+│                   ▼                     │
+│           ┌────────────────┐            │
+│           │  Stripe API    │            │
+│           │  - Séquestre   │            │
+│           │  - App Fee: 25€│            │
+│           └────────┬───────┘            │
+│                    │                    │
+│                    │ 4. Retourne client_secret
+│                    ▼                    │
+│  ┌──────────────────────────────────┐  │
+│  │ Enregistre Transaction en DB     │  │
+│  │ Statut: "pending"                │  │
+│  └──────────────────────────────────┘  │
+└────────────┬───────────────────────────┘
+             │
+             │ 5. Retourne client_secret + transaction_id
+             ▼
+┌─────────────────────────────┐
+│  Frontend                   │
+│  - Affiche StripePaymentForm│
+└──────────┬──────────────────┘
+           │
+           │ 6. Acheteur entre CB
+           ▼
+┌────────────────────────────┐
+│  Stripe Elements           │
+│  - Valide & Traite paiement│
+└──────────┬─────────────────┘
+           │
+           │ 7. payment_intent.succeeded
+           ▼
+┌────────────────────────────────────┐
+│  Webhook Endpoint                  │
+│  POST /api/webhooks/stripe         │
+│  ┌──────────────────────────────┐  │
+│  │ 1. Valide signature          │  │
+│  │ 2. Met à jour Transaction:   │  │
+│  │    statut = "escrowed"       │  │
+│  │ 3. Met à jour Annonce:       │  │
+│  │    statut = "sold"           │  │
+│  │ 4. Envoie notifications      │  │
+│  └──────────────────────────────┘  │
+└────────────────────────────────────┘
+           │
+           │ FONDS SÉQUESTRÉS ✅
+           │
+           │ 8. Validation réservation
+           ▼
+┌────────────────────────────────────┐
+│  POST /api/release-funds           │
+│  - Marque transaction "completed"  │
+│  - Stripe transfère 75€ au vendeur │
+│  - Plateforme garde 25€            │
+└────────────────────────────────────┘
+
+🔑 Variables d'Environnement Critiques
+Backend (.env)
+bash# Obligatoires pour l'Escrow
+STRIPE_SECRET_KEY=sk_test_xxxxx
+STRIPE_WEBHOOK_SECRET=whsec_xxxxx
+DATABASE_URL=postgresql://user:pass@host:5432/db
+
+# Recommandées
+NODE_ENV=development
+PORT=3001
+FRONTEND_URL=http://localhost:3000
+Frontend (.env.local)
+bashNEXT_PUBLIC_API_URL=http://localhost:3001
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_xxxxx
+
+🧪 Cartes de Test Stripe
+Numéro de CarteComportement4242 4242 4242 4242✅ Paiement réussi4000 0000 0000 9995❌ Paiement refusé (fonds insuffisants)4000 0025 0000 3155🔐 Nécessite 3D Secure4000 0000 0000 0341🔄 Nécessite capture manuelle
+Détails pour toutes les cartes:
+
+CVV: N'importe quel 3 chiffres (ex: 123)
+Date d'expiration: N'importe quelle date future (ex: 12/26)
+Code postal: N'importe quel code valide (ex: 75001)
+
+
+🚨 Dépannage Rapide
+Problème: "Webhook signature verification failed"
+Solution:
+bash# Vérifier que le secret webhook est correct
+echo $STRIPE_WEBHOOK_SECRET
+
+# Utiliser Stripe CLI pour les tests locaux
+stripe listen --forward-to localhost:3001/api/webhooks/stripe
+# Copier le nouveau secret affiché
+Problème: "Vendeur doit compléter son onboarding"
+Solution:
+
+Créer un compte Connect pour le vendeur:
+
+bashcurl -X POST http://localhost:3001/api/stripe/create-connect-account \
+  -H "Content-Type: application/json" \
+  -d '{"userId": 1, "email": "vendeur@test.com"}'
+
+Générer le lien d'onboarding
+Compléter le formulaire Stripe
+
+Problème: "Transaction non trouvée"
+Vérifier en DB:
+sqlSELECT id, statut, stripe_payment_intent_id 
+FROM transactions 
+ORDER BY created_at DESC 
+LIMIT 5;
+Problème: Payment Intent échoue silencieusement
+Activer les logs Stripe:
+javascript// Dans server.js, ajouter:
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: '2023-10-16',
+  maxNetworkRetries: 2,
+  telemetry: true,
+});
+
+📱 Déploiement sur Replit - Guide Complet
+Étape 1: Préparer le Projet
+bash# Structure recommandée pour Replit
+trokanda/
+├── server.js
+├── schema.sql
+├── package.json
+├── .replit
+├── replit.nix
+└── utils/
+    ├── stripeHelpers.js
+    └── ...
+Étape 2: Configurer Replit
+Fichier .replit
+tomlrun = "npm start"
+entrypoint = "server.js"
+
+[nix]
+channel = "stable-22_11"
+
+[deployment]
+run = ["sh", "-c", "npm start"]
+Fichier replit.nix
+nix{ pkgs }: {
+  deps = [
+    pkgs.nodejs-18_x
+    pkgs.postgresql
+  ];
+}
+Étape 3: Base de Données
+Option A: Replit Database
+javascript// Non recommandé pour PostgreSQL complexe
+Option B: Supabase (RECOMMANDÉ)
+
+Créer projet sur https://supabase.com
+Récupérer la DATABASE_URL dans Settings > Database
+Ajouter dans Secrets Replit
+Exécuter schema.sql via Supabase SQL Editor
+
+Option C: Neon.tech
+
+Créer projet sur https://neon.tech
+Copier connection string
+Même process que Supabase
+
+Étape 4: Configurer les Secrets
+Dans Replit, aller dans "Secrets" (🔒) et ajouter:
+STRIPE_SECRET_KEY = sk_test_xxxxx
+STRIPE_WEBHOOK_SECRET = whsec_xxxxx
+DATABASE_URL = postgresql://user:pass@host/db
+NODE_ENV = production
+Étape 5: Configurer les Webhooks en Production
+
+Déployer sur Replit → Noter l'URL: https://trokanda.username.repl.co
+Dans Stripe Dashboard:
+
+Aller sur "Developers" > "Webhooks"
+Cliquer "Add endpoint"
+URL: https://trokanda.username.repl.co/api/webhooks/stripe
+Événements: Sélectionner:
+
+payment_intent.succeeded
+payment_intent.payment_failed
+payment_intent.canceled
+account.updated
+
+
+Sauvegarder et copier le "Signing secret"
+Ajouter dans Secrets Replit comme STRIPE_WEBHOOK_SECRET
+
+
+Tester:
+
+bash# Envoyer un webhook test depuis Stripe Dashboard
+# Vérifier les logs Replit
+Étape 6: Vérifications Post-Déploiement
+Test 1: Health Check
+bashcurl https://trokanda.username.repl.co/health
+# Attendu: {"status": "ok"}
+Test 2: Connexion DB
+bash# Vérifier dans les logs Replit
+# Doit afficher: "✅ Database connected"
+Test 3: Stripe Connect
+bash# Créer un compte test via l'interface
+# Vérifier que l'onboarding fonctionne
+Test 4: Paiement Complet
+
+Créer une annonce test
+Effectuer un achat avec carte test
+Vérifier webhook reçu dans Stripe Dashboard
+Vérifier transaction en DB statut escrowed
+
+
+📈 Monitoring et Logs
+Logs Importants à Surveiller
+Backend
+javascript// Dans server.js, ajouter:
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
+  next();
+});
+Stripe Webhooks
+javascript// Dans webhook handler
+console.log(`📨 Webhook reçu: ${event.type}`);
+console.log(`   Payment Intent: ${paymentIntent.id}`);
+console.log(`   Montant: ${paymentIntent.amount / 100}€`);
+Transactions
+javascript// Après chaque création/mise à jour
+console.log(`💰 Transaction ${transactionId}: ${oldStatus} → ${newStatus}`);
+Métriques Clés à Tracer
+
+Taux de Conversion
+
+sql   SELECT 
+     COUNT(CASE WHEN statut = 'completed' THEN 1 END) * 100.0 / COUNT(*) as taux_completion
+   FROM transactions
+   WHERE created_at > NOW() - INTERVAL '30 days';
+
+Revenus Plateforme
+
+sql   SELECT 
+     SUM(commission_plateforme + frais_service) as revenus_total
+   FROM transactions
+   WHERE statut = 'completed'
+     AND created_at > NOW() - INTERVAL '30 days';
+
+Performance Vendeurs
+
+sql   SELECT * FROM vendeur_stats
+   ORDER BY total_transactions DESC
+   LIMIT 10;

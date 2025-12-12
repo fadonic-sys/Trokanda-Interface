@@ -1,0 +1,358 @@
+# ============================================
+# .env.example - Variables d'environnement
+# ============================================
+# Copier ce fichier en .env et remplir avec vos valeurs
+
+# Application
+NODE_ENV=development
+PORT=3001
+FRONTEND_URL=http://localhost:3000
+
+# Database PostgreSQL
+DATABASE_URL=postgresql://user:password@localhost:5432/trokanda_db
+
+# Stripe Keys (Mode Test)
+STRIPE_SECRET_KEY=sk_test_votre_cle_secrete
+STRIPE_PUBLISHABLE_KEY=pk_test_votre_cle_publique
+STRIPE_WEBHOOK_SECRET=whsec_votre_secret_webhook
+
+# Stripe Keys (Mode Production - à configurer plus tard)
+# STRIPE_SECRET_KEY=sk_live_...
+# STRIPE_PUBLISHABLE_KEY=pk_live_...
+# STRIPE_WEBHOOK_SECRET=whsec_...
+
+# Session Secret (générer une chaîne aléatoire)
+SESSION_SECRET=your-super-secret-session-key-change-this
+
+# Email (optionnel pour notifications)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-app-password
+
+# Front-end (Next.js)
+NEXT_PUBLIC_API_URL=http://localhost:3001
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_votre_cle_publique
+
+
+# ============================================
+# package.json - Backend
+# ============================================
+{
+  "name": "trokanda-backend",
+  "version": "1.0.0",
+  "description": "TROKANDA Backend API avec Stripe Connect et Escrow",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "db:setup": "psql -U postgres -f schema.sql",
+    "db:migrate": "node scripts/migrate.js",
+    "test": "jest",
+    "stripe:webhook": "stripe listen --forward-to localhost:3001/api/webhooks/stripe"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "stripe": "^14.10.0",
+    "pg": "^8.11.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express-validator": "^7.0.1",
+    "helmet": "^7.1.0",
+    "compression": "^1.7.4",
+    "morgan": "^1.10.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2",
+    "jest": "^29.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+
+
+# ============================================
+# package.json - Frontend (Next.js)
+# ============================================
+{
+  "name": "trokanda-frontend",
+  "version": "1.0.0",
+  "description": "TROKANDA Frontend avec Next.js et Stripe",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "^14.0.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "@stripe/stripe-js": "^2.4.0",
+    "@stripe/react-stripe-js": "^2.4.0",
+    "axios": "^1.6.2",
+    "swr": "^2.2.4"
+  },
+  "devDependencies": {
+    "eslint": "^8.56.0",
+    "eslint-config-next": "^14.0.4"
+  }
+}
+
+
+# ============================================
+# README.md - Instructions de déploiement
+# ============================================
+
+# TROKANDA - Plateforme de Revente de Réservations
+
+## Architecture Stripe Connect avec Escrow
+
+### 🎯 Fonctionnalités Principales
+
+✅ **Paiement Sécurisé avec Escrow**
+- Séquestre automatique des fonds
+- Commission 20% vendeur + 5% frais acheteur
+- Transfert différé après validation
+
+✅ **Stripe Connect**
+- Onboarding vendeurs Express/Standard
+- Gestion multi-vendeurs
+- Webhooks automatisés
+
+✅ **Base de Données PostgreSQL**
+- Schéma optimisé pour transactions
+- Tracking complet des paiements
+- Indexes pour performances
+
+---
+
+## 📋 Prérequis
+
+- Node.js 18+
+- PostgreSQL 14+
+- Compte Stripe (mode Test pour développement)
+- Git
+
+---
+
+## 🚀 Installation Locale
+
+### 1. Cloner et Installer
+
+```bash
+# Cloner le repo
+git clone <votre-repo>
+cd trokanda
+
+# Installer Backend
+cd backend
+npm install
+
+# Installer Frontend
+cd ../frontend
+npm install
+```
+
+### 2. Configuration Base de Données
+
+```bash
+# Créer la base de données
+createdb trokanda_db
+
+# Exécuter le schéma
+psql -d trokanda_db -f backend/schema.sql
+```
+
+### 3. Configuration Stripe
+
+1. Créer un compte sur https://dashboard.stripe.com
+2. Récupérer vos clés API (mode Test)
+3. Activer Stripe Connect dans le dashboard
+4. Configurer le webhook endpoint
+
+```bash
+# Installer Stripe CLI
+brew install stripe/stripe-cli/stripe
+
+# Se connecter
+stripe login
+
+# Écouter les webhooks localement
+stripe listen --forward-to localhost:3001/api/webhooks/stripe
+```
+
+### 4. Variables d'Environnement
+
+```bash
+# Backend (.env)
+cp backend/.env.example backend/.env
+# Remplir avec vos valeurs Stripe
+
+# Frontend (.env.local)
+cp frontend/.env.example frontend/.env.local
+# Ajouter la clé publique Stripe
+```
+
+### 5. Démarrer les Services
+
+```bash
+# Terminal 1 - Backend
+cd backend
+npm run dev
+
+# Terminal 2 - Frontend
+cd frontend
+npm run dev
+
+# Terminal 3 - Stripe Webhooks
+stripe listen --forward-to localhost:3001/api/webhooks/stripe
+```
+
+L'application sera accessible sur:
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:3001
+
+---
+
+## 🔧 Configuration Stripe Connect
+
+### Créer un Compte Vendeur
+
+1. Le vendeur s'inscrit sur la plateforme
+2. Endpoint `/api/stripe/create-connect-account` crée le compte
+3. Endpoint `/api/stripe/create-account-link` génère le lien onboarding
+4. Le vendeur complète l'onboarding Stripe
+5. Webhook `account.updated` met à jour le statut
+
+### Flux de Paiement
+
+```
+1. Acheteur clique "Acheter"
+   ↓
+2. POST /api/create-payment-intent
+   ↓
+3. Payment Intent créé avec application_fee
+   ↓
+4. Acheteur entre ses coordonnées bancaires
+   ↓
+5. Stripe séquestre les fonds
+   ↓
+6. Webhook payment_intent.succeeded
+   ↓
+7. Transaction statut: "escrowed"
+   ↓
+8. Validation de la réservation
+   ↓
+9. POST /api/release-funds
+   ↓
+10. Fonds transférés au vendeur
+```
+
+---
+
+## 📊 Calculs des Montants
+
+```javascript
+Prix de Revente: 100€
+
+Calculs:
+- Frais Service (5%): 100€ × 0.05 = 5€
+- Commission Plateforme (20%): 100€ × 0.20 = 20€
+- Montant Total Acheteur: 100€ + 5€ = 105€
+- Montant Vendeur: 100€ - 20€ = 80€
+- Revenus Plateforme: 20€ + 5€ = 25€
+```
+
+---
+
+## 🔐 Sécurité
+
+- ✅ Validation webhook Stripe
+- ✅ HTTPS obligatoire en production
+- ✅ Sanitization des inputs
+- ✅ Rate limiting API
+- ✅ Sessions sécurisées
+
+---
+
+## 🧪 Tests
+
+```bash
+# Backend
+cd backend
+npm test
+
+# Tester un paiement avec les cartes test Stripe
+# 4242 4242 4242 4242 - Succès
+# 4000 0000 0000 9995 - Échec
+```
+
+---
+
+## 📱 Déploiement Replit
+
+### Configuration Replit
+
+1. Créer un nouveau Repl "Node.js"
+2. Importer le code backend
+3. Configurer les Secrets (équivalent .env):
+   - `STRIPE_SECRET_KEY`
+   - `STRIPE_WEBHOOK_SECRET`
+   - `DATABASE_URL`
+
+4. Configurer PostgreSQL:
+   - Utiliser Replit Database ou
+   - Connecter à une base externe (Supabase, Neon, etc.)
+
+5. Ajouter dans `.replit`:
+```toml
+run = "npm start"
+entrypoint = "server.js"
+
+[nix]
+channel = "stable-22_11"
+
+[deployment]
+run = ["sh", "-c", "npm start"]
+```
+
+### Webhooks en Production
+
+1. Déployer sur Replit
+2. Noter l'URL: `https://your-repl.username.repl.co`
+3. Dans Stripe Dashboard:
+   - Ajouter endpoint: `https://your-repl.username.repl.co/api/webhooks/stripe`
+   - Sélectionner events: `payment_intent.*`, `account.updated`
+   - Copier le signing secret dans les Secrets Replit
+
+---
+
+## 📞 Support
+
+Pour toute question:
+- Documentation Stripe Connect: https://stripe.com/docs/connect
+- Stripe Support: https://support.stripe.com
+
+---
+
+## 🎉 Prochaines Étapes
+
+Après l'étape A1 (Paiement Escrow), développer:
+
+- **A2**: Système de validation post-achat
+- **A3**: Gestion des litiges et remboursements
+- **B**: Système de messagerie
+- **C**: Upload et vérification documents
+
+---
+
+## ⚠️ Notes Importantes
+
+1. **Mode Test**: Utilisez TOUJOURS les clés test en développement
+2. **Webhooks**: Essentiels pour la logique d'escrow
+3. **Base de Données**: Backups réguliers recommandés
+4. **Sécurité**: Vérifier les autorisations avant production
+
+**TROKANDA v1.0 - Étape A1 Complète ✅**

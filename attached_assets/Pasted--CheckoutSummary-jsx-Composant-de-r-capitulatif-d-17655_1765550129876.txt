@@ -1,0 +1,701 @@
+/ ============================================
+// CheckoutSummary.jsx - Composant de récapitulatif de paiement
+// ============================================
+
+import React from 'react';
+
+const CheckoutSummary = ({ annonce, fraisService, montantTotal }) => {
+  const prixRevente = parseFloat(annonce.prix_revente);
+  const frais = parseFloat(fraisService);
+  const total = parseFloat(montantTotal);
+
+  return (
+    <div className="checkout-summary">
+      <h2>Récapitulatif de votre commande</h2>
+      
+      <div className="reservation-info">
+        <h3>{annonce.titre}</h3>
+        <p className="destination">{annonce.destination}</p>
+        <p className="dates">
+          Du {new Date(annonce.date_debut).toLocaleDateString('fr-FR')}
+          {annonce.date_fin && ` au ${new Date(annonce.date_fin).toLocaleDateString('fr-FR')}`}
+        </p>
+        <p className="personnes">{annonce.nombre_personnes} personne(s)</p>
+      </div>
+
+      <div className="price-breakdown">
+        <div className="price-line">
+          <span>Prix de la réservation</span>
+          <span className="amount">{prixRevente.toFixed(2)} €</span>
+        </div>
+
+        <div className="price-line service-fee">
+          <span>
+            Frais de service (5%)
+            <span className="info-tooltip" title="Frais de sécurisation et de transaction">ⓘ</span>
+          </span>
+          <span className="amount">{frais.toFixed(2)} €</span>
+        </div>
+
+        <div className="divider"></div>
+
+        <div className="price-line total">
+          <span className="total-label">Total à payer</span>
+          <span className="total-amount">{total.toFixed(2)} €</span>
+        </div>
+      </div>
+
+      <div className="security-info">
+        <div className="security-badge">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>Paiement 100% sécurisé</span>
+        </div>
+        <p className="escrow-notice">
+          Vos fonds sont sécurisés par notre système de séquestre. 
+          Le vendeur ne recevra le paiement qu'après validation de la réservation.
+        </p>
+      </div>
+
+      <style jsx>{`
+        .checkout-summary {
+          background: white;
+          border-radius: 12px;
+          padding: 24px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          max-width: 450px;
+        }
+
+        h2 {
+          font-size: 20px;
+          font-weight: 600;
+          margin-bottom: 20px;
+          color: #1a1a1a;
+        }
+
+        .reservation-info {
+          margin-bottom: 24px;
+          padding-bottom: 20px;
+          border-bottom: 1px solid #e5e5e5;
+        }
+
+        .reservation-info h3 {
+          font-size: 16px;
+          font-weight: 600;
+          margin-bottom: 8px;
+          color: #1a1a1a;
+        }
+
+        .reservation-info p {
+          font-size: 14px;
+          color: #666;
+          margin: 4px 0;
+        }
+
+        .destination {
+          font-weight: 500;
+          color: #0066cc;
+        }
+
+        .price-breakdown {
+          margin-bottom: 24px;
+        }
+
+        .price-line {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 12px 0;
+          font-size: 15px;
+        }
+
+        .price-line span {
+          color: #4a4a4a;
+        }
+
+        .price-line .amount {
+          font-weight: 500;
+          color: #1a1a1a;
+        }
+
+        .service-fee {
+          background: #f8f9fa;
+          padding: 12px;
+          border-radius: 6px;
+          margin: 8px 0;
+        }
+
+        .info-tooltip {
+          display: inline-block;
+          margin-left: 6px;
+          cursor: help;
+          color: #666;
+          font-size: 14px;
+        }
+
+        .divider {
+          height: 1px;
+          background: #e5e5e5;
+          margin: 16px 0;
+        }
+
+        .price-line.total {
+          padding-top: 16px;
+          font-size: 18px;
+          font-weight: 600;
+        }
+
+        .total-label {
+          color: #1a1a1a;
+        }
+
+        .total-amount {
+          color: #0066cc;
+          font-size: 24px;
+        }
+
+        .security-info {
+          background: #f0f7ff;
+          border: 1px solid #b3d9ff;
+          border-radius: 8px;
+          padding: 16px;
+        }
+
+        .security-badge {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-weight: 600;
+          color: #0066cc;
+          margin-bottom: 8px;
+        }
+
+        .security-badge svg {
+          color: #0066cc;
+        }
+
+        .escrow-notice {
+          font-size: 13px;
+          color: #4a4a4a;
+          line-height: 1.5;
+          margin: 0;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default CheckoutSummary;
+
+
+// ============================================
+// StripePaymentForm.jsx - Formulaire de paiement Stripe
+// ============================================
+
+import React, { useState, useEffect } from 'react';
+import { loadStripe } from '@stripe/stripe-js';
+import {
+  Elements,
+  PaymentElement,
+  useStripe,
+  useElements
+} from '@stripe/react-stripe-js';
+
+// Initialiser Stripe (à faire une seule fois)
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+
+// Composant interne du formulaire
+const PaymentForm = ({ clientSecret, transactionId, onSuccess, onError }) => {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!stripe || !elements) {
+      return;
+    }
+
+    setIsProcessing(true);
+    setMessage('');
+
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: `${window.location.origin}/payment/success?transaction_id=${transactionId}`,
+        },
+        redirect: 'if_required', // Pour gérer le succès directement sans redirection
+      });
+
+      if (error) {
+        setMessage(error.message);
+        onError && onError(error);
+      } else if (paymentIntent && paymentIntent.status === 'succeeded') {
+        onSuccess && onSuccess(paymentIntent);
+      }
+    } catch (err) {
+      setMessage('Une erreur est survenue. Veuillez réessayer.');
+      onError && onError(err);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="payment-form">
+      <div className="payment-element-wrapper">
+        <PaymentElement 
+          options={{
+            layout: 'tabs',
+            defaultValues: {
+              billingDetails: {
+                // Préremplir si disponible
+              }
+            }
+          }}
+        />
+      </div>
+
+      {message && (
+        <div className="error-message">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+          </svg>
+          {message}
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={!stripe || isProcessing}
+        className="submit-button"
+      >
+        {isProcessing ? (
+          <>
+            <span className="spinner"></span>
+            Traitement en cours...
+          </>
+        ) : (
+          <>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+            Payer en toute sécurité
+          </>
+        )}
+      </button>
+
+      <div className="payment-security">
+        <div className="security-icons">
+          <img src="/icons/stripe.svg" alt="Stripe" />
+          <img src="/icons/ssl.svg" alt="SSL Secure" />
+        </div>
+        <p>Paiement sécurisé par Stripe. Vos données bancaires sont chiffrées.</p>
+      </div>
+
+      <style jsx>{`
+        .payment-form {
+          max-width: 500px;
+          margin: 0 auto;
+        }
+
+        .payment-element-wrapper {
+          margin-bottom: 24px;
+          padding: 20px;
+          background: #f8f9fa;
+          border-radius: 8px;
+        }
+
+        .error-message {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 12px 16px;
+          background: #fee;
+          border: 1px solid #fcc;
+          border-radius: 6px;
+          color: #c33;
+          font-size: 14px;
+          margin-bottom: 16px;
+        }
+
+        .submit-button {
+          width: 100%;
+          padding: 16px 24px;
+          background: #0066cc;
+          color: white;
+          border: none;
+          border-radius: 8px;
+          font-size: 16px;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          transition: all 0.2s;
+        }
+
+        .submit-button:hover:not(:disabled) {
+          background: #0052a3;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
+        }
+
+        .submit-button:disabled {
+          background: #ccc;
+          cursor: not-allowed;
+          transform: none;
+        }
+
+        .spinner {
+          width: 20px;
+          height: 20px;
+          border: 3px solid rgba(255, 255, 255, 0.3);
+          border-top-color: white;
+          border-radius: 50%;
+          animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .payment-security {
+          margin-top: 24px;
+          text-align: center;
+        }
+
+        .security-icons {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          gap: 16px;
+          margin-bottom: 12px;
+        }
+
+        .security-icons img {
+          height: 24px;
+          opacity: 0.7;
+        }
+
+        .payment-security p {
+          font-size: 13px;
+          color: #666;
+          margin: 0;
+        }
+      `}</style>
+    </form>
+  );
+};
+
+// Composant principal avec Elements Provider
+const StripePaymentForm = ({ 
+  clientSecret, 
+  transactionId, 
+  onSuccess, 
+  onError 
+}) => {
+  if (!clientSecret) {
+    return (
+      <div className="loading-payment">
+        <div className="spinner-large"></div>
+        <p>Initialisation du paiement sécurisé...</p>
+        
+        <style jsx>{`
+          .loading-payment {
+            text-align: center;
+            padding: 60px 20px;
+          }
+          
+          .spinner-large {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #e5e5e5;
+            border-top-color: #0066cc;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+          }
+          
+          @keyframes spin {
+            to { transform: rotate(360deg); }
+          }
+          
+          p {
+            color: #666;
+            font-size: 15px;
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  const options = {
+    clientSecret,
+    appearance: {
+      theme: 'stripe',
+      variables: {
+        colorPrimary: '#0066cc',
+        colorBackground: '#ffffff',
+        colorText: '#1a1a1a',
+        colorDanger: '#c33',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        borderRadius: '8px',
+      },
+    },
+  };
+
+  return (
+    <Elements stripe={stripePromise} options={options}>
+      <PaymentForm
+        clientSecret={clientSecret}
+        transactionId={transactionId}
+        onSuccess={onSuccess}
+        onError={onError}
+      />
+    </Elements>
+  );
+};
+
+export default StripePaymentForm;
+
+
+// ============================================
+// CheckoutPage.jsx - Page complète de checkout
+// ============================================
+
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/router';
+import CheckoutSummary from './CheckoutSummary';
+import StripePaymentForm from './StripePaymentForm';
+
+const CheckoutPage = () => {
+  const router = useRouter();
+  const { annonceId } = router.query;
+
+  const [annonce, setAnnonce] = useState(null);
+  const [clientSecret, setClientSecret] = useState('');
+  const [transactionId, setTransactionId] = useState('');
+  const [montantTotal, setMontantTotal] = useState(0);
+  const [fraisService, setFraisService] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!annonceId) return;
+
+    const initCheckout = async () => {
+      try {
+        // 1. Récupérer les détails de l'annonce
+        const annonceRes = await fetch(`/api/annonces/${annonceId}`);
+        if (!annonceRes.ok) throw new Error('Annonce non trouvée');
+        const annonceData = await annonceRes.json();
+        setAnnonce(annonceData);
+
+        // 2. Créer le Payment Intent
+        const acheteurId = localStorage.getItem('userId'); // Ou depuis votre contexte auth
+        
+        const paymentRes = await fetch('/api/create-payment-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            annonceId,
+            acheteurId,
+          }),
+        });
+
+        if (!paymentRes.ok) {
+          const errorData = await paymentRes.json();
+          throw new Error(errorData.error || 'Erreur lors de la création du paiement');
+        }
+
+        const paymentData = await paymentRes.json();
+        
+        setClientSecret(paymentData.clientSecret);
+        setTransactionId(paymentData.transactionId);
+        setMontantTotal(paymentData.montantTotal);
+        setFraisService(paymentData.fraisService);
+        
+      } catch (err) {
+        console.error('Erreur initialisation checkout:', err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initCheckout();
+  }, [annonceId]);
+
+  const handlePaymentSuccess = (paymentIntent) => {
+    // Rediriger vers la page de confirmation
+    router.push(`/payment/success?transaction_id=${transactionId}`);
+  };
+
+  const handlePaymentError = (error) => {
+    console.error('Erreur de paiement:', error);
+    setError('Le paiement a échoué. Veuillez réessayer.');
+  };
+
+  if (loading) {
+    return (
+      <div className="loading-page">
+        <div className="spinner"></div>
+        <p>Chargement...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="error-page">
+        <h2>Une erreur est survenue</h2>
+        <p>{error}</p>
+        <button onClick={() => router.back()}>Retour</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="checkout-page">
+      <div className="checkout-container">
+        <div className="checkout-header">
+          <h1>Finaliser votre achat</h1>
+          <button className="back-button" onClick={() => router.back()}>
+            ← Retour
+          </button>
+        </div>
+
+        <div className="checkout-content">
+          <div className="summary-section">
+            <CheckoutSummary
+              annonce={annonce}
+              fraisService={fraisService}
+              montantTotal={montantTotal}
+            />
+          </div>
+
+          <div className="payment-section">
+            <h2>Informations de paiement</h2>
+            <StripePaymentForm
+              clientSecret={clientSecret}
+              transactionId={transactionId}
+              onSuccess={handlePaymentSuccess}
+              onError={handlePaymentError}
+            />
+          </div>
+        </div>
+      </div>
+
+      <style jsx>{`
+        .checkout-page {
+          min-height: 100vh;
+          background: #f5f7fa;
+          padding: 40px 20px;
+        }
+
+        .checkout-container {
+          max-width: 1200px;
+          margin: 0 auto;
+        }
+
+        .checkout-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 40px;
+        }
+
+        .checkout-header h1 {
+          font-size: 28px;
+          font-weight: 700;
+          color: #1a1a1a;
+        }
+
+        .back-button {
+          padding: 10px 20px;
+          background: white;
+          border: 1px solid #e5e5e5;
+          border-radius: 6px;
+          cursor: pointer;
+          font-size: 15px;
+          color: #4a4a4a;
+          transition: all 0.2s;
+        }
+
+        .back-button:hover {
+          background: #f8f9fa;
+          border-color: #ccc;
+        }
+
+        .checkout-content {
+          display: grid;
+          grid-template-columns: 1fr 1.5fr;
+          gap: 40px;
+        }
+
+        @media (max-width: 968px) {
+          .checkout-content {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        .payment-section {
+          background: white;
+          border-radius: 12px;
+          padding: 32px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .payment-section h2 {
+          font-size: 20px;
+          font-weight: 600;
+          margin-bottom: 24px;
+          color: #1a1a1a;
+        }
+
+        .loading-page,
+        .error-page {
+          min-height: 60vh;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .spinner {
+          width: 48px;
+          height: 48px;
+          border: 4px solid #e5e5e5;
+          border-top-color: #0066cc;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin-bottom: 16px;
+        }
+
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        .error-page button {
+          margin-top: 20px;
+          padding: 12px 24px;
+          background: #0066cc;
+          color: white;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+          font-size: 15px;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default CheckoutPage;

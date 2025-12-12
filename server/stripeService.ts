@@ -119,7 +119,7 @@ export class StripeService {
       return { success: false, status: paymentIntent.status };
     }
 
-    const { listingId, buyerId, sellerId, sellingPrice, platformFee, sellerFee, buyerFee } = paymentIntent.metadata;
+    const { listingId, buyerId, sellerId, sellingPrice, platformFee, sellerFee, buyerFee, sellerAmount, transferGroup } = paymentIntent.metadata;
 
     // Create transaction record
     const transaction = await storage.createTransaction({
@@ -130,7 +130,9 @@ export class StripeService {
       platformFee,
       sellerFee,
       buyerFee,
+      sellerAmount: sellerAmount || (parseFloat(sellingPrice) - parseFloat(platformFee) - parseFloat(sellerFee)).toFixed(2),
       stripePaymentIntentId: paymentIntentId,
+      stripeTransferGroup: transferGroup || null,
     });
 
     // Update listing status to pending (awaiting confirmation)
@@ -141,7 +143,7 @@ export class StripeService {
 
   // Handle successful payment webhook
   async handlePaymentSucceeded(paymentIntent: any) {
-    const { listingId, buyerId, sellerId, sellingPrice, platformFee, sellerFee, buyerFee } = paymentIntent.metadata;
+    const { listingId, buyerId, sellerId, sellingPrice, platformFee, sellerFee, buyerFee, sellerAmount, transferGroup } = paymentIntent.metadata;
 
     if (!listingId || !buyerId || !sellerId) {
       console.log('Payment intent missing marketplace metadata, skipping');
@@ -166,7 +168,9 @@ export class StripeService {
       platformFee,
       sellerFee,
       buyerFee,
+      sellerAmount: sellerAmount || (parseFloat(sellingPrice) - parseFloat(platformFee) - parseFloat(sellerFee)).toFixed(2),
       stripePaymentIntentId: paymentIntent.id,
+      stripeTransferGroup: transferGroup || null,
     });
 
     // Update listing status to pending
@@ -174,6 +178,147 @@ export class StripeService {
 
     console.log('Created transaction:', transaction.id);
     return transaction;
+  }
+
+  // Create a Stripe Connect Express account for a seller
+  async createConnectAccount(userId: string, email: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    // Check if user already has a Stripe account
+    const user = await storage.getUser(userId);
+    if (!user) throw new Error('User not found');
+    
+    if (user.stripeAccountId) {
+      // Return existing account
+      const account = await stripe.accounts.retrieve(user.stripeAccountId);
+      return { accountId: user.stripeAccountId, account };
+    }
+
+    // Create new Express account
+    const account = await stripe.accounts.create({
+      type: 'express',
+      country: 'FR',
+      email: email,
+      capabilities: {
+        card_payments: { requested: true },
+        transfers: { requested: true },
+      },
+      metadata: {
+        userId,
+        platform: 'trokanda',
+      },
+    });
+
+    // Update user with Stripe account ID
+    await storage.updateUserStripeAccount(userId, account.id);
+
+    return { accountId: account.id, account };
+  }
+
+  // Generate Stripe Connect onboarding link
+  async createAccountLink(accountId: string, refreshUrl: string, returnUrl: string) {
+    const stripe = await getUncachableStripeClient();
+
+    const accountLink = await stripe.accountLinks.create({
+      account: accountId,
+      refresh_url: refreshUrl,
+      return_url: returnUrl,
+      type: 'account_onboarding',
+    });
+
+    return { url: accountLink.url };
+  }
+
+  // Check if a seller's Stripe account is complete
+  async checkAccountStatus(accountId: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    const account = await stripe.accounts.retrieve(accountId);
+    
+    return {
+      accountId: account.id,
+      chargesEnabled: account.charges_enabled,
+      detailsSubmitted: account.details_submitted,
+      payoutsEnabled: account.payouts_enabled,
+      isComplete: account.charges_enabled && account.details_submitted,
+    };
+  }
+
+  // Handle account.updated webhook
+  async handleAccountUpdated(account: any) {
+    // Find user by Stripe account ID and update status
+    const isComplete = account.charges_enabled && account.details_submitted;
+    await storage.updateStripeAccountStatus(account.id, isComplete);
+    
+    console.log(`Stripe account ${account.id} updated - complete: ${isComplete}`);
+    return { accountId: account.id, isComplete };
+  }
+
+  // Create payment intent with Stripe Connect (destination charge)
+  async createConnectPaymentIntent(listingId: string, buyerId: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    const listing = await storage.getListing(listingId);
+    if (!listing) throw new Error('Listing not found');
+    if (listing.status !== 'active') throw new Error('Listing is not available');
+    if (listing.sellerId === buyerId) throw new Error('Cannot purchase your own listing');
+
+    // Get seller's Stripe account
+    const seller = await storage.getUser(listing.sellerId);
+    if (!seller?.stripeAccountId) {
+      throw new Error('Le vendeur doit compléter son onboarding Stripe avant de pouvoir vendre');
+    }
+
+    // Check if seller account is complete
+    const accountStatus = await this.checkAccountStatus(seller.stripeAccountId);
+    if (!accountStatus.isComplete) {
+      throw new Error('Le compte Stripe du vendeur n\'est pas encore vérifié');
+    }
+
+    const sellingPrice = parseFloat(listing.sellingPrice);
+    const fees = calculateFees(sellingPrice);
+    
+    // Get or create customer
+    const customer = await this.getOrCreateCustomer(buyerId);
+
+    // Generate unique transfer group for escrow tracking
+    const transferGroup = `TROKANDA_${listingId}_${Date.now()}`;
+
+    // Application fee = platform commission (20%) + buyer fee (5%)
+    const applicationFeeAmount = Math.round((fees.platformFee + fees.buyerFee) * 100);
+
+    // Create payment intent with destination charge
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: Math.round(fees.totalBuyerAmount * 100), // Convert to cents
+      currency: 'eur',
+      customer: customer.id,
+      application_fee_amount: applicationFeeAmount,
+      transfer_data: {
+        destination: seller.stripeAccountId,
+      },
+      transfer_group: transferGroup,
+      metadata: {
+        listingId,
+        buyerId,
+        sellerId: listing.sellerId,
+        sellingPrice: sellingPrice.toString(),
+        platformFee: fees.platformFee.toString(),
+        sellerFee: fees.sellerFee.toString(),
+        buyerFee: fees.buyerFee.toString(),
+        sellerAmount: fees.sellerReceives.toString(),
+        transferGroup,
+      },
+      automatic_payment_methods: {
+        enabled: true,
+      },
+    });
+
+    return {
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id,
+      fees,
+      transferGroup,
+    };
   }
 }
 

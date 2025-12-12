@@ -20,6 +20,10 @@ export const users = pgTable("users", {
   avatarUrl: text("avatar_url"),
   phone: text("phone"),
   country: text("country"),
+  stripeAccountId: text("stripe_account_id"),
+  stripeAccountComplete: boolean("stripe_account_complete").default(false),
+  stripeOnboardingStartedAt: timestamp("stripe_onboarding_started_at"),
+  stripeOnboardingCompletedAt: timestamp("stripe_onboarding_completed_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -82,9 +86,13 @@ export const transactions = pgTable("transactions", {
   buyerFee: decimal("buyer_fee", { precision: 10, scale: 2 }).notNull(),
   sellerFee: decimal("seller_fee", { precision: 10, scale: 2 }).notNull(),
   platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
+  sellerAmount: decimal("seller_amount", { precision: 10, scale: 2 }).notNull(),
   status: text("status").notNull().$type<TransactionStatus>().default("pending"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
+  stripeTransferGroup: text("stripe_transfer_group"),
+  stripeTransferId: text("stripe_transfer_id"),
   transferDocumentUrl: text("transfer_document_url"),
+  escrowedAt: timestamp("escrowed_at"),
   validatedAt: timestamp("validated_at"),
   fundsReleasedAt: timestamp("funds_released_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -122,6 +130,10 @@ export const insertTransactionSchema = createInsertSchema(transactions).omit({
   createdAt: true,
   completedAt: true,
   status: true,
+  escrowedAt: true,
+  validatedAt: true,
+  fundsReleasedAt: true,
+  stripeTransferId: true,
 });
 
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;

@@ -1,0 +1,483 @@
+// ============================================
+// scripts/testStripeConnection.js
+// Script pour tester la connexion Stripe
+// ============================================
+
+require('dotenv').config();
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+
+async function testStripeConnection() {
+  console.log('🧪 Test de connexion Stripe...\n');
+
+  try {
+    // 1. Vérifier la clé API
+    const balance = await stripe.balance.retrieve();
+    console.log('✅ Connexion Stripe réussie');
+    console.log(`💰 Balance disponible: ${balance.available[0].amount / 100}€`);
+
+    // 2. Lister les comptes Connect existants
+    const accounts = await stripe.accounts.list({ limit: 3 });
+    console.log(`\n📊 Comptes Connect: ${accounts.data.length}`);
+
+    // 3. Créer un Payment Intent de test
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: 10000, // 100€
+      currency: 'eur',
+      metadata: { test: 'true' },
+    });
+    console.log(`\n✅ Test Payment Intent créé: ${paymentIntent.id}`);
+    console.log(`   Montant: ${paymentIntent.amount / 100}€`);
+    console.log(`   Statut: ${paymentIntent.status}`);
+
+    console.log('\n✨ Tous les tests Stripe sont passés avec succès!');
+  } catch (error) {
+    console.error('❌ Erreur Stripe:', error.message);
+    process.exit(1);
+  }
+}
+
+testStripeConnection();
+
+
+// ============================================
+// scripts/createTestData.js
+// Créer des données de test dans la DB
+// ============================================
+
+require('dotenv').config();
+const { Pool } = require('pg');
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+async function createTestData() {
+  const client = await pool.connect();
+
+  try {
+    console.log('🧪 Création des données de test...\n');
+
+    await client.query('BEGIN');
+
+    // 1. Créer des utilisateurs test
+    const vendeurResult = await client.query(`
+      INSERT INTO users (email, nom, prenom, telephone, stripe_account_complete)
+      VALUES ('vendeur.test@trokanda.com', 'Dupont', 'Jean', '+33612345678', false)
+      RETURNING id
+    `);
+    const vendeurId = vendeurResult.rows[0].id;
+    console.log(`✅ Vendeur créé: ID ${vendeurId}`);
+
+    const acheteurResult = await client.query(`
+      INSERT INTO users (email, nom, prenom, telephone)
+      VALUES ('acheteur.test@trokanda.com', 'Martin', 'Marie', '+33698765432')
+      RETURNING id
+    `);
+    const acheteurId = acheteurResult.rows[0].id;
+    console.log(`✅ Acheteur créé: ID ${acheteurId}`);
+
+    // 2. Créer des annonces test
+    const annonces = [
+      {
+        titre: 'Hôtel 5* Paris - Suite Deluxe',
+        type: 'hotel',
+        destination: 'Paris, France',
+        date_debut: '2025-02-15',
+        date_fin: '2025-02-20',
+        prix_original: 1200,
+        prix_revente: 950,
+        description: 'Suite exceptionnelle avec vue sur la Tour Eiffel. Réservation non remboursable à revendre.'
+      },
+      {
+        titre: 'Vol Business Paris-New York',
+        type: 'vol',
+        destination: 'New York, USA',
+        date_debut: '2025-03-10',
+        prix_original: 2500,
+        prix_revente: 1800,
+        description: 'Billet business class Air France. Changement de plans, à revendre.'
+      },
+      {
+        titre: 'Week-end Spa Provence',
+        type: 'activite',
+        destination: 'Provence, France',
+        date_debut: '2025-01-25',
+        date_fin: '2025-01-27',
+        prix_original: 450,
+        prix_revente: 350,
+        description: 'Package spa et bien-être pour 2 personnes.'
+      }
+    ];
+
+    for (const annonce of annonces) {
+      const result = await client.query(`
+        INSERT INTO annonces (
+          vendeur_id, titre, type_reservation, destination,
+          date_debut, date_fin, prix_original, prix_revente,
+          description, nombre_personnes, statut
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        RETURNING id, titre
+      `, [
+        vendeurId,
+        annonce.titre,
+        annonce.type,
+        annonce.destination,
+        annonce.date_debut,
+        annonce.date_fin || null,
+        annonce.prix_original,
+        annonce.prix_revente,
+        annonce.description,
+        2,
+        'active'
+      ]);
+
+      console.log(`✅ Annonce créée: "${result.rows[0].titre}" (ID ${result.rows[0].id})`);
+    }
+
+    await client.query('COMMIT');
+    console.log('\n✨ Données de test créées avec succès!');
+    console.log(`\n📧 Connexion vendeur: vendeur.test@trokanda.com`);
+    console.log(`📧 Connexion acheteur: acheteur.test@trokanda.com`);
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('❌ Erreur création données:', error.message);
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+createTestData();
+
+
+// ============================================
+// utils/stripeHelpers.js
+// Fonctions utilitaires pour Stripe
+// ============================================
+
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+
+/**
+ * Calculer les montants d'une transaction
+ */
+function calculateTransactionAmounts(prixRevente) {
+  const fraisService = prixRevente * 0.05; // 5%
+  const commission = prixRevente * 0.20; // 20%
+  const montantTotal = prixRevente + fraisService;
+  const montantVendeur = prixRevente - commission;
+  const applicationFee = commission + fraisService;
+
+  return {
+    prixRevente: parseFloat(prixRevente.toFixed(2)),
+    fraisService: parseFloat(fraisService.toFixed(2)),
+    commission: parseFloat(commission.toFixed(2)),
+    montantTotal: parseFloat(montantTotal.toFixed(2)),
+    montantVendeur: parseFloat(montantVendeur.toFixed(2)),
+    applicationFee: parseFloat(applicationFee.toFixed(2)),
+  };
+}
+
+/**
+ * Vérifier si un compte Stripe Connect est complet
+ */
+async function isStripeAccountComplete(accountId) {
+  try {
+    const account = await stripe.accounts.retrieve(accountId);
+    return account.charges_enabled && account.details_submitted;
+  } catch (error) {
+    console.error('Erreur vérification compte:', error);
+    return false;
+  }
+}
+
+/**
+ * Créer un lien d'onboarding pour un compte Connect
+ */
+async function createOnboardingLink(accountId, refreshUrl, returnUrl) {
+  try {
+    const accountLink = await stripe.accountLinks.create({
+      account: accountId,
+      refresh_url: refreshUrl,
+      return_url: returnUrl,
+      type: 'account_onboarding',
+    });
+    return accountLink.url;
+  } catch (error) {
+    console.error('Erreur création lien onboarding:', error);
+    throw error;
+  }
+}
+
+/**
+ * Récupérer les informations d'un Payment Intent
+ */
+async function getPaymentIntentDetails(paymentIntentId) {
+  try {
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    return {
+      id: paymentIntent.id,
+      amount: paymentIntent.amount / 100,
+      currency: paymentIntent.currency,
+      status: paymentIntent.status,
+      metadata: paymentIntent.metadata,
+      created: new Date(paymentIntent.created * 1000),
+    };
+  } catch (error) {
+    console.error('Erreur récupération Payment Intent:', error);
+    throw error;
+  }
+}
+
+/**
+ * Annuler un Payment Intent
+ */
+async function cancelPaymentIntent(paymentIntentId, reason = 'requested_by_customer') {
+  try {
+    const paymentIntent = await stripe.paymentIntents.cancel(paymentIntentId, {
+      cancellation_reason: reason,
+    });
+    return paymentIntent;
+  } catch (error) {
+    console.error('Erreur annulation Payment Intent:', error);
+    throw error;
+  }
+}
+
+/**
+ * Créer un remboursement
+ */
+async function createRefund(paymentIntentId, amount = null, reason = 'requested_by_customer') {
+  try {
+    const refund = await stripe.refunds.create({
+      payment_intent: paymentIntentId,
+      amount: amount ? Math.round(amount * 100) : undefined, // Montant en centimes
+      reason: reason,
+    });
+    return refund;
+  } catch (error) {
+    console.error('Erreur création remboursement:', error);
+    throw error;
+  }
+}
+
+module.exports = {
+  calculateTransactionAmounts,
+  isStripeAccountComplete,
+  createOnboardingLink,
+  getPaymentIntentDetails,
+  cancelPaymentIntent,
+  createRefund,
+};
+
+
+// ============================================
+// tests/payment.test.js
+// Tests unitaires pour le système de paiement
+// ============================================
+
+const { calculateTransactionAmounts } = require('../utils/stripeHelpers');
+
+describe('Calcul des montants de transaction', () => {
+  test('Calcul correct pour 100€', () => {
+    const amounts = calculateTransactionAmounts(100);
+    
+    expect(amounts.prixRevente).toBe(100);
+    expect(amounts.fraisService).toBe(5); // 5%
+    expect(amounts.commission).toBe(20); // 20%
+    expect(amounts.montantTotal).toBe(105); // 100 + 5
+    expect(amounts.montantVendeur).toBe(75); // 100 - 20 - 5
+    expect(amounts.applicationFee).toBe(25); // 20 + 5
+  });
+
+  test('Calcul correct pour 250€', () => {
+    const amounts = calculateTransactionAmounts(250);
+    
+    expect(amounts.prixRevente).toBe(250);
+    expect(amounts.fraisService).toBe(12.5);
+    expect(amounts.commission).toBe(50);
+    expect(amounts.montantTotal).toBe(262.5);
+    expect(amounts.montantVendeur).toBe(187.5);
+    expect(amounts.applicationFee).toBe(62.5);
+  });
+
+  test('Arrondi correct pour valeurs décimales', () => {
+    const amounts = calculateTransactionAmounts(99.99);
+    
+    expect(amounts.fraisService).toBe(5);
+    expect(amounts.commission).toBe(20);
+    // Tous les montants doivent être arrondis à 2 décimales
+    expect(amounts.montantTotal.toString().split('.')[1]?.length || 0).toBeLessThanOrEqual(2);
+  });
+});
+
+
+// ============================================
+// middleware/validation.js
+// Middleware de validation des requêtes
+// ============================================
+
+const { body, param, validationResult } = require('express-validator');
+
+/**
+ * Valider les erreurs et renvoyer une réponse appropriée
+ */
+const validate = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ 
+      error: 'Validation échouée', 
+      details: errors.array() 
+    });
+  }
+  next();
+};
+
+/**
+ * Règles de validation pour créer un Payment Intent
+ */
+const validateCreatePaymentIntent = [
+  body('annonceId')
+    .isInt({ min: 1 })
+    .withMessage('ID annonce invalide'),
+  body('acheteurId')
+    .isInt({ min: 1 })
+    .withMessage('ID acheteur invalide'),
+  validate,
+];
+
+/**
+ * Règles de validation pour libérer les fonds
+ */
+const validateReleaseFunds = [
+  body('transactionId')
+    .isInt({ min: 1 })
+    .withMessage('ID transaction invalide'),
+  body('validatedBy')
+    .isInt({ min: 1 })
+    .withMessage('ID validateur invalide'),
+  validate,
+];
+
+/**
+ * Règles de validation pour créer une annonce
+ */
+const validateCreateAnnonce = [
+  body('titre')
+    .trim()
+    .isLength({ min: 10, max: 255 })
+    .withMessage('Le titre doit contenir entre 10 et 255 caractères'),
+  body('type_reservation')
+    .isIn(['hotel', 'vol', 'train', 'activite'])
+    .withMessage('Type de réservation invalide'),
+  body('destination')
+    .trim()
+    .isLength({ min: 3, max: 200 })
+    .withMessage('Destination invalide'),
+  body('prix_revente')
+    .isFloat({ min: 10 })
+    .withMessage('Le prix de revente doit être supérieur à 10€'),
+  body('date_debut')
+    .isISO8601()
+    .withMessage('Date de début invalide'),
+  validate,
+];
+
+module.exports = {
+  validate,
+  validateCreatePaymentIntent,
+  validateReleaseFunds,
+  validateCreateAnnonce,
+};
+
+
+// ============================================
+// middleware/errorHandler.js
+// Gestion centralisée des erreurs
+// ============================================
+
+/**
+ * Middleware pour gérer les erreurs non capturées
+ */
+function errorHandler(err, req, res, next) {
+  console.error('❌ Erreur:', err);
+
+  // Erreurs Stripe
+  if (err.type?.startsWith('Stripe')) {
+    return res.status(402).json({
+      error: 'Erreur de paiement',
+      message: err.message,
+      type: err.type,
+    });
+  }
+
+  // Erreurs de validation
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({
+      error: 'Données invalides',
+      message: err.message,
+    });
+  }
+
+  // Erreur par défaut
+  res.status(err.status || 500).json({
+    error: err.message || 'Erreur serveur interne',
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+  });
+}
+
+/**
+ * Middleware pour les routes non trouvées
+ */
+function notFound(req, res) {
+  res.status(404).json({
+    error: 'Route non trouvée',
+    path: req.originalUrl,
+  });
+}
+
+module.exports = {
+  errorHandler,
+  notFound,
+};
+
+
+// ============================================
+// scripts/checkWebhooks.js
+// Vérifier la configuration des webhooks
+// ============================================
+
+require('dotenv').config();
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+
+async function checkWebhooks() {
+  try {
+    console.log('🔍 Vérification des webhooks Stripe...\n');
+
+    const endpoints = await stripe.webhookEndpoints.list({ limit: 10 });
+
+    if (endpoints.data.length === 0) {
+      console.log('⚠️  Aucun webhook configuré');
+      console.log('\n📝 Pour configurer les webhooks:');
+      console.log('1. Allez sur https://dashboard.stripe.com/webhooks');
+      console.log('2. Ajoutez votre endpoint: https://votre-domaine.com/api/webhooks/stripe');
+      console.log('3. Sélectionnez les événements: payment_intent.*, account.updated');
+      return;
+    }
+
+    console.log(`✅ ${endpoints.data.length} webhook(s) configuré(s):\n`);
+
+    endpoints.data.forEach((endpoint, index) => {
+      console.log(`${index + 1}. ${endpoint.url}`);
+      console.log(`   Status: ${endpoint.status}`);
+      console.log(`   Events: ${endpoint.enabled_events.join(', ')}`);
+      console.log('');
+    });
+
+  } catch (error) {
+    console.error('❌ Erreur:', error.message);
+  }
+}
+
+checkWebhooks();
