@@ -14,7 +14,7 @@ import {
   type Notification, type InsertNotification,
   users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
   listingDocuments, reviews, reviewReports, notifications,
-  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus
+  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus, type ModerationStatus
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-orm";
@@ -121,6 +121,16 @@ export interface IStorage {
   // Enhanced Messaging
   getConversationsWithUnread(userId: string): Promise<any[]>;
   getUnreadMessageCount(userId: string): Promise<number>;
+  
+  // Admin Listing Moderation
+  getPendingListings(limit?: number, offset?: number): Promise<{ listings: Listing[]; total: number }>;
+  moderateListing(id: string, status: ModerationStatus, moderatedBy: string, reason?: string): Promise<Listing | undefined>;
+  getAllUsers(filters?: { search?: string; isBanned?: boolean; page?: number; limit?: number }): Promise<{ users: User[]; total: number }>;
+  banUser(userId: string, bannedBy: string, reason: string): Promise<User | undefined>;
+  unbanUser(userId: string): Promise<User | undefined>;
+  createAdminAuditLog(log: InsertAdminAuditLog): Promise<AdminAuditLog>;
+  getAdminAuditLogs(limit?: number, offset?: number): Promise<{ logs: AdminAuditLog[]; total: number }>;
+  getAdminStats(): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -948,6 +958,155 @@ export class DatabaseStorage implements IStorage {
         eq(messages.isRead, false)
       ));
     return unread.length;
+  }
+
+  // ==========================================
+  // ADMIN LISTING MODERATION
+  // ==========================================
+
+  async getPendingListings(limit = 20, offset = 0): Promise<{ listings: Listing[]; total: number }> {
+    const pendingListings = await db.select().from(listings)
+      .where(eq(listings.moderationStatus, "pending_review"))
+      .orderBy(desc(listings.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    const countResult = await db.select({ count: sql<number>`count(*)` }).from(listings)
+      .where(eq(listings.moderationStatus, "pending_review"));
+    
+    return {
+      listings: pendingListings,
+      total: Number(countResult[0]?.count || 0),
+    };
+  }
+
+  async moderateListing(id: string, status: ModerationStatus, moderatedBy: string, reason?: string): Promise<Listing | undefined> {
+    const updateData: any = {
+      moderationStatus: status,
+      moderatedBy,
+      moderatedAt: new Date(),
+    };
+    
+    if (reason) {
+      updateData.rejectionReason = reason;
+    }
+    
+    if (status === "approved") {
+      updateData.status = "active";
+    } else if (status === "rejected" || status === "suspended") {
+      updateData.status = "cancelled";
+    }
+    
+    const [updated] = await db.update(listings).set(updateData).where(eq(listings.id, id)).returning();
+    return updated;
+  }
+
+  async getAllUsers(filters?: { search?: string; isBanned?: boolean; page?: number; limit?: number }): Promise<{ users: User[]; total: number }> {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 20;
+    const offset = (page - 1) * limit;
+    
+    const conditions: any[] = [];
+    
+    if (filters?.search) {
+      conditions.push(or(
+        ilike(users.name, `%${filters.search}%`),
+        ilike(users.email, `%${filters.search}%`)
+      ));
+    }
+    
+    if (filters?.isBanned !== undefined) {
+      conditions.push(eq(users.isBanned, filters.isBanned));
+    }
+    
+    let query = db.select().from(users);
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    const userList = await query.orderBy(desc(users.createdAt)).limit(limit).offset(offset);
+    
+    let countQuery = db.select({ count: sql<number>`count(*)` }).from(users);
+    if (conditions.length > 0) {
+      countQuery = countQuery.where(and(...conditions)) as any;
+    }
+    const countResult = await countQuery;
+    
+    return {
+      users: userList,
+      total: Number(countResult[0]?.count || 0),
+    };
+  }
+
+  async banUser(userId: string, bannedBy: string, reason: string): Promise<User | undefined> {
+    const [updated] = await db.update(users).set({
+      isBanned: true,
+      bannedAt: new Date(),
+      bannedBy,
+      banReason: reason,
+      updatedAt: new Date(),
+    }).where(eq(users.id, userId)).returning();
+    return updated;
+  }
+
+  async unbanUser(userId: string): Promise<User | undefined> {
+    const [updated] = await db.update(users).set({
+      isBanned: false,
+      bannedAt: null,
+      bannedBy: null,
+      banReason: null,
+      updatedAt: new Date(),
+    }).where(eq(users.id, userId)).returning();
+    return updated;
+  }
+
+  async createAdminAuditLog(log: InsertAdminAuditLog): Promise<AdminAuditLog> {
+    const [created] = await db.insert(adminAuditLog).values(log as any).returning();
+    return created;
+  }
+
+  async getAdminAuditLogs(limit = 50, offset = 0): Promise<{ logs: AdminAuditLog[]; total: number }> {
+    const logs = await db.select().from(adminAuditLog)
+      .orderBy(desc(adminAuditLog.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    const countResult = await db.select({ count: sql<number>`count(*)` }).from(adminAuditLog);
+    
+    return {
+      logs,
+      total: Number(countResult[0]?.count || 0),
+    };
+  }
+
+  async getAdminStats(): Promise<any> {
+    const totalUsers = await db.select({ count: sql<number>`count(*)` }).from(users);
+    const bannedUsers = await db.select({ count: sql<number>`count(*)` }).from(users).where(eq(users.isBanned, true));
+    const totalListings = await db.select({ count: sql<number>`count(*)` }).from(listings);
+    const pendingListings = await db.select({ count: sql<number>`count(*)` }).from(listings).where(eq(listings.moderationStatus, "pending_review"));
+    const activeListings = await db.select({ count: sql<number>`count(*)` }).from(listings).where(eq(listings.status, "active"));
+    const totalTransactions = await db.select({ count: sql<number>`count(*)` }).from(transactions);
+    const completedTransactions = await db.select({ count: sql<number>`count(*)` }).from(transactions).where(eq(transactions.status, "completed"));
+    const openDisputes = await db.select({ count: sql<number>`count(*)` }).from(disputes).where(eq(disputes.status, "open"));
+    
+    return {
+      users: {
+        total: Number(totalUsers[0]?.count || 0),
+        banned: Number(bannedUsers[0]?.count || 0),
+      },
+      listings: {
+        total: Number(totalListings[0]?.count || 0),
+        pending: Number(pendingListings[0]?.count || 0),
+        active: Number(activeListings[0]?.count || 0),
+      },
+      transactions: {
+        total: Number(totalTransactions[0]?.count || 0),
+        completed: Number(completedTransactions[0]?.count || 0),
+      },
+      disputes: {
+        open: Number(openDisputes[0]?.count || 0),
+      },
+    };
   }
 }
 

@@ -17,6 +17,9 @@ import TransactionDetailPage from "@/pages/transaction-detail";
 import SellerOnboardingCompletePage from "@/pages/seller-onboarding-complete";
 import SellerOnboardingRefreshPage from "@/pages/seller-onboarding-refresh";
 import AdminDisputesPage from "@/pages/admin-disputes";
+import AdminListingsPage from "@/pages/admin-listings";
+import AdminUsersPage from "@/pages/admin-users";
+import AdminLogsPage from "@/pages/admin-logs";
 import ProfilePage from "@/pages/profile";
 import NotFound from "@/pages/not-found";
 
@@ -36,6 +39,9 @@ function Router() {
       <Route path="/seller/onboarding/complete" component={SellerOnboardingCompletePage} />
       <Route path="/seller/onboarding/refresh" component={SellerOnboardingRefreshPage} />
       <Route path="/admin/disputes" component={AdminDisputesPage} />
+      <Route path="/admin/listings" component={AdminListingsPage} />
+      <Route path="/admin/users" component={AdminUsersPage} />
+      <Route path="/admin/logs" component={AdminLogsPage} />
       <Route path="/profile" component={ProfilePage} />
       <Route component={NotFound} />
     </Switch>

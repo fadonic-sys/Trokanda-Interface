@@ -1620,6 +1620,280 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // ADMIN LISTING MODERATION ROUTES
+  // ==========================================
+
+  // Admin: Get dashboard statistics
+  app.get("/api/admin/stats", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const stats = await storage.getAdminStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get pending listings for moderation
+  app.get("/api/admin/listings/pending", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { limit = "20", offset = "0" } = req.query;
+      const { listings: pendingListings, total } = await storage.getPendingListings(
+        parseInt(limit as string),
+        parseInt(offset as string)
+      );
+
+      const enrichedListings = await Promise.all(
+        pendingListings.map(async (listing) => {
+          const seller = await storage.getUser(listing.sellerId);
+          const documents = await storage.getListingDocuments(listing.id);
+          return {
+            ...listing,
+            seller: seller ? { id: seller.id, name: seller.name, email: seller.email } : null,
+            documentsCount: documents.length,
+          };
+        })
+      );
+
+      res.json({
+        listings: enrichedListings,
+        pagination: {
+          total,
+          limit: parseInt(limit as string),
+          offset: parseInt(offset as string),
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching pending listings:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Approve a listing
+  app.post("/api/admin/listings/:id/approve", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      const updated = await storage.moderateListing(req.params.id, "approved", userId);
+
+      await storage.createNotification({
+        userId: listing.sellerId,
+        type: "transaction_update",
+        title: "Annonce approuvée",
+        message: `Votre annonce "${listing.title}" a été approuvée et est maintenant visible.`,
+        actionUrl: `/listings/${listing.id}`,
+      });
+
+      await storage.createAdminAuditLog({
+        adminId: userId,
+        action: "listing_approved",
+        targetType: "listing",
+        targetId: req.params.id,
+        details: { listingTitle: listing.title },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, listing: updated });
+    } catch (error) {
+      console.error("Error approving listing:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Reject a listing
+  app.post("/api/admin/listings/:id/reject", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { reason } = req.body;
+
+      if (!reason) {
+        return res.status(400).json({ message: "Une raison de rejet est requise" });
+      }
+
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      const updated = await storage.moderateListing(req.params.id, "rejected", userId, reason);
+
+      await storage.createNotification({
+        userId: listing.sellerId,
+        type: "transaction_update",
+        title: "Annonce rejetée",
+        message: `Votre annonce "${listing.title}" a été rejetée. Raison: ${reason}`,
+        actionUrl: `/listings/${listing.id}`,
+      });
+
+      await storage.createAdminAuditLog({
+        adminId: userId,
+        action: "listing_rejected",
+        targetType: "listing",
+        targetId: req.params.id,
+        details: { listingTitle: listing.title, reason },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, listing: updated });
+    } catch (error) {
+      console.error("Error rejecting listing:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get all users
+  app.get("/api/admin/users", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { search, isBanned, page = "1", limit = "20" } = req.query;
+      
+      const { users: userList, total } = await storage.getAllUsers({
+        search: search as string,
+        isBanned: isBanned === "true" ? true : isBanned === "false" ? false : undefined,
+        page: parseInt(page as string),
+        limit: parseInt(limit as string),
+      });
+
+      const safeUsers = userList.map(u => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        avatarUrl: u.avatarUrl,
+        country: u.country,
+        isBanned: u.isBanned,
+        bannedAt: u.bannedAt,
+        banReason: u.banReason,
+        role: u.role,
+        isAdmin: u.isAdmin,
+        isProfessionalSeller: u.isProfessionalSeller,
+        stripeAccountComplete: u.stripeAccountComplete,
+        createdAt: u.createdAt,
+      }));
+
+      res.json({
+        users: safeUsers,
+        pagination: {
+          page: parseInt(page as string),
+          limit: parseInt(limit as string),
+          total,
+          totalPages: Math.ceil(total / parseInt(limit as string)),
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Ban a user
+  app.post("/api/admin/users/:id/ban", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const adminId = req.user.claims.sub;
+      const { reason } = req.body;
+
+      if (!reason) {
+        return res.status(400).json({ message: "Une raison de bannissement est requise" });
+      }
+
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ message: "Utilisateur non trouvé" });
+      }
+
+      if (user.isAdmin) {
+        return res.status(403).json({ message: "Impossible de bannir un administrateur" });
+      }
+
+      const updated = await storage.banUser(req.params.id, adminId, reason);
+
+      await storage.createAdminAuditLog({
+        adminId,
+        action: "user_banned",
+        targetType: "user",
+        targetId: req.params.id,
+        details: { userName: user.name, userEmail: user.email, reason },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, user: updated });
+    } catch (error) {
+      console.error("Error banning user:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Unban a user
+  app.post("/api/admin/users/:id/unban", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const adminId = req.user.claims.sub;
+
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ message: "Utilisateur non trouvé" });
+      }
+
+      const updated = await storage.unbanUser(req.params.id);
+
+      await storage.createAdminAuditLog({
+        adminId,
+        action: "user_unbanned",
+        targetType: "user",
+        targetId: req.params.id,
+        details: { userName: user.name, userEmail: user.email },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, user: updated });
+    } catch (error) {
+      console.error("Error unbanning user:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get audit logs
+  app.get("/api/admin/logs", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { limit = "50", offset = "0" } = req.query;
+      
+      const { logs, total } = await storage.getAdminAuditLogs(
+        parseInt(limit as string),
+        parseInt(offset as string)
+      );
+
+      const enrichedLogs = await Promise.all(
+        logs.map(async (log) => {
+          const admin = await storage.getUser(log.adminId);
+          return {
+            ...log,
+            admin: admin ? { id: admin.id, name: admin.name, email: admin.email } : null,
+          };
+        })
+      );
+
+      res.json({
+        logs: enrichedLogs,
+        pagination: {
+          total,
+          limit: parseInt(limit as string),
+          offset: parseInt(offset as string),
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // ==========================================
   // REVIEWS ROUTES
   // ==========================================
 

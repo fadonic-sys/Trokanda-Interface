@@ -13,6 +13,10 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
+// User roles for admin system
+export const userRoles = ["user", "moderator", "super_admin"] as const;
+export type UserRole = (typeof userRoles)[number];
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").unique(),
@@ -24,6 +28,11 @@ export const users = pgTable("users", {
   city: text("city"),
   country: text("country"),
   isAdmin: boolean("is_admin").default(false),
+  role: text("role").$type<UserRole>().default("user"),
+  isBanned: boolean("is_banned").default(false),
+  bannedAt: timestamp("banned_at"),
+  banReason: text("ban_reason"),
+  bannedBy: varchar("banned_by"),
   isProfessionalSeller: boolean("is_professional_seller").default(false),
   tvaNumber: text("tva_number"),
   tvaCountry: text("tva_country"),
@@ -52,6 +61,11 @@ export type User = typeof users.$inferSelect;
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   isAdmin: true,
+  role: true,
+  isBanned: true,
+  bannedAt: true,
+  banReason: true,
+  bannedBy: true,
   createdAt: true,
   updatedAt: true,
   tvaVerified: true,
@@ -100,6 +114,10 @@ export type ListingType = (typeof listingTypes)[number];
 export const listingStatuses = ["active", "pending", "sold", "expired", "cancelled"] as const;
 export type ListingStatus = (typeof listingStatuses)[number];
 
+// Moderation status for admin review workflow
+export const moderationStatuses = ["pending_review", "approved", "rejected", "suspended"] as const;
+export type ModerationStatus = (typeof moderationStatuses)[number];
+
 export const listings = pgTable("listings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   sellerId: varchar("seller_id").notNull().references(() => users.id),
@@ -112,6 +130,10 @@ export const listings = pgTable("listings", {
   sellingPrice: decimal("selling_price", { precision: 10, scale: 2 }).notNull(),
   imageUrl: text("image_url"),
   status: text("status").notNull().$type<ListingStatus>().default("active"),
+  moderationStatus: text("moderation_status").$type<ModerationStatus>().default("pending_review"),
+  rejectionReason: text("rejection_reason"),
+  moderatedBy: varchar("moderated_by").references(() => users.id),
+  moderatedAt: timestamp("moderated_at"),
   details: text("details"),
   documentUrl: text("document_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -121,6 +143,10 @@ export const insertListingSchema = createInsertSchema(listings).omit({
   id: true,
   createdAt: true,
   status: true,
+  moderationStatus: true,
+  rejectionReason: true,
+  moderatedBy: true,
+  moderatedAt: true,
 }).extend({
   originalPrice: z.string().or(z.number()),
   sellingPrice: z.string().or(z.number()),
