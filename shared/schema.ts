@@ -19,8 +19,23 @@ export const users = pgTable("users", {
   name: text("name"),
   avatarUrl: text("avatar_url"),
   phone: text("phone"),
+  address: text("address"),
+  postalCode: text("postal_code"),
+  city: text("city"),
   country: text("country"),
   isAdmin: boolean("is_admin").default(false),
+  isProfessionalSeller: boolean("is_professional_seller").default(false),
+  tvaNumber: text("tva_number"),
+  tvaCountry: text("tva_country"),
+  tvaVerified: boolean("tva_verified").default(false),
+  tvaVerifiedAt: timestamp("tva_verified_at"),
+  companyName: text("company_name"),
+  siret: text("siret"),
+  legalStatus: text("legal_status"),
+  bankDetailsEncrypted: text("bank_details_encrypted"),
+  bankAccountHolder: text("bank_account_holder"),
+  bankCountry: text("bank_country"),
+  bankVerified: boolean("bank_verified").default(false),
   stripeAccountId: text("stripe_account_id"),
   stripeAccountComplete: boolean("stripe_account_complete").default(false),
   stripeOnboardingStartedAt: timestamp("stripe_onboarding_started_at"),
@@ -39,9 +54,45 @@ export const insertUserSchema = createInsertSchema(users).omit({
   isAdmin: true,
   createdAt: true,
   updatedAt: true,
+  tvaVerified: true,
+  tvaVerifiedAt: true,
+  bankVerified: true,
+  bankDetailsEncrypted: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export const updateProfileSchema = z.object({
+  name: z.string().min(1).optional(),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  postalCode: z.string().optional(),
+  city: z.string().optional(),
+  country: z.string().optional(),
+  avatarUrl: z.string().optional(),
+});
+
+export type UpdateProfile = z.infer<typeof updateProfileSchema>;
+
+export const bankDetailsSchema = z.object({
+  iban: z.string().min(14).max(34),
+  bic: z.string().min(8).max(11).optional(),
+  accountHolder: z.string().min(1),
+  bankCountry: z.string().length(2),
+});
+
+export type BankDetails = z.infer<typeof bankDetailsSchema>;
+
+export const professionalStatusSchema = z.object({
+  isProfessionalSeller: z.boolean(),
+  companyName: z.string().optional(),
+  siret: z.string().optional(),
+  legalStatus: z.string().optional(),
+  tvaNumber: z.string().optional(),
+  tvaCountry: z.string().length(2).optional(),
+});
+
+export type ProfessionalStatus = z.infer<typeof professionalStatusSchema>;
 
 export const listingTypes = ["flight", "hotel", "activity"] as const;
 export type ListingType = (typeof listingTypes)[number];

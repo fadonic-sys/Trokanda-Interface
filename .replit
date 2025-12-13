@@ -40,3 +40,8 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_database:1.0.0", "stripe:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+ENCRYPTION_KEY = "36350469c562edb7bb655f8cc86c24edc4ba57201a1aa0b6dec829fc027abe21"

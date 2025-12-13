@@ -1,0 +1,423 @@
+// TROKANDA - API Routes d'Authentification
+2// Inscription, connexion, déconnexion et gestion de session
+3
+4import { NextRequest, NextResponse } from 'next/server';
+5import { PrismaClient } from '@prisma/client';
+6import { 
+7  generateToken, 
+8  generateRefreshToken, 
+9  verifyToken,
+10  hashPassword, 
+11  verifyPassword,
+12  validatePasswordStrength 
+13} from '@/middleware/auth';
+14
+15const prisma = new PrismaClient();
+16
+17// ============================================
+18// POST /api/auth/register - Inscription
+19// ============================================
+20
+21export async function POST(request: NextRequest) {
+22  const { pathname } = new URL(request.url);
+23  
+24  if (pathname.endsWith('/register')) {
+25    return handleRegister(request);
+26  } else if (pathname.endsWith('/login')) {
+27    return handleLogin(request);
+28  } else if (pathname.endsWith('/logout')) {
+29    return handleLogout(request);
+30  } else if (pathname.endsWith('/refresh')) {
+31    return handleRefreshToken(request);
+32  }
+33  
+34  return NextResponse.json({ error: 'Route non trouvée' }, { status: 404 });
+35}
+36
+37// ============================================
+38// INSCRIPTION
+39// ============================================
+40
+41async function handleRegister(request: NextRequest) {
+42  try {
+43    const body = await request.json();
+44    const { email, password, name, city, country } = body;
+45
+46    // Validation des champs requis
+47    if (!email || !password) {
+48      return NextResponse.json(
+49        { error: 'Email et mot de passe requis' },
+50        { status: 400 }
+51      );
+52    }
+53
+54    // Validation email
+55    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+56    if (!emailRegex.test(email)) {
+57      return NextResponse.json(
+58        { error: 'Format d\'email invalide' },
+59        { status: 400 }
+60      );
+61    }
+62
+63    // Validation force du mot de passe
+64    const passwordValidation = validatePasswordStrength(password);
+65    if (!passwordValidation.isValid) {
+66      return NextResponse.json(
+67        { 
+68          error: 'Mot de passe trop faible',
+69          details: passwordValidation.errors
+70        },
+71        { status: 400 }
+72      );
+73    }
+74
+75    // Vérifier si l'email existe déjà
+76    const existingUser = await prisma.user.findUnique({
+77      where: { email: email.toLowerCase() }
+78    });
+79
+80    if (existingUser) {
+81      return NextResponse.json(
+82        { error: 'Cet email est déjà utilisé' },
+83        { status: 409 }
+84      );
+85    }
+86
+87    // Hasher le mot de passe
+88    const passwordHash = await hashPassword(password);
+89
+90    // Créer l'utilisateur
+91    const user = await prisma.user.create({
+92      data: {
+93        email: email.toLowerCase(),
+94        passwordHash,
+95        name: name || null,
+96        city: city || null,
+97        country: country || 'FR',
+98        isProfessionalSeller: false,
+99        isVerified: false,
+100        isActive: true,
+101        role: 'USER'
+102      },
+103      select: {
+104        id: true,
+105        email: true,
+106        name: true,
+107        city: true,
+108        country: true,
+109        createdAt: true
+110      }
+111    });
+112
+113    // Générer les tokens
+114    const accessToken = generateToken({
+115      id: user.id,
+116      email: user.email,
+117      role: 'USER'
+118    });
+119    
+120    const refreshToken = generateRefreshToken(user.id);
+121
+122    // Créer une session
+123    await prisma.session.create({
+124      data: {
+125        userId: user.id,
+126        token: refreshToken,
+127        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 jours
+128        userAgent: request.headers.get('user-agent') || undefined,
+129        ipAddress: request.headers.get('x-forwarded-for') || undefined
+130      }
+131    });
+132
+133    return NextResponse.json({
+134      message: 'Inscription réussie',
+135      user,
+136      tokens: {
+137        accessToken,
+138        refreshToken,
+139        expiresIn: 7 * 24 * 60 * 60 // 7 jours en secondes
+140      }
+141    }, { status: 201 });
+142
+143  } catch (error) {
+144    console.error('Erreur inscription:', error);
+145    return NextResponse.json(
+146      { error: 'Erreur lors de l\'inscription' },
+147      { status: 500 }
+148    );
+149  }
+150}
+151
+152// ============================================
+153// CONNEXION
+154// ============================================
+155
+156async function handleLogin(request: NextRequest) {
+157  try {
+158    const body = await request.json();
+159    const { email, password } = body;
+160
+161    if (!email || !password) {
+162      return NextResponse.json(
+163        { error: 'Email et mot de passe requis' },
+164        { status: 400 }
+165      );
+166    }
+167
+168    // Rechercher l'utilisateur
+169    const user = await prisma.user.findUnique({
+170      where: { email: email.toLowerCase() },
+171      select: {
+172        id: true,
+173        email: true,
+174        name: true,
+175        passwordHash: true,
+176        role: true,
+177        isActive: true,
+178        isProfessionalSeller: true,
+179        tvaVerified: true,
+180        avatarUrl: true,
+181        city: true,
+182        country: true
+183      }
+184    });
+185
+186    if (!user || !user.passwordHash) {
+187      return NextResponse.json(
+188        { error: 'Email ou mot de passe incorrect' },
+189        { status: 401 }
+190      );
+191    }
+192
+193    // Vérifier si le compte est actif
+194    if (!user.isActive) {
+195      return NextResponse.json(
+196        { error: 'Ce compte a été désactivé' },
+197        { status: 403 }
+198      );
+199    }
+200
+201    // Vérifier le mot de passe
+202    const isValidPassword = await verifyPassword(password, user.passwordHash);
+203    
+204    if (!isValidPassword) {
+205      return NextResponse.json(
+206        { error: 'Email ou mot de passe incorrect' },
+207        { status: 401 }
+208      );
+209    }
+210
+211    // Générer les tokens
+212    const accessToken = generateToken({
+213      id: user.id,
+214      email: user.email,
+215      role: user.role
+216    });
+217    
+218    const refreshToken = generateRefreshToken(user.id);
+219
+220    // Créer une nouvelle session
+221    await prisma.session.create({
+222      data: {
+223        userId: user.id,
+224        token: refreshToken,
+225        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+226        userAgent: request.headers.get('user-agent') || undefined,
+227        ipAddress: request.headers.get('x-forwarded-for') || undefined
+228      }
+229    });
+230
+231    // Mettre à jour la date de dernière connexion
+232    await prisma.user.update({
+233      where: { id: user.id },
+234      data: { lastLoginAt: new Date() }
+235    });
+236
+237    // Retourner la réponse sans le hash du mot de passe
+238    const { passwordHash: _, ...userWithoutPassword } = user;
+239
+240    return NextResponse.json({
+241      message: 'Connexion réussie',
+242      user: userWithoutPassword,
+243      tokens: {
+244        accessToken,
+245        refreshToken,
+246        expiresIn: 7 * 24 * 60 * 60
+247      }
+248    });
+249
+250  } catch (error) {
+251    console.error('Erreur connexion:', error);
+252    return NextResponse.json(
+253      { error: 'Erreur lors de la connexion' },
+254      { status: 500 }
+255    );
+256  }
+257}
+258
+259// ============================================
+260// DÉCONNEXION
+261// ============================================
+262
+263async function handleLogout(request: NextRequest) {
+264  try {
+265    const body = await request.json();
+266    const { refreshToken } = body;
+267
+268    if (refreshToken) {
+269      // Supprimer la session
+270      await prisma.session.deleteMany({
+271        where: { token: refreshToken }
+272      });
+273    }
+274
+275    return NextResponse.json({
+276      message: 'Déconnexion réussie'
+277    });
+278
+279  } catch (error) {
+280    console.error('Erreur déconnexion:', error);
+281    return NextResponse.json(
+282      { error: 'Erreur lors de la déconnexion' },
+283      { status: 500 }
+284    );
+285  }
+286}
+287
+288// ============================================
+289// RAFRAÎCHISSEMENT DU TOKEN
+290// ============================================
+291
+292async function handleRefreshToken(request: NextRequest) {
+293  try {
+294    const body = await request.json();
+295    const { refreshToken } = body;
+296
+297    if (!refreshToken) {
+298      return NextResponse.json(
+299        { error: 'Token de rafraîchissement requis' },
+300        { status: 400 }
+301      );
+302    }
+303
+304    // Vérifier le token
+305    const decoded = verifyToken(refreshToken);
+306    
+307    if (!decoded) {
+308      return NextResponse.json(
+309        { error: 'Token invalide ou expiré' },
+310        { status: 401 }
+311      );
+312    }
+313
+314    // Vérifier la session en base
+315    const session = await prisma.session.findUnique({
+316      where: { token: refreshToken },
+317      include: {
+318        user: {
+319          select: {
+320            id: true,
+321            email: true,
+322            role: true,
+323            isActive: true
+324          }
+325        }
+326      }
+327    });
+328
+329    if (!session || session.expiresAt < new Date()) {
+330      return NextResponse.json(
+331        { error: 'Session expirée' },
+332        { status: 401 }
+333      );
+334    }
+335
+336    if (!session.user.isActive) {
+337      return NextResponse.json(
+338        { error: 'Compte désactivé' },
+339        { status: 403 }
+340      );
+341    }
+342
+343    // Générer un nouveau access token
+344    const newAccessToken = generateToken({
+345      id: session.user.id,
+346      email: session.user.email,
+347      role: session.user.role
+348    });
+349
+350    return NextResponse.json({
+351      accessToken: newAccessToken,
+352      expiresIn: 7 * 24 * 60 * 60
+353    });
+354
+355  } catch (error) {
+356    console.error('Erreur rafraîchissement token:', error);
+357    return NextResponse.json(
+358      { error: 'Erreur lors du rafraîchissement du token' },
+359      { status: 500 }
+360    );
+361  }
+362}
+363
+364// ============================================
+365// GET - Vérifier la session courante
+366// ============================================
+367
+368export async function GET(request: NextRequest) {
+369  try {
+370    const authHeader = request.headers.get('Authorization');
+371    
+372    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+373      return NextResponse.json(
+374        { authenticated: false },
+375        { status: 200 }
+376      );
+377    }
+378
+379    const token = authHeader.split(' ')[1];
+380    const decoded = verifyToken(token);
+381
+382    if (!decoded) {
+383      return NextResponse.json(
+384        { authenticated: false },
+385        { status: 200 }
+386      );
+387    }
+388
+389    const user = await prisma.user.findUnique({
+390      where: { id: decoded.userId },
+391      select: {
+392        id: true,
+393        email: true,
+394        name: true,
+395        avatarUrl: true,
+396        role: true,
+397        isActive: true,
+398        isProfessionalSeller: true,
+399        tvaVerified: true
+400      }
+401    });
+402
+403    if (!user || !user.isActive) {
+404      return NextResponse.json(
+405        { authenticated: false },
+406        { status: 200 }
+407      );
+408    }
+409
+410    return NextResponse.json({
+411      authenticated: true,
+412      user
+413    });
+414
+415  } catch (error) {
+416    console.error('Erreur vérification session:', error);
+417    return NextResponse.json(
+418      { authenticated: false },
+419      { status: 200 }
+420    );
+421  }
+422}
+423

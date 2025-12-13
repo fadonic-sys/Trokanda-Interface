@@ -1859,5 +1859,231 @@ export async function registerRoutes(
     }
   });
 
+  // ==========================================
+  // USER PROFILE MANAGEMENT ROUTES
+  // ==========================================
+
+  // Get current user profile
+  app.get("/api/user/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "Utilisateur non trouvé" });
+      }
+
+      const { encryptBankDetails, maskIban, decryptBankDetails } = await import("./lib/encryption");
+      
+      let maskedBankDetails = null;
+      if (user.bankDetailsEncrypted) {
+        try {
+          const decrypted = decryptBankDetails(user.bankDetailsEncrypted);
+          maskedBankDetails = {
+            iban: maskIban(decrypted.iban),
+            bic: decrypted.bic ? "****" : undefined,
+            accountHolder: user.bankAccountHolder,
+            bankCountry: user.bankCountry,
+            verified: user.bankVerified,
+          };
+        } catch (e) {
+          console.error("Error decrypting bank details:", e);
+        }
+      }
+
+      res.json({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        phone: user.phone,
+        address: user.address,
+        postalCode: user.postalCode,
+        city: user.city,
+        country: user.country,
+        isProfessionalSeller: user.isProfessionalSeller,
+        companyName: user.companyName,
+        siret: user.siret,
+        legalStatus: user.legalStatus,
+        tvaNumber: user.tvaNumber,
+        tvaCountry: user.tvaCountry,
+        tvaVerified: user.tvaVerified,
+        tvaVerifiedAt: user.tvaVerifiedAt,
+        bankDetails: maskedBankDetails,
+        stripeAccountComplete: user.stripeAccountComplete,
+        averageRating: user.averageRating,
+        reviewCount: user.reviewCount,
+        createdAt: user.createdAt,
+      });
+    } catch (error) {
+      console.error("Error fetching profile:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Update user profile
+  app.patch("/api/user/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { updateProfileSchema } = await import("@shared/schema");
+      
+      const validatedData = updateProfileSchema.parse(req.body);
+      
+      const updated = await storage.updateUser(userId, {
+        ...validatedData,
+        updatedAt: new Date(),
+      });
+
+      res.json({
+        success: true,
+        message: "Profil mis à jour",
+        user: updated,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Données invalides", errors: error.errors });
+      }
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Add/Update bank details
+  app.post("/api/user/bank-details", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { bankDetailsSchema } = await import("@shared/schema");
+      const { encryptBankDetails, validateIbanFormat, validateBicFormat, maskIban } = await import("./lib/encryption");
+      
+      const validatedData = bankDetailsSchema.parse(req.body);
+      
+      if (!validateIbanFormat(validatedData.iban)) {
+        return res.status(400).json({ message: "IBAN invalide" });
+      }
+      
+      if (validatedData.bic && !validateBicFormat(validatedData.bic)) {
+        return res.status(400).json({ message: "BIC invalide" });
+      }
+
+      const encrypted = encryptBankDetails({
+        iban: validatedData.iban.replace(/\s/g, "").toUpperCase(),
+        bic: validatedData.bic?.replace(/\s/g, "").toUpperCase(),
+        accountHolder: validatedData.accountHolder,
+        bankCountry: validatedData.bankCountry.toUpperCase(),
+      });
+
+      await storage.updateUser(userId, {
+        bankDetailsEncrypted: encrypted,
+        bankAccountHolder: validatedData.accountHolder,
+        bankCountry: validatedData.bankCountry.toUpperCase(),
+        bankVerified: false,
+        updatedAt: new Date(),
+      });
+
+      res.json({
+        success: true,
+        message: "Coordonnées bancaires enregistrées",
+        maskedIban: maskIban(validatedData.iban),
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Données invalides", errors: error.errors });
+      }
+      console.error("Error saving bank details:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Update professional seller status
+  app.put("/api/user/professional-status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { professionalStatusSchema } = await import("@shared/schema");
+      const { validateVatFormat, verifyVatWithVies } = await import("./lib/tva-service");
+      
+      const validatedData = professionalStatusSchema.parse(req.body);
+      
+      let tvaVerified = false;
+      let tvaVerifiedAt = null;
+      
+      if (validatedData.isProfessionalSeller && validatedData.tvaNumber) {
+        const formatCheck = validateVatFormat(validatedData.tvaNumber);
+        if (!formatCheck.valid) {
+          return res.status(400).json({ 
+            message: formatCheck.error || "Format de numéro de TVA invalide" 
+          });
+        }
+        
+        const viesResult = await verifyVatWithVies(validatedData.tvaNumber);
+        if (viesResult.valid) {
+          tvaVerified = true;
+          tvaVerifiedAt = new Date();
+        }
+      }
+
+      await storage.updateUser(userId, {
+        isProfessionalSeller: validatedData.isProfessionalSeller,
+        companyName: validatedData.companyName || null,
+        siret: validatedData.siret || null,
+        legalStatus: validatedData.legalStatus || null,
+        tvaNumber: validatedData.tvaNumber || null,
+        tvaCountry: validatedData.tvaCountry || null,
+        tvaVerified,
+        tvaVerifiedAt,
+        updatedAt: new Date(),
+      });
+
+      res.json({
+        success: true,
+        message: validatedData.isProfessionalSeller 
+          ? "Statut professionnel activé" 
+          : "Statut professionnel désactivé",
+        tvaVerified,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Données invalides", errors: error.errors });
+      }
+      console.error("Error updating professional status:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Verify TVA number
+  app.post("/api/user/verify-tva", isAuthenticated, async (req: any, res) => {
+    try {
+      const { tvaNumber } = req.body;
+      
+      if (!tvaNumber) {
+        return res.status(400).json({ message: "Numéro de TVA requis" });
+      }
+
+      const { validateVatFormat, verifyVatWithVies } = await import("./lib/tva-service");
+      
+      const formatCheck = validateVatFormat(tvaNumber);
+      if (!formatCheck.valid) {
+        return res.status(400).json({ 
+          valid: false,
+          message: formatCheck.error 
+        });
+      }
+      
+      const viesResult = await verifyVatWithVies(tvaNumber);
+      
+      res.json({
+        valid: viesResult.valid,
+        countryCode: viesResult.countryCode,
+        name: viesResult.name,
+        address: viesResult.address,
+        message: viesResult.valid 
+          ? "Numéro de TVA vérifié avec succès" 
+          : viesResult.error,
+      });
+    } catch (error) {
+      console.error("Error verifying TVA:", error);
+      res.status(500).json({ message: "Erreur lors de la vérification" });
+    }
+  });
+
   return httpServer;
 }
