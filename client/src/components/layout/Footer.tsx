@@ -3,32 +3,19 @@ import { Plane, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function Footer() {
-  const footerLinks = {
-    product: [
-      { label: "Explorer", href: "/search" },
-      { label: "Vendre", href: "/sell" },
-      { label: "Comment ça marche", href: "/how-it-works" },
-      { label: "Tarifs", href: "/pricing" },
-    ],
-    company: [
-      { label: "À propos", href: "/about" },
-      { label: "Blog", href: "/blog" },
-      { label: "Carrières", href: "/careers" },
-      { label: "Presse", href: "/press" },
-    ],
-    support: [
-      { label: "Centre d'aide", href: "/help" },
-      { label: "Sécurité", href: "/security" },
-      { label: "Contact", href: "/contact" },
-      { label: "FAQ", href: "/faq" },
-    ],
-    legal: [
-      { label: "Conditions d'utilisation", href: "/terms" },
-      { label: "Politique de confidentialité", href: "/privacy" },
-      { label: "Mentions légales", href: "/legal" },
-      { label: "Cookies", href: "/cookies" },
-    ],
-  };
+  const mainLinks = [
+    { label: "Explorer", href: "/search" },
+    { label: "Vendre", href: "/sell" },
+    { label: "Comment ça marche", href: "/how-it-works" },
+    { label: "FAQ", href: "/faq" },
+    { label: "Contact", href: "/contact" },
+  ];
+
+  const legalLinks = [
+    { label: "CGU", href: "/terms" },
+    { label: "Confidentialité", href: "/privacy" },
+    { label: "Mentions légales", href: "/legal" },
+  ];
 
   const socialLinks = [
     { icon: Facebook, href: "#", label: "Facebook" },
@@ -39,18 +26,17 @@ export function Footer() {
 
   return (
     <footer className="border-t border-border bg-card">
-      <div className="container mx-auto max-w-7xl px-4 py-12">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-2">
-            <Link href="/" className="mb-4 flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
-                <Plane className="h-5 w-5 text-primary-foreground" />
+      <div className="container mx-auto max-w-7xl px-4 py-6 md:py-10">
+        <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col items-center md:items-start">
+            <Link href="/" className="mb-3 flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
+                <Plane className="h-4 w-4 text-primary-foreground" />
               </div>
-              <span className="font-serif text-xl font-bold tracking-tight text-foreground">TROKANDA</span>
+              <span className="font-serif text-lg font-bold tracking-tight text-foreground">TROKANDA</span>
             </Link>
-            <p className="mb-4 max-w-xs text-body-sm text-muted-foreground">
-              La marketplace qui donne une seconde vie à vos voyages. Revendez ou achetez 
-              billets d'avion, nuits d'hôtel et activités en toute sécurité.
+            <p className="mb-3 max-w-xs text-center text-xs text-muted-foreground md:text-left">
+              La marketplace qui donne une seconde vie à vos voyages.
             </p>
             <div className="flex gap-1">
               {socialLinks.map((social) => (
@@ -58,80 +44,55 @@ export function Footer() {
                   key={social.label}
                   variant="ghost"
                   size="icon"
+                  className="h-8 w-8"
                   asChild
                   data-testid={`link-social-${social.label.toLowerCase()}`}
                 >
                   <a href={social.href} aria-label={social.label}>
-                    <social.icon className="h-5 w-5" />
+                    <social.icon className="h-4 w-4" />
                   </a>
                 </Button>
               ))}
             </div>
           </div>
 
-          <div>
-            <h4 className="mb-4 font-serif font-semibold text-foreground">Produit</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.product.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="text-body-sm text-muted-foreground transition-colors hover:text-foreground">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 md:gap-x-6">
+            {mainLinks.map((link) => (
+              <Link 
+                key={link.href} 
+                href={link.href} 
+                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                data-testid={`link-footer-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
 
-          <div>
-            <h4 className="mb-4 font-serif font-semibold text-foreground">Entreprise</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.company.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="text-body-sm text-muted-foreground transition-colors hover:text-foreground">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="mb-4 font-serif font-semibold text-foreground">Support</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.support.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="text-body-sm text-muted-foreground transition-colors hover:text-foreground">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="mb-4 font-serif font-semibold text-foreground">Légal</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.legal.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="text-body-sm text-muted-foreground transition-colors hover:text-foreground">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-8 sm:flex-row">
-          <p className="text-body-sm text-muted-foreground">
-            © {new Date().getFullYear()} TROKANDA. Tous droits réservés.
-          </p>
-          <div className="flex items-center gap-3 text-body-sm text-muted-foreground">
-            <span>Paiement sécurisé par</span>
-            <div className="flex items-center gap-1 rounded-md border border-border bg-muted/50 px-3 py-1 font-semibold text-foreground">
+          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground md:justify-end">
+            <span>Paiement sécurisé</span>
+            <div className="rounded border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground">
               Stripe
             </div>
           </div>
+        </div>
+
+        <div className="mt-6 flex flex-col items-center gap-3 border-t border-border pt-4 md:flex-row md:justify-between">
+          <p className="text-xs text-muted-foreground">
+            © {new Date().getFullYear()} TROKANDA. Tous droits réservés.
+          </p>
+          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+            {legalLinks.map((link) => (
+              <Link 
+                key={link.href} 
+                href={link.href} 
+                className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                data-testid={`link-legal-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>
