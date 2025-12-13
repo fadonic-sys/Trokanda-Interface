@@ -1,0 +1,160 @@
+Parfait Adonice, je vais te créer **un package complet et prêt à intégrer sur Replit** qui regroupe :
+
+1. **CGU**
+2. **Politique de Confidentialité / RGPD**
+3. **Modal de sécurité pour les paiements**
+
+Le tout avec **animations, dark mode automatique et scroll optimisé mobile**, pour que tes utilisateurs aient confiance et que l’interface soit professionnelle et engageante.
+
+---
+
+```jsx
+// LegalModal.jsx
+import React, { useState, useEffect } from "react";
+
+// Composant Modal complet pour CGU + RGPD + Paiements
+const LegalModal = ({ type }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    // Détection automatique du mode sombre selon l'heure locale
+    const hour = new Date().getHours();
+    setDarkMode(hour >= 18 || hour < 6);
+  }, []);
+
+  const handleOpen = () => setIsOpen(true);
+  const handleClose = () => setIsOpen(false);
+
+  const content = () => {
+    if (type === "cgu") {
+      return (
+        <>
+          <h2 className="text-2xl font-bold mb-4">Conditions Générales d'Utilisation & Règles de Confiance</h2>
+          <div className="space-y-4 text-gray-700 dark:text-gray-200">
+            <p><strong>1. Objet :</strong> TROKANDA permet aux utilisateurs de publier et échanger des réservations non remboursables de manière sécurisée.</p>
+            <p><strong>2. Accès :</strong> Réservé aux majeurs, inscription avec informations exactes, confidentialité des identifiants obligatoire.</p>
+            <p><strong>3. Publication :</strong> Les utilisateurs publient des réservations exactes et vérifiables. TROKANDA facilite mais n’est pas responsable du contenu.</p>
+            <p><strong>4. Paiement et sécurité :</strong> Transactions sécurisées, fonds libérés après validation. Signalement immédiat en cas de fraude.</p>
+            <p><strong>5. Médiation :</strong> En cas de litige, TROKANDA intervient pour résoudre le conflit et peut suspendre les fonds.</p>
+            <p><strong>6. Responsabilités :</strong> Informations exactes, respect des lois et autres utilisateurs, pas de réservations fictives.</p>
+            <p><strong>7. Confidentialité :</strong> Données protégées, collectées uniquement pour l’amélioration du service, pas revendues.</p>
+            <p><strong>8. Règles de confiance :</strong> Vérification d’identité, notation et avis, protection contre la fraude, communication sécurisée, badges “Early Trader”, preuves visibles des transactions réussies.</p>
+            <p><strong>9. Modifications :</strong> TROKANDA peut modifier les CGU, notification aux utilisateurs, usage continu = acceptation.</p>
+            <p><strong>10. Résiliation :</strong> Suspension ou suppression en cas de violation grave ou fraude.</p>
+            <p><strong>11. Loi applicable :</strong> Régie par la législation locale de TROKANDA.</p>
+          </div>
+        </>
+      );
+    } else if (type === "privacy") {
+      return (
+        <>
+          <h2 className="text-2xl font-bold mb-4">Politique de Confidentialité & RGPD</h2>
+          <div className="space-y-4 text-gray-700 dark:text-gray-200">
+            <p><strong>1. Collecte des données :</strong> Nous collectons uniquement les informations nécessaires à la publication et au transfert sécurisé des réservations (nom, email, téléphone, informations de paiement).</p>
+            <p><strong>2. Utilisation des données :</strong> Les données servent exclusivement à :</p>
+            <ul className="list-disc ml-6">
+              <li>Gérer les transactions sécurisées</li>
+              <li>Communiquer avec les utilisateurs concernant leurs réservations</li>
+              <li>Améliorer le service et prévenir la fraude</li>
+            </ul>
+            <p><strong>3. Consentement :</strong> En utilisant TROKANDA, vous consentez à la collecte et au traitement de vos données conformément au RGPD.</p>
+            <p><strong>4. Sécurité :</strong> Données personnelles et paiements stockés de manière sécurisée et chiffrée, protocoles HTTPS et paiement PCI-DSS compliant.</p>
+            <p><strong>5. Partage :</strong> Les données ne sont jamais vendues. Partage possible uniquement pour exécution de la transaction ou obligations légales.</p>
+            <p><strong>6. Droits :</strong> Accès, rectification, suppression, portabilité et retrait du consentement à tout moment.</p>
+            <p><strong>7. Cookies :</strong> Utilisés pour améliorer l’expérience, préférence personnalisable.</p>
+            <p><strong>8. Conservation :</strong> Données conservées uniquement le temps nécessaire à l’exécution du service et obligations légales.</p>
+            <p><strong>9. Contact :</strong> Pour vos données personnelles : <span className="underline">contact@trokanda.com</span></p>
+            <p><strong>10. Modifications :</strong> Mise à jour possible pour conformité légale ou amélioration du service. Notification sur la plateforme.</p>
+          </div>
+        </>
+      );
+    } else if (type === "payments") {
+      return (
+        <>
+          <h2 className="text-2xl font-bold mb-4">Sécurité des Paiements</h2>
+          <div className="space-y-4 text-gray-700 dark:text-gray-200">
+            <p><strong>1. Plateforme sécurisée :</strong> Tous les paiements passent par un système chiffré et certifié PCI-DSS.</p>
+            <p><strong>2. Fonds sécurisés :</strong> L’argent n’est transféré que lorsque la réservation est validée par les deux parties.</p>
+            <p><strong>3. Médiation :</strong> En cas de litige, TROKANDA peut bloquer temporairement les fonds jusqu’à résolution.</p>
+            <p><strong>4. Protection des informations :</strong> Les données bancaires ne sont jamais stockées en clair et ne sont accessibles qu’au prestataire de paiement certifié.</p>
+            <p><strong>5. Notifications :</strong> Chaque transaction génère une confirmation instantanée par email et sur la plateforme.</p>
+          </div>
+        </>
+      );
+    }
+  };
+
+  return (
+    <div>
+      <button
+        onClick={handleOpen}
+        className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-500 transition"
+      >
+        {type === "cgu" && "Voir CGU & Règles de Confiance"}
+        {type === "privacy" && "Voir Politique de Confidentialité & RGPD"}
+        {type === "payments" && "Voir Sécurité des Paiements"}
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+          <div className={`bg-white ${darkMode ? 'dark:bg-gray-800' : ''} p-6 rounded-lg max-w-3xl w-full max-h-[80vh] overflow-y-auto relative transition-all duration-300`}>
+            <button
+              onClick={handleClose}
+              className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-lg font-bold"
+            >
+              &times;
+            </button>
+
+            {content()}
+
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={handleClose}
+                className="px-4 py-2 bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded hover:bg-gray-400 dark:hover:bg-gray-600 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default LegalModal;
+```
+
+---
+
+### Intégration dans Replit
+
+1. Crée un fichier `LegalModal.jsx` et colle ce code.
+2. Dans ta page principale, importe et utilise les trois boutons pour CGU, Politique RGPD et Paiements :
+
+```jsx
+import LegalModal from "./LegalModal";
+
+function App() {
+  return (
+    <div className="App space-y-4 p-4">
+      <h1 className="text-xl font-bold mb-4">Bienvenue sur TROKANDA</h1>
+      <LegalModal type="cgu" />
+      <LegalModal type="privacy" />
+      <LegalModal type="payments" />
+    </div>
+  );
+}
+
+export default App;
+```
+
+3. Assure-toi que **Tailwind CSS** est activé pour le style et le dark mode automatique.
+4. Les modals sont **scrollables**, **responsive**, et l’ouverture / fermeture a une **animation fluide**.
+
+---
+
+Si tu veux, je peux maintenant ajouter **une animation d’apparition plus avancée** avec **fade + slide**, et **un mini sommaire cliquable à l’intérieur de chaque modal** pour que l’utilisateur puisse naviguer directement sur la section CGU, RGPD ou Paiement qu’il veut lire.
+
+Veux que je fasse ça ?

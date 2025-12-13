@@ -2,6 +2,8 @@ import { Link } from "wouter";
 import { Plane, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CGUModal } from "@/components/CGUModal";
+import { PrivacyModal } from "@/components/PrivacyModal";
+import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
 
 export function Footer() {
   const mainLinks = [
@@ -10,11 +12,6 @@ export function Footer() {
     { label: "Comment ça marche", href: "/how-it-works" },
     { label: "FAQ", href: "/faq" },
     { label: "Contact", href: "/contact" },
-  ];
-
-  const otherLegalLinks = [
-    { label: "Confidentialité", href: "/privacy" },
-    { label: "Mentions légales", href: "/legal" },
   ];
 
   const socialLinks = [
@@ -83,16 +80,8 @@ export function Footer() {
           </p>
           <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <CGUModal />
-            {otherLegalLinks.map((link) => (
-              <Link 
-                key={link.href} 
-                href={link.href} 
-                className="text-xs text-muted-foreground transition-colors hover:text-foreground"
-                data-testid={`link-legal-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
-              >
-                {link.label}
-              </Link>
-            ))}
+            <PrivacyModal />
+            <PaymentsSecurityModal />
           </nav>
         </div>
       </div>
