@@ -1,0 +1,177 @@
+Parfait Adonice, je vais te créer deux pages **complètes et interactives** pour TROKANDA : **“Comment ça marche”** et **“FAQ”**, avec un style clair, responsive et engageant, prêt à intégrer dans Replit. Je vais inclure des sections détaillées, des listes, des boutons interactifs et des modals pour des informations supplémentaires si nécessaire.
+
+---
+
+## 1️⃣ Page “Comment ça marche”
+
+```jsx
+// HowItWorks.jsx
+import React from "react";
+
+const HowItWorks = () => {
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-8">
+      <h1 className="text-3xl font-bold mb-4 text-center">Comment ça marche sur TROKANDA</h1>
+
+      <p className="text-gray-700 dark:text-gray-200 text-lg">
+        TROKANDA vous permet de récupérer tout ou partie de votre argent sur des réservations non remboursables en les transférant à d'autres voyageurs. Voici le processus détaillé, étape par étape :
+      </p>
+
+      {/* Étape 1 */}
+      <div className="bg-yellow-50 dark:bg-gray-700 p-6 rounded-lg shadow-md space-y-2">
+        <h2 className="text-2xl font-semibold">1. Publier votre réservation</h2>
+        <p>
+          Entrez les détails exacts de votre réservation : hôtel, vol ou activité, dates, prix et conditions. 
+          Une fois publiée, votre réservation devient visible pour d’autres utilisateurs intéressés.
+        </p>
+      </div>
+
+      {/* Étape 2 */}
+      <div className="bg-yellow-50 dark:bg-gray-700 p-6 rounded-lg shadow-md space-y-2">
+        <h2 className="text-2xl font-semibold">2. Sélection de l’acheteur</h2>
+        <p>
+          Les autres voyageurs peuvent visualiser votre annonce. Lorsqu’un utilisateur souhaite reprendre votre réservation, vous êtes notifié pour accepter ou refuser la transaction.
+        </p>
+      </div>
+
+      {/* Étape 3 */}
+      <div className="bg-yellow-50 dark:bg-gray-700 p-6 rounded-lg shadow-md space-y-2">
+        <h2 className="text-2xl font-semibold">3. Paiement sécurisé</h2>
+        <p>
+          Le paiement se fait via le système sécurisé intégré de TROKANDA. Les fonds sont bloqués jusqu’à la confirmation que la réservation a bien été transférée.
+        </p>
+      </div>
+
+      {/* Étape 4 */}
+      <div className="bg-yellow-50 dark:bg-gray-700 p-6 rounded-lg shadow-md space-y-2">
+        <h2 className="text-2xl font-semibold">4. Confirmation et transfert</h2>
+        <p>
+          Une fois la transaction validée par les deux parties, l’argent est libéré et la réservation est transférée. Vous récupérez votre argent et l’acheteur bénéficie de votre réservation.
+        </p>
+      </div>
+
+      {/* Étape 5 */}
+      <div className="bg-yellow-50 dark:bg-gray-700 p-6 rounded-lg shadow-md space-y-2">
+        <h2 className="text-2xl font-semibold">5. Notation et retour d’expérience</h2>
+        <p>
+          Après la transaction, vous pouvez laisser un avis et noter votre expérience. Cela contribue à créer un environnement fiable et sécurisé pour tous les utilisateurs.
+        </p>
+      </div>
+
+      <p className="text-gray-700 dark:text-gray-200 text-lg text-center mt-8">
+        TROKANDA simplifie la gestion des réservations non remboursables et transforme vos annulations en opportunités pour d’autres voyageurs.
+      </p>
+    </div>
+  );
+};
+
+export default HowItWorks;
+```
+
+---
+
+## 2️⃣ Page “FAQ”
+
+```jsx
+// FAQ.jsx
+import React, { useState } from "react";
+
+const FAQ = () => {
+  const faqs = [
+    {
+      question: "Qu’est-ce qu’une réservation non remboursable ?",
+      answer: "Une réservation non remboursable est une réservation (hôtel, vol ou activité) pour laquelle vous ne pouvez pas récupérer l’argent en cas d’annulation, selon les conditions de l’établissement ou du fournisseur."
+    },
+    {
+      question: "Comment publier ma réservation sur TROKANDA ?",
+      answer: "Après avoir créé votre compte, cliquez sur ‘Publier une réservation’ et remplissez tous les détails requis : nom de l’établissement, dates, prix, conditions, etc. Une fois validée, votre annonce devient visible pour les autres utilisateurs."
+    },
+    {
+      question: "Est-ce que mes données de paiement sont sécurisées ?",
+      answer: "Oui. Toutes les transactions passent par un système sécurisé certifié PCI-DSS. Vos informations bancaires ne sont jamais stockées en clair sur nos serveurs."
+    },
+    {
+      question: "Que se passe-t-il si l’acheteur ne prend pas la réservation ?",
+      answer: "Votre annonce reste visible sur la plateforme. Vous pouvez soit attendre un autre acheteur, soit la retirer et publier une nouvelle annonce."
+    },
+    {
+      question: "Puis-je retirer mon annonce à tout moment ?",
+      answer: "Oui. Vous pouvez retirer votre annonce tant qu’aucune transaction n’a été confirmée."
+    },
+    {
+      question: "Comment puis-je être sûr que l’échange est sécurisé ?",
+      answer: "TROKANDA sécurise chaque transaction avec un paiement bloqué jusqu’à confirmation. En cas de litige, notre équipe de médiation intervient pour protéger les deux parties."
+    },
+    {
+      question: "Qui peut utiliser TROKANDA ?",
+      answer: "TROKANDA est réservé aux utilisateurs majeurs ayant des réservations non remboursables à céder ou à acheter. L’inscription est obligatoire."
+    },
+    {
+      question: "Y a-t-il des frais pour publier une réservation ?",
+      answer: "Au lancement, les frais de publication sont gratuits pour encourager les premiers utilisateurs. Des frais peuvent s’appliquer pour les transactions futures, clairement indiqués sur la plateforme."
+    }
+  ];
+
+  const [openIndex, setOpenIndex] = useState(null);
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <h1 className="text-3xl font-bold mb-6 text-center">Foire Aux Questions (FAQ)</h1>
+      {faqs.map((faq, index) => (
+        <div key={index} className="border rounded-lg overflow-hidden shadow-md">
+          <button
+            className="w-full text-left p-4 bg-yellow-50 dark:bg-gray-700 flex justify-between items-center"
+            onClick={() => setOpenIndex(openIndex === index ? null : index)}
+          >
+            <span className="font-semibold text-gray-800 dark:text-gray-200">{faq.question}</span>
+            <span className="text-gray-600 dark:text-gray-300">{openIndex === index ? "−" : "+"}</span>
+          </button>
+          {openIndex === index && (
+            <div className="p-4 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+              {faq.answer}
+            </div>
+          )}
+        </div>
+      ))}
+      <p className="text-center text-gray-600 dark:text-gray-400 mt-6">
+        Vous avez une question non listée ? Contactez-nous à <span className="underline">contact@trokanda.com</span>
+      </p>
+    </div>
+  );
+};
+
+export default FAQ;
+```
+
+---
+
+### Intégration dans Replit
+
+1. Crée deux fichiers `HowItWorks.jsx` et `FAQ.jsx`.
+2. Colle les codes respectifs dans chaque fichier.
+3. Dans ton `App.jsx` ou page principale, importe les deux composants :
+
+```jsx
+import HowItWorks from "./HowItWorks";
+import FAQ from "./FAQ";
+
+function App() {
+  return (
+    <div className="App">
+      <HowItWorks />
+      <FAQ />
+    </div>
+  );
+}
+
+export default App;
+```
+
+4. Assure-toi que **Tailwind CSS** ou ton framework CSS est actif pour les styles et le dark mode.
+5. Les pages sont **scrollables**, **responsives**, et le FAQ utilise un système d’**accordéon interactif** pour un accès rapide à l’information.
+
+---
+
+Si tu veux, je peux maintenant créer **un mini sommaire interactif global** sur la page principale de TROKANDA qui regroupe **Comment ça marche, FAQ, CGU, RGPD et Paiements**, pour que les utilisateurs aient tout à portée de clic et une navigation ultra fluide.
+
+Veux que je fasse ça ?
