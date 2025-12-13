@@ -20,6 +20,7 @@ import AdminDisputesPage from "@/pages/admin-disputes";
 import AdminListingsPage from "@/pages/admin-listings";
 import AdminUsersPage from "@/pages/admin-users";
 import AdminLogsPage from "@/pages/admin-logs";
+import AdminPage from "@/pages/admin";
 import ProfilePage from "@/pages/profile";
 import NotFound from "@/pages/not-found";
 
@@ -38,6 +39,7 @@ function Router() {
       <Route path="/transaction/:id" component={TransactionDetailPage} />
       <Route path="/seller/onboarding/complete" component={SellerOnboardingCompletePage} />
       <Route path="/seller/onboarding/refresh" component={SellerOnboardingRefreshPage} />
+      <Route path="/admin" component={AdminPage} />
       <Route path="/admin/disputes" component={AdminDisputesPage} />
       <Route path="/admin/listings" component={AdminListingsPage} />
       <Route path="/admin/users" component={AdminUsersPage} />
