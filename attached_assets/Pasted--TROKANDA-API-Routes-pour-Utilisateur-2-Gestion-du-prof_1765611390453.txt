@@ -1,0 +1,534 @@
+// TROKANDA - API Routes pour Utilisateur
+2// Gestion du profil, coordonnées bancaires et conformité TVA
+3
+4import { NextRequest, NextResponse } from 'next/server';
+5import { PrismaClient } from '@prisma/client';
+6import { withAuth, AuthenticatedUser } from '@/middleware/auth';
+7import { encryptBankDetails, decryptBankDetails, maskIban, validateIban } from '@/lib/encryption';
+8import { validateTvaFormat, verifyTvaVies, TVA_FORMATS } from '@/lib/tva-service';
+9
+10const prisma = new PrismaClient();
+11
+12// ============================================
+13// GET /api/user/profile - Récupérer le profil
+14// ============================================
+15
+16export const GET = withAuth(async (request: NextRequest, user: AuthenticatedUser) => {
+17  try {
+18    const fullUser = await prisma.user.findUnique({
+19      where: { id: user.id },
+20      select: {
+21        id: true,
+22        email: true,
+23        name: true,
+24        phone: true,
+25        avatarUrl: true,
+26        city: true,
+27        country: true,
+28        address: true,
+29        postalCode: true,
+30        
+31        // Informations professionnelles/TVA
+32        isProfessionalSeller: true,
+33        tvaNumber: true,
+34        tvaCountry: true,
+35        tvaVerified: true,
+36        tvaVerifiedAt: true,
+37        companyName: true,
+38        siret: true,
+39        legalStatus: true,
+40        
+41        // Coordonnées bancaires (masquées)
+42        bankDetailsEncrypted: true,
+43        bankAccountHolder: true,
+44        bankCountry: true,
+45        bankVerified: true,
+46        
+47        // Stats
+48        isVerified: true,
+49        createdAt: true,
+50        
+51        // Compteurs
+52        _count: {
+53          select: {
+54            listings: true,
+55            transactionsAsSeller: true,
+56            transactionsAsBuyer: true,
+57            reviews: true
+58          }
+59        }
+60      }
+61    });
+62
+63    if (!fullUser) {
+64      return NextResponse.json(
+65        { error: 'Utilisateur non trouvé' },
+66        { status: 404 }
+67      );
+68    }
+69
+70    // Masquer l'IBAN si présent
+71    let maskedBankDetails = null;
+72    if (fullUser.bankDetailsEncrypted) {
+73      try {
+74        const bankDetails = decryptBankDetails(fullUser.bankDetailsEncrypted);
+75        maskedBankDetails = {
+76          iban: maskIban(bankDetails.iban),
+77          bic: bankDetails.bic ? `${bankDetails.bic.substring(0, 4)}****` : null,
+78          accountHolder: fullUser.bankAccountHolder
+79        };
+80      } catch {
+81        maskedBankDetails = null;
+82      }
+83    }
+84
+85    // Formater la réponse
+86    const response = {
+87      ...fullUser,
+88      bankDetailsEncrypted: undefined, // Ne pas exposer les données chiffrées
+89      bankDetails: maskedBankDetails,
+90      stats: {
+91        listings: fullUser._count.listings,
+92        sales: fullUser._count.transactionsAsSeller,
+93        purchases: fullUser._count.transactionsAsBuyer,
+94        reviewsReceived: fullUser._count.reviews
+95      },
+96      _count: undefined
+97    };
+98
+99    return NextResponse.json(response);
+100  } catch (error) {
+101    console.error('Erreur récupération profil:', error);
+102    return NextResponse.json(
+103      { error: 'Erreur lors de la récupération du profil' },
+104      { status: 500 }
+105    );
+106  }
+107});
+108
+109// ============================================
+110// PATCH /api/user/profile - Mettre à jour le profil
+111// ============================================
+112
+113export const PATCH = withAuth(async (request: NextRequest, user: AuthenticatedUser) => {
+114  try {
+115    const body = await request.json();
+116    
+117    // Champs autorisés pour mise à jour
+118    const allowedFields = [
+119      'name', 'phone', 'avatarUrl', 'city', 'country', 
+120      'address', 'postalCode'
+121    ];
+122    
+123    // Filtrer les champs non autorisés
+124    const updateData: Record<string, unknown> = {};
+125    for (const field of allowedFields) {
+126      if (body[field] !== undefined) {
+127        updateData[field] = body[field];
+128      }
+129    }
+130
+131    const updatedUser = await prisma.user.update({
+132      where: { id: user.id },
+133      data: updateData,
+134      select: {
+135        id: true,
+136        name: true,
+137        phone: true,
+138        city: true,
+139        country: true,
+140        address: true,
+141        postalCode: true,
+142        updatedAt: true
+143      }
+144    });
+145
+146    return NextResponse.json({
+147      message: 'Profil mis à jour avec succès',
+148      user: updatedUser
+149    });
+150  } catch (error) {
+151    console.error('Erreur mise à jour profil:', error);
+152    return NextResponse.json(
+153      { error: 'Erreur lors de la mise à jour du profil' },
+154      { status: 500 }
+155    );
+156  }
+157});
+158
+159// ============================================
+160// POST /api/user/bank-details - Coordonnées bancaires
+161// ============================================
+162
+163export async function POST(request: NextRequest) {
+164  return withAuth(async (req: NextRequest, user: AuthenticatedUser) => {
+165    try {
+166      const body = await req.json();
+167      const { iban, bic, accountHolder, bankCountry } = body;
+168
+169      // Validation des champs requis
+170      if (!iban || !accountHolder) {
+171        return NextResponse.json(
+172          { error: 'IBAN et nom du titulaire requis' },
+173          { status: 400 }
+174        );
+175      }
+176
+177      // Valider le format IBAN
+178      const cleanedIban = iban.replace(/\s/g, '').toUpperCase();
+179      if (!validateIban(cleanedIban)) {
+180        return NextResponse.json(
+181          { error: 'Format IBAN invalide' },
+182          { status: 400 }
+183        );
+184      }
+185
+186      // Chiffrer les coordonnées bancaires
+187      const encryptedData = encryptBankDetails({
+188        iban: cleanedIban,
+189        bic: bic || '',
+190        accountHolder
+191      });
+192
+193      // Mettre à jour l'utilisateur
+194      const updatedUser = await prisma.user.update({
+195        where: { id: user.id },
+196        data: {
+197          bankDetailsEncrypted: encryptedData,
+198          bankAccountHolder: accountHolder,
+199          bankCountry: bankCountry || cleanedIban.substring(0, 2),
+200          bankVerified: false // Nécessite vérification manuelle/automatique
+201        },
+202        select: {
+203          id: true,
+204          bankAccountHolder: true,
+205          bankCountry: true,
+206          bankVerified: true
+207        }
+208      });
+209
+210      return NextResponse.json({
+211        message: 'Coordonnées bancaires enregistrées avec succès',
+212        bankDetails: {
+213          ...updatedUser,
+214          iban: maskIban(cleanedIban)
+215        }
+216      });
+217    } catch (error) {
+218      console.error('Erreur enregistrement coordonnées bancaires:', error);
+219      return NextResponse.json(
+220        { error: 'Erreur lors de l\'enregistrement des coordonnées bancaires' },
+221        { status: 500 }
+222      );
+223    }
+224  })(request);
+225}
+226
+227// ============================================
+228// POST /api/user/professional-status - Statut professionnel et TVA
+229// ============================================
+230
+231export async function PUT(request: NextRequest) {
+232  return withAuth(async (req: NextRequest, user: AuthenticatedUser) => {
+233    try {
+234      const body = await req.json();
+235      const {
+236        isProfessionalSeller,
+237        tvaNumber,
+238        tvaCountry,
+239        companyName,
+240        siret,
+241        legalStatus
+242      } = body;
+243
+244      // Si passage en professionnel, validation des champs requis
+245      if (isProfessionalSeller) {
+246        if (!companyName) {
+247          return NextResponse.json(
+248            { error: 'Le nom de l\'entreprise est requis pour les professionnels' },
+249            { status: 400 }
+250          );
+251        }
+252
+253        // Si numéro de TVA fourni, le valider
+254        if (tvaNumber) {
+255          const validation = validateTvaFormat(tvaNumber);
+256          
+257          if (!validation.isValid) {
+258            return NextResponse.json(
+259              { 
+260                error: validation.error,
+261                format: validation.format
+262              },
+263              { status: 400 }
+264            );
+265          }
+266
+267          // Vérifier via VIES si pays UE
+268          const verification = await verifyTvaVies(tvaNumber);
+269          
+270          // Mettre à jour avec les résultats de vérification
+271          const updatedUser = await prisma.user.update({
+272            where: { id: user.id },
+273            data: {
+274              isProfessionalSeller: true,
+275              tvaNumber: verification.vatNumber,
+276              tvaCountry: verification.countryCode,
+277              tvaVerified: verification.verified,
+278              tvaVerifiedAt: verification.verified ? new Date() : null,
+279              companyName,
+280              siret: siret || null,
+281              legalStatus: legalStatus || null
+282            },
+283            select: {
+284              id: true,
+285              isProfessionalSeller: true,
+286              tvaNumber: true,
+287              tvaCountry: true,
+288              tvaVerified: true,
+289              tvaVerifiedAt: true,
+290              companyName: true,
+291              siret: true,
+292              legalStatus: true
+293            }
+294          });
+295
+296          return NextResponse.json({
+297            message: verification.verified 
+298              ? 'Statut professionnel et TVA vérifiés avec succès'
+299              : 'Statut professionnel enregistré. Vérification TVA en attente.',
+300            professional: updatedUser,
+301            viesVerification: verification.verified ? {
+302              companyName: verification.companyName,
+303              companyAddress: verification.companyAddress,
+304              verificationDate: verification.verificationDate
+305            } : null
+306          });
+307        }
+308
+309        // Professionnel sans TVA (auto-entrepreneur < seuil, etc.)
+310        const updatedUser = await prisma.user.update({
+311          where: { id: user.id },
+312          data: {
+313            isProfessionalSeller: true,
+314            tvaNumber: null,
+315            tvaCountry: tvaCountry || null,
+316            tvaVerified: false,
+317            companyName,
+318            siret: siret || null,
+319            legalStatus: legalStatus || null
+320          },
+321          select: {
+322            id: true,
+323            isProfessionalSeller: true,
+324            companyName: true,
+325            siret: true,
+326            legalStatus: true
+327          }
+328        });
+329
+330        return NextResponse.json({
+331          message: 'Statut professionnel enregistré (sans TVA)',
+332          professional: updatedUser
+333        });
+334      }
+335
+336      // Passage en particulier
+337      const updatedUser = await prisma.user.update({
+338        where: { id: user.id },
+339        data: {
+340          isProfessionalSeller: false,
+341          tvaNumber: null,
+342          tvaCountry: null,
+343          tvaVerified: false,
+344          tvaVerifiedAt: null,
+345          companyName: null,
+346          siret: null,
+347          legalStatus: null
+348        },
+349        select: {
+350          id: true,
+351          isProfessionalSeller: true
+352        }
+353      });
+354
+355      return NextResponse.json({
+356        message: 'Statut particulier enregistré',
+357        professional: updatedUser
+358      });
+359    } catch (error) {
+360      console.error('Erreur mise à jour statut professionnel:', error);
+361      return NextResponse.json(
+362        { error: 'Erreur lors de la mise à jour du statut professionnel' },
+363        { status: 500 }
+364      );
+365    }
+366  })(request);
+367}
+368
+369// ============================================
+370// GET /api/user/transactions - Historique des transactions
+371// ============================================
+372
+373export async function getTransactions(request: NextRequest) {
+374  return withAuth(async (req: NextRequest, user: AuthenticatedUser) => {
+375    try {
+376      const { searchParams } = new URL(req.url);
+377      const page = parseInt(searchParams.get('page') || '1');
+378      const limit = parseInt(searchParams.get('limit') || '10');
+379      const type = searchParams.get('type'); // 'seller' | 'buyer' | 'all'
+380      const status = searchParams.get('status');
+381
+382      const where: Record<string, unknown> = {};
+383      
+384      // Filtrer par type (vendeur ou acheteur)
+385      if (type === 'seller') {
+386        where.sellerId = user.id;
+387      } else if (type === 'buyer') {
+388        where.buyerId = user.id;
+389      } else {
+390        where.OR = [
+391          { sellerId: user.id },
+392          { buyerId: user.id }
+393        ];
+394      }
+395
+396      // Filtrer par statut
+397      if (status) {
+398        where.status = status;
+399      }
+400
+401      const [transactions, total] = await Promise.all([
+402        prisma.transaction.findMany({
+403          where,
+404          include: {
+405            listing: {
+406              select: {
+407                id: true,
+408                title: true,
+409                images: true
+410              }
+411            },
+412            seller: {
+413              select: {
+414                id: true,
+415                name: true,
+416                avatarUrl: true
+417              }
+418            },
+419            buyer: {
+420              select: {
+421                id: true,
+422                name: true,
+423                avatarUrl: true
+424              }
+425            },
+426            escrow: {
+427              select: {
+428                status: true,
+429                fundedAt: true,
+430                releasedAt: true
+431              }
+432            }
+433          },
+434          orderBy: { createdAt: 'desc' },
+435          skip: (page - 1) * limit,
+436          take: limit
+437        }),
+438        prisma.transaction.count({ where })
+439      ]);
+440
+441      // Enrichir avec le rôle de l'utilisateur dans chaque transaction
+442      const enrichedTransactions = transactions.map(tx => ({
+443        ...tx,
+444        userRole: tx.sellerId === user.id ? 'seller' : 'buyer',
+445        amount: tx.amount.toString(),
+446        commissionAmount: tx.commissionAmount.toString(),
+447        netAmountSeller: tx.netAmountSeller.toString()
+448      }));
+449
+450      return NextResponse.json({
+451        transactions: enrichedTransactions,
+452        pagination: {
+453          page,
+454          limit,
+455          total,
+456          totalPages: Math.ceil(total / limit)
+457        }
+458      });
+459    } catch (error) {
+460      console.error('Erreur récupération transactions:', error);
+461      return NextResponse.json(
+462        { error: 'Erreur lors de la récupération des transactions' },
+463        { status: 500 }
+464      );
+465    }
+466  })(request);
+467}
+468
+469// ============================================
+470// POST /api/user/verify-tva - Re-vérifier un numéro de TVA
+471// ============================================
+472
+473export async function verifyTva(request: NextRequest) {
+474  return withAuth(async (req: NextRequest, user: AuthenticatedUser) => {
+475    try {
+476      const body = await req.json();
+477      const { tvaNumber } = body;
+478
+479      if (!tvaNumber) {
+480        return NextResponse.json(
+481          { error: 'Numéro de TVA requis' },
+482          { status: 400 }
+483        );
+484      }
+485
+486      // Vérification VIES
+487      const verification = await verifyTvaVies(tvaNumber);
+488
+489      if (!verification.isValid) {
+490        return NextResponse.json(
+491          { 
+492            error: verification.error,
+493            isValid: false
+494          },
+495          { status: 400 }
+496        );
+497      }
+498
+499      // Si vérification réussie et appartient à l'utilisateur, mettre à jour
+500      const currentUser = await prisma.user.findUnique({
+501        where: { id: user.id },
+502        select: { tvaNumber: true }
+503      });
+504
+505      if (currentUser?.tvaNumber === verification.vatNumber) {
+506        await prisma.user.update({
+507          where: { id: user.id },
+508          data: {
+509            tvaVerified: verification.verified,
+510            tvaVerifiedAt: verification.verified ? new Date() : null
+511          }
+512        });
+513      }
+514
+515      return NextResponse.json({
+516        verification: {
+517          isValid: verification.isValid,
+518          verified: verification.verified,
+519          vatNumber: verification.vatNumber,
+520          countryCode: verification.countryCode,
+521          companyName: verification.companyName,
+522          companyAddress: verification.companyAddress,
+523          verificationDate: verification.verificationDate
+524        }
+525      });
+526    } catch (error) {
+527      console.error('Erreur vérification TVA:', error);
+528      return NextResponse.json(
+529        { error: 'Erreur lors de la vérification TVA' },
+530        { status: 500 }
+531      );
+532    }
+533  })(request);
+534}

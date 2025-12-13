@@ -5,15 +5,29 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Send } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Send, Plane, Building2, Compass, CheckCheck, Check } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Message, User, Listing } from "@shared/schema";
+import { Link } from "wouter";
 
 interface MessageThreadProps {
   userId: string;
   listingId?: string;
 }
+
+const typeIcons = {
+  flight: Plane,
+  hotel: Building2,
+  activity: Compass,
+};
+
+const typeLabels = {
+  flight: "Vol",
+  hotel: "Hôtel",
+  activity: "Activité",
+};
 
 export function MessageThread({ userId, listingId }: MessageThreadProps) {
   const { user: currentUser } = useAuth();
@@ -40,6 +54,20 @@ export function MessageThread({ userId, listingId }: MessageThreadProps) {
   const { data: otherUser } = useQuery<User>({
     queryKey: ["/api/users", userId],
     enabled: !!userId,
+  });
+
+  const { data: listing } = useQuery<Listing | null>({
+    queryKey: ["/api/listings", listingId],
+    queryFn: async () => {
+      try {
+        const response = await fetch(`/api/listings/${listingId}`);
+        if (!response.ok) return null;
+        return response.json();
+      } catch {
+        return null;
+      }
+    },
+    enabled: !!listingId,
   });
 
   const sendMessageMutation = useMutation({
@@ -87,50 +115,108 @@ export function MessageThread({ userId, listingId }: MessageThreadProps) {
     );
   }
 
+  const TypeIcon = listing ? typeIcons[listing.type as keyof typeof typeIcons] || Plane : null;
+  const typeLabel = listing ? typeLabels[listing.type as keyof typeof typeLabels] || "Voyage" : null;
+
   return (
-    <div className="flex h-[400px] flex-col">
-      <div className="flex items-center gap-3 border-b p-4">
-        <Avatar>
-          <AvatarImage src={otherUser?.avatarUrl || undefined} />
-          <AvatarFallback>{otherUser?.name?.charAt(0) || "U"}</AvatarFallback>
-        </Avatar>
-        <div>
-          <p className="font-medium">{otherUser?.name || "Utilisateur"}</p>
+    <div className="flex h-[500px] flex-col">
+      <div className="border-b p-4">
+        <div className="flex items-center gap-3">
+          <Avatar className="h-10 w-10">
+            <AvatarImage src={otherUser?.avatarUrl || undefined} />
+            <AvatarFallback className="bg-primary/10 text-primary">
+              {otherUser?.name?.charAt(0) || "U"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1">
+            <p className="font-medium">{otherUser?.name || "Utilisateur"}</p>
+            <p className="text-xs text-muted-foreground">
+              {messages.length > 0 ? `${messages.length} messages` : "Nouvelle conversation"}
+            </p>
+          </div>
         </div>
+        
+        {listing && (
+          <Link href={`/listing/${listing.id}`}>
+            <div className="mt-3 flex items-center gap-3 rounded-lg bg-muted/50 p-3 hover-elevate cursor-pointer" data-testid="link-listing-context">
+              {TypeIcon && <TypeIcon className="h-5 w-5 text-primary" />}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{listing.title}</p>
+                <p className="text-xs text-muted-foreground">{listing.destination}</p>
+              </div>
+              <Badge variant="secondary" className="shrink-0">
+                {parseFloat(listing.sellingPrice).toLocaleString("fr-FR")} €
+              </Badge>
+            </div>
+          </Link>
+        )}
       </div>
 
       <ScrollArea className="flex-1 p-4" ref={scrollRef}>
-        <div className="space-y-4">
+        <div className="space-y-3">
           {messages.length === 0 ? (
-            <div className="flex h-full items-center justify-center py-8 text-center text-muted-foreground">
-              <p>Commencez la conversation</p>
+            <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                <Send className="h-8 w-8 text-primary" />
+              </div>
+              <p className="text-muted-foreground">Commencez la conversation</p>
+              <p className="text-xs text-muted-foreground/70 mt-1">
+                {listing ? `Concernant: ${listing.title}` : "Envoyez votre premier message"}
+              </p>
             </div>
           ) : (
-            messages.map((message) => {
+            messages.map((message, index) => {
               const isOwn = message.senderId === currentUser?.id;
+              const messageDate = new Date(message.createdAt);
+              const prevMessage = index > 0 ? messages[index - 1] : null;
+              const prevDate = prevMessage ? new Date(prevMessage.createdAt) : null;
+              const showDateSeparator = !prevDate || 
+                messageDate.toDateString() !== prevDate.toDateString();
+              
               return (
-                <div
-                  key={message.id}
-                  className={`flex ${isOwn ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-4 py-2 ${
-                      isOwn
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
-                    }`}
-                  >
-                    <p className="text-sm">{message.content}</p>
-                    <p
-                      className={`mt-1 text-right text-xs ${
-                        isOwn ? "text-primary-foreground/70" : "text-muted-foreground"
+                <div key={message.id}>
+                  {showDateSeparator && (
+                    <div className="flex items-center justify-center my-4">
+                      <span className="text-xs text-muted-foreground bg-background px-3 py-1 rounded-full border">
+                        {messageDate.toLocaleDateString("fr-FR", {
+                          weekday: "long",
+                          day: "numeric",
+                          month: "long",
+                        })}
+                      </span>
+                    </div>
+                  )}
+                  <div className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
+                    {!isOwn && (
+                      <Avatar className="h-8 w-8 mr-2 shrink-0 mt-1">
+                        <AvatarImage src={otherUser?.avatarUrl || undefined} />
+                        <AvatarFallback className="text-xs bg-muted">
+                          {otherUser?.name?.charAt(0) || "U"}
+                        </AvatarFallback>
+                      </Avatar>
+                    )}
+                    <div
+                      className={`max-w-[75%] rounded-2xl px-4 py-2 ${
+                        isOwn
+                          ? "bg-primary text-primary-foreground rounded-br-md"
+                          : "bg-muted rounded-bl-md"
                       }`}
                     >
-                      {new Date(message.createdAt).toLocaleTimeString("fr-FR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
+                      <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+                      <div className={`flex items-center justify-end gap-1 mt-1 ${
+                        isOwn ? "text-primary-foreground/70" : "text-muted-foreground"
+                      }`}>
+                        <span className="text-xs">
+                          {messageDate.toLocaleTimeString("fr-FR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        {isOwn && (
+                          <CheckCheck className="h-3 w-3" />
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               );

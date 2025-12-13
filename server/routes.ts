@@ -416,11 +416,36 @@ export async function registerRoutes(
         .reduce((sum, t) => sum + parseFloat(t.amount || "0"), 0);
       const pendingCount = transactions.filter(t => t.status === "pending").length;
       
+      const months = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Août", "Sep", "Oct", "Nov", "Déc"];
+      const currentMonth = new Date().getMonth();
+      const monthlyData = [];
+      for (let i = 5; i >= 0; i--) {
+        const monthIdx = (currentMonth - i + 12) % 12;
+        const monthName = months[monthIdx];
+        const monthTransactions = transactions.filter(t => {
+          const tDate = new Date(t.createdAt || Date.now());
+          return tDate.getMonth() === monthIdx && t.status === "completed";
+        });
+        monthlyData.push({
+          month: monthName,
+          sales: monthTransactions.filter(t => t.sellerId === userId).reduce((sum, t) => sum + parseFloat(t.amount || "0"), 0),
+          purchases: monthTransactions.filter(t => t.buyerId === userId).reduce((sum, t) => sum + parseFloat(t.amount || "0"), 0),
+        });
+      }
+      
+      const typeDistribution = [
+        { name: "Vols", value: listings.filter(l => l.type === "flight").length },
+        { name: "Hôtels", value: listings.filter(l => l.type === "hotel").length },
+        { name: "Activités", value: listings.filter(l => l.type === "activity").length },
+      ];
+      
       res.json({
         activeListings,
         totalSales,
         totalPurchases,
         pendingCount,
+        monthlyData,
+        typeDistribution,
       });
     } catch (error) {
       console.error("Error fetching dashboard stats:", error);

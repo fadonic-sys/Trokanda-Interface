@@ -1,0 +1,154 @@
+/ TROKANDA - Service de Chiffrement
+2// Chiffrement des données bancaires sensibles
+3
+4import crypto from 'crypto';
+5
+6// Configuration - Ces clés doivent être en variables d'environnement
+7const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || crypto.randomBytes(32).toString('hex');
+8const ALGORITHM = 'aes-256-gcm';
+9const IV_LENGTH = 16;
+10const AUTH_TAG_LENGTH = 16;
+11
+12interface EncryptedData {
+13  encrypted: string;
+14  iv: string;
+15  authTag: string;
+16}
+17
+18interface BankDetails {
+19  iban: string;
+20  bic: string;
+21  accountHolder: string;
+22}
+23
+24/**
+25 * Chiffre une chaîne de caractères avec AES-256-GCM
+26 */
+27export function encrypt(text: string): string {
+28  const iv = crypto.randomBytes(IV_LENGTH);
+29  const key = Buffer.from(ENCRYPTION_KEY, 'hex');
+30  
+31  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+32  
+33  let encrypted = cipher.update(text, 'utf8', 'hex');
+34  encrypted += cipher.final('hex');
+35  
+36  const authTag = cipher.getAuthTag();
+37  
+38  // Format: iv:authTag:encrypted
+39  const result: EncryptedData = {
+40    encrypted,
+41    iv: iv.toString('hex'),
+42    authTag: authTag.toString('hex')
+43  };
+44  
+45  return Buffer.from(JSON.stringify(result)).toString('base64');
+46}
+47
+48/**
+49 * Déchiffre une chaîne chiffrée
+50 */
+51export function decrypt(encryptedBase64: string): string {
+52  try {
+53    const data: EncryptedData = JSON.parse(
+54      Buffer.from(encryptedBase64, 'base64').toString('utf8')
+55    );
+56    
+57    const key = Buffer.from(ENCRYPTION_KEY, 'hex');
+58    const iv = Buffer.from(data.iv, 'hex');
+59    const authTag = Buffer.from(data.authTag, 'hex');
+60    
+61    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+62    decipher.setAuthTag(authTag);
+63    
+64    let decrypted = decipher.update(data.encrypted, 'hex', 'utf8');
+65    decrypted += decipher.final('utf8');
+66    
+67    return decrypted;
+68  } catch (error) {
+69    throw new Error('Échec du déchiffrement des données');
+70  }
+71}
+72
+73/**
+74 * Chiffre les coordonnées bancaires
+75 */
+76export function encryptBankDetails(bankDetails: BankDetails): string {
+77  return encrypt(JSON.stringify(bankDetails));
+78}
+79
+80/**
+81 * Déchiffre les coordonnées bancaires
+82 */
+83export function decryptBankDetails(encryptedData: string): BankDetails {
+84  const decrypted = decrypt(encryptedData);
+85  return JSON.parse(decrypted);
+86}
+87
+88/**
+89 * Masque un IBAN pour affichage (ex: FR76 **** **** **** **** 1234)
+90 */
+91export function maskIban(iban: string): string {
+92  const cleaned = iban.replace(/\s/g, '');
+93  if (cleaned.length < 8) return '****';
+94  
+95  const prefix = cleaned.substring(0, 4);
+96  const suffix = cleaned.substring(cleaned.length - 4);
+97  const middleLength = cleaned.length - 8;
+98  const masked = '*'.repeat(middleLength);
+99  
+100  // Formater avec des espaces tous les 4 caractères
+101  const result = prefix + masked + suffix;
+102  return result.match(/.{1,4}/g)?.join(' ') || result;
+103}
+104
+105/**
+106 * Valide le format d'un IBAN
+107 */
+108export function validateIban(iban: string): boolean {
+109  // Nettoyer l'IBAN
+110  const cleaned = iban.replace(/\s/g, '').toUpperCase();
+111  
+112  // Vérifier la longueur minimale
+113  if (cleaned.length < 15 || cleaned.length > 34) {
+114    return false;
+115  }
+116  
+117  // Vérifier le format de base (2 lettres + 2 chiffres + reste alphanumérique)
+118  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(cleaned)) {
+119    return false;
+120  }
+121  
+122  // Vérification MOD 97-10
+123  const rearranged = cleaned.substring(4) + cleaned.substring(0, 4);
+124  const numericIban = rearranged.replace(/[A-Z]/g, (char) => 
+125    (char.charCodeAt(0) - 55).toString()
+126  );
+127  
+128  // Calcul du modulo 97
+129  let remainder = numericIban;
+130  while (remainder.length > 2) {
+131    const block = remainder.substring(0, 9);
+132    remainder = (parseInt(block, 10) % 97).toString() + remainder.substring(9);
+133  }
+134  
+135  return parseInt(remainder, 10) % 97 === 1;
+136}
+137
+138/**
+139 * Hash sécurisé pour vérification d'intégrité
+140 */
+141export function hashData(data: string): string {
+142  return crypto.createHash('sha256').update(data).digest('hex');
+143}
+144
+145export default {
+146  encrypt,
+147  decrypt,
+148  encryptBankDetails,
+149  decryptBankDetails,
+150  maskIban,
+151  validateIban,
+152  hashData
+153};
+154

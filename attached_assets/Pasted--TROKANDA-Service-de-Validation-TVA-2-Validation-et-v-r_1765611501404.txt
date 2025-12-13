@@ -1,0 +1,349 @@
+// TROKANDA - Service de Validation TVA
+2// Validation et vérification des numéros de TVA intracommunautaires
+3
+4// Configurations des formats TVA par pays
+5export const TVA_FORMATS: Record<string, {
+6  pattern: RegExp;
+7  example: string;
+8  standardRate: number;
+9  name: string;
+10}> = {
+11  FR: {
+12    pattern: /^FR[A-Z0-9]{2}[0-9]{9}$/,
+13    example: 'FR12345678901',
+14    standardRate: 20,
+15    name: 'France'
+16  },
+17  DE: {
+18    pattern: /^DE[0-9]{9}$/,
+19    example: 'DE123456789',
+20    standardRate: 19,
+21    name: 'Allemagne'
+22  },
+23  BE: {
+24    pattern: /^BE[0-9]{10}$/,
+25    example: 'BE0123456789',
+26    standardRate: 21,
+27    name: 'Belgique'
+28  },
+29  ES: {
+30    pattern: /^ES[A-Z0-9][0-9]{7}[A-Z0-9]$/,
+31    example: 'ESA12345678',
+32    standardRate: 21,
+33    name: 'Espagne'
+34  },
+35  IT: {
+36    pattern: /^IT[0-9]{11}$/,
+37    example: 'IT12345678901',
+38    standardRate: 22,
+39    name: 'Italie'
+40  },
+41  NL: {
+42    pattern: /^NL[0-9]{9}B[0-9]{2}$/,
+43    example: 'NL123456789B01',
+44    standardRate: 21,
+45    name: 'Pays-Bas'
+46  },
+47  PT: {
+48    pattern: /^PT[0-9]{9}$/,
+49    example: 'PT123456789',
+50    standardRate: 23,
+51    name: 'Portugal'
+52  },
+53  AT: {
+54    pattern: /^ATU[0-9]{8}$/,
+55    example: 'ATU12345678',
+56    standardRate: 20,
+57    name: 'Autriche'
+58  },
+59  LU: {
+60    pattern: /^LU[0-9]{8}$/,
+61    example: 'LU12345678',
+62    standardRate: 17,
+63    name: 'Luxembourg'
+64  },
+65  IE: {
+66    pattern: /^IE[0-9][A-Z0-9+*][0-9]{5}[A-Z]{1,2}$/,
+67    example: 'IE1234567A',
+68    standardRate: 23,
+69    name: 'Irlande'
+70  },
+71  GB: {
+72    pattern: /^GB([0-9]{9}|[0-9]{12}|GD[0-9]{3}|HA[0-9]{3})$/,
+73    example: 'GB123456789',
+74    standardRate: 20,
+75    name: 'Royaume-Uni'
+76  },
+77  CH: {
+78    pattern: /^CHE[0-9]{9}(TVA|MWST|IVA)$/,
+79    example: 'CHE123456789TVA',
+80    standardRate: 8.1,
+81    name: 'Suisse'
+82  }
+83};
+84
+85// Liste des pays de l'UE (pour déterminer si TVA intracommunautaire applicable)
+86export const EU_COUNTRIES = [
+87  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR',
+88  'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL',
+89  'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'
+90];
+91
+92export interface TvaValidationResult {
+93  isValid: boolean;
+94  countryCode: string | null;
+95  vatNumber: string | null;
+96  error?: string;
+97  format?: {
+98    example: string;
+99    standardRate: number;
+100    countryName: string;
+101  };
+102}
+103
+104export interface TvaVerificationResult extends TvaValidationResult {
+105  verified: boolean;
+106  companyName?: string;
+107  companyAddress?: string;
+108  verificationDate?: Date;
+109  requestId?: string;
+110}
+111
+112/**
+113 * Valide le format d'un numéro de TVA (validation syntaxique)
+114 */
+115export function validateTvaFormat(tvaNumber: string): TvaValidationResult {
+116  if (!tvaNumber || tvaNumber.length < 4) {
+117    return {
+118      isValid: false,
+119      countryCode: null,
+120      vatNumber: null,
+121      error: 'Numéro de TVA trop court'
+122    };
+123  }
+124
+125  // Nettoyer le numéro (supprimer espaces et tirets)
+126  const cleaned = tvaNumber.replace(/[\s\-\.]/g, '').toUpperCase();
+127  
+128  // Extraire le code pays (2 premières lettres)
+129  const countryCode = cleaned.substring(0, 2);
+130  const vatNumber = cleaned;
+131
+132  // Vérifier si le pays est supporté
+133  const countryConfig = TVA_FORMATS[countryCode];
+134  
+135  if (!countryConfig) {
+136    return {
+137      isValid: false,
+138      countryCode,
+139      vatNumber,
+140      error: `Format de TVA non supporté pour le pays: ${countryCode}`
+141    };
+142  }
+143
+144  // Valider le format
+145  if (!countryConfig.pattern.test(cleaned)) {
+146    return {
+147      isValid: false,
+148      countryCode,
+149      vatNumber,
+150      error: `Format invalide. Exemple attendu: ${countryConfig.example}`,
+151      format: {
+152        example: countryConfig.example,
+153        standardRate: countryConfig.standardRate,
+154        countryName: countryConfig.name
+155      }
+156    };
+157  }
+158
+159  return {
+160    isValid: true,
+161    countryCode,
+162    vatNumber: cleaned,
+163    format: {
+164      example: countryConfig.example,
+165      standardRate: countryConfig.standardRate,
+166      countryName: countryConfig.name
+167    }
+168  };
+169}
+170
+171/**
+172 * Vérifie un numéro de TVA via le système VIES de l'UE
+173 * Note: En production, utiliser le service VIES réel via SOAP ou API
+174 */
+175export async function verifyTvaVies(tvaNumber: string): Promise<TvaVerificationResult> {
+176  // D'abord valider le format
+177  const validation = validateTvaFormat(tvaNumber);
+178  
+179  if (!validation.isValid) {
+180    return {
+181      ...validation,
+182      verified: false
+183    };
+184  }
+185
+186  const countryCode = validation.countryCode!;
+187  
+188  // Vérifier si c'est un pays UE (VIES ne fonctionne que pour l'UE)
+189  if (!EU_COUNTRIES.includes(countryCode)) {
+190    return {
+191      ...validation,
+192      verified: false,
+193      error: 'La vérification VIES n\'est disponible que pour les pays de l\'UE'
+194    };
+195  }
+196
+197  try {
+198    // Simulation de l'appel VIES - En production, remplacer par l'appel réel
+199    // Documentation: https://ec.europa.eu/taxation_customs/vies/
+200    
+201    const viesResponse = await simulateViesCall(countryCode, validation.vatNumber!.substring(2));
+202    
+203    return {
+204      ...validation,
+205      verified: viesResponse.valid,
+206      companyName: viesResponse.name,
+207      companyAddress: viesResponse.address,
+208      verificationDate: new Date(),
+209      requestId: viesResponse.requestId
+210    };
+211  } catch (error) {
+212    return {
+213      ...validation,
+214      verified: false,
+215      error: 'Erreur lors de la vérification VIES. Veuillez réessayer.'
+216    };
+217  }
+218}
+219
+220/**
+221 * Simulation de l'appel VIES (à remplacer en production)
+222 */
+223async function simulateViesCall(countryCode: string, vatNumber: string): Promise<{
+224  valid: boolean;
+225  name?: string;
+226  address?: string;
+227  requestId: string;
+228}> {
+229  // Simuler un délai réseau
+230  await new Promise(resolve => setTimeout(resolve, 500));
+231  
+232  // En production, faire l'appel réel au service VIES
+233  // Exemple avec le package 'validate-vat-ts' ou appel SOAP direct
+234  
+235  return {
+236    valid: true, // Simulation - en prod, ce serait le résultat réel
+237    name: 'Entreprise Exemple SARL',
+238    address: '123 Rue de Commerce, 75001 Paris',
+239    requestId: `VIES-${Date.now()}`
+240  };
+241}
+242
+243/**
+244 * Calcule le taux de TVA applicable selon les règles B2B/B2C et pays
+245 */
+246export function calculateApplicableTvaRate(
+247  sellerCountry: string,
+248  buyerCountry: string,
+249  sellerIsProfessional: boolean,
+250  buyerIsProfessional: boolean,
+251  buyerHasValidTva: boolean
+252): { rate: number; rule: string } {
+253  // Cas 1: Vendeur particulier - pas de TVA
+254  if (!sellerIsProfessional) {
+255    return {
+256      rate: 0,
+257      rule: 'Vendeur particulier - TVA non applicable'
+258    };
+259  }
+260
+261  // Cas 2: Vente locale (même pays)
+262  if (sellerCountry === buyerCountry) {
+263    const countryConfig = TVA_FORMATS[sellerCountry];
+264    return {
+265      rate: countryConfig?.standardRate || 20,
+266      rule: `TVA ${sellerCountry} - Vente locale`
+267    };
+268  }
+269
+270  // Cas 3: Vente intracommunautaire B2B avec TVA valide
+271  if (EU_COUNTRIES.includes(sellerCountry) && 
+272      EU_COUNTRIES.includes(buyerCountry) && 
+273      buyerIsProfessional && 
+274      buyerHasValidTva) {
+275    return {
+276      rate: 0,
+277      rule: 'Autoliquidation TVA - Vente intracommunautaire B2B'
+278    };
+279  }
+280
+281  // Cas 4: Vente intracommunautaire B2C (TVA du pays de destination)
+282  if (EU_COUNTRIES.includes(sellerCountry) && EU_COUNTRIES.includes(buyerCountry)) {
+283    const buyerCountryConfig = TVA_FORMATS[buyerCountry];
+284    return {
+285      rate: buyerCountryConfig?.standardRate || 20,
+286      rule: `TVA ${buyerCountry} - Vente B2C intracommunautaire`
+287    };
+288  }
+289
+290  // Cas 5: Export hors UE
+291  if (EU_COUNTRIES.includes(sellerCountry) && !EU_COUNTRIES.includes(buyerCountry)) {
+292    return {
+293      rate: 0,
+294      rule: 'Export hors UE - TVA non applicable'
+295    };
+296  }
+297
+298  // Par défaut: TVA du vendeur
+299  const sellerConfig = TVA_FORMATS[sellerCountry];
+300  return {
+301    rate: sellerConfig?.standardRate || 20,
+302    rule: `TVA ${sellerCountry} - Taux standard`
+303  };
+304}
+305
+306/**
+307 * Calcule les montants HT, TVA et TTC
+308 */
+309export function calculateTvaAmounts(
+310  amountTTC: number,
+311  tvaRate: number
+312): { amountHT: number; tvaAmount: number; amountTTC: number } {
+313  const amountHT = amountTTC / (1 + tvaRate / 100);
+314  const tvaAmount = amountTTC - amountHT;
+315  
+316  return {
+317    amountHT: Math.round(amountHT * 100) / 100,
+318    tvaAmount: Math.round(tvaAmount * 100) / 100,
+319    amountTTC: Math.round(amountTTC * 100) / 100
+320  };
+321}
+322
+323/**
+324 * Calcule la TVA à partir d'un montant HT
+325 */
+326export function calculateTvaFromHT(
+327  amountHT: number,
+328  tvaRate: number
+329): { amountHT: number; tvaAmount: number; amountTTC: number } {
+330  const tvaAmount = amountHT * (tvaRate / 100);
+331  const amountTTC = amountHT + tvaAmount;
+332  
+333  return {
+334    amountHT: Math.round(amountHT * 100) / 100,
+335    tvaAmount: Math.round(tvaAmount * 100) / 100,
+336    amountTTC: Math.round(amountTTC * 100) / 100
+337  };
+338}
+339
+340export default {
+341  validateTvaFormat,
+342  verifyTvaVies,
+343  calculateApplicableTvaRate,
+344  calculateTvaAmounts,
+345  calculateTvaFromHT,
+346  TVA_FORMATS,
+347  EU_COUNTRIES
+348};
+349

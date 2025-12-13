@@ -1,0 +1,324 @@
+// TROKANDA - Middleware d'Authentification
+2// Protection des routes sensibles
+3
+4import { NextRequest, NextResponse } from 'next/server';
+5import { PrismaClient } from '@prisma/client';
+6import jwt from 'jsonwebtoken';
+7
+8const prisma = new PrismaClient();
+9const JWT_SECRET = process.env.JWT_SECRET || 'trokanda-secret-key-change-in-production';
+10
+11// Types
+12export interface JwtPayload {
+13  userId: string;
+14  email: string;
+15  role: string;
+16  iat: number;
+17  exp: number;
+18}
+19
+20export interface AuthenticatedUser {
+21  id: string;
+22  email: string;
+23  name: string | null;
+24  role: string;
+25  isProfessionalSeller: boolean;
+26  tvaVerified: boolean;
+27}
+28
+29// ============================================
+30// FONCTIONS UTILITAIRES
+31// ============================================
+32
+33/**
+34 * Extrait le token JWT du header Authorization
+35 */
+36function extractToken(request: NextRequest): string | null {
+37  const authHeader = request.headers.get('Authorization');
+38  
+39  if (!authHeader) {
+40    return null;
+41  }
+42  
+43  // Format: "Bearer <token>"
+44  const parts = authHeader.split(' ');
+45  if (parts.length !== 2 || parts[0] !== 'Bearer') {
+46    return null;
+47  }
+48  
+49  return parts[1];
+50}
+51
+52/**
+53 * Vérifie et décode un token JWT
+54 */
+55export function verifyToken(token: string): JwtPayload | null {
+56  try {
+57    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
+58    return decoded;
+59  } catch {
+60    return null;
+61  }
+62}
+63
+64/**
+65 * Génère un token JWT
+66 */
+67export function generateToken(user: { id: string; email: string; role: string }): string {
+68  return jwt.sign(
+69    {
+70      userId: user.id,
+71      email: user.email,
+72      role: user.role
+73    },
+74    JWT_SECRET,
+75    { expiresIn: '7d' }
+76  );
+77}
+78
+79/**
+80 * Génère un token de rafraîchissement
+81 */
+82export function generateRefreshToken(userId: string): string {
+83  return jwt.sign(
+84    { userId, type: 'refresh' },
+85    JWT_SECRET,
+86    { expiresIn: '30d' }
+87  );
+88}
+89
+90// ============================================
+91// MIDDLEWARE PRINCIPAL
+92// ============================================
+93
+94/**
+95 * Middleware pour vérifier l'authentification
+96 */
+97export async function authMiddleware(
+98  request: NextRequest,
+99  requireAuth: boolean = true
+100): Promise<{
+101  authenticated: boolean;
+102  user: AuthenticatedUser | null;
+103  error?: string;
+104}> {
+105  const token = extractToken(request);
+106  
+107  if (!token) {
+108    if (requireAuth) {
+109      return {
+110        authenticated: false,
+111        user: null,
+112        error: 'Token d\'authentification manquant'
+113      };
+114    }
+115    return { authenticated: false, user: null };
+116  }
+117  
+118  const decoded = verifyToken(token);
+119  
+120  if (!decoded) {
+121    return {
+122      authenticated: false,
+123      user: null,
+124      error: 'Token invalide ou expiré'
+125    };
+126  }
+127  
+128  // Vérifier que l'utilisateur existe toujours et est actif
+129  try {
+130    const user = await prisma.user.findUnique({
+131      where: { id: decoded.userId },
+132      select: {
+133        id: true,
+134        email: true,
+135        name: true,
+136        role: true,
+137        isActive: true,
+138        isProfessionalSeller: true,
+139        tvaVerified: true
+140      }
+141    });
+142    
+143    if (!user || !user.isActive) {
+144      return {
+145        authenticated: false,
+146        user: null,
+147        error: 'Utilisateur non trouvé ou désactivé'
+148      };
+149    }
+150    
+151    return {
+152      authenticated: true,
+153      user: {
+154        id: user.id,
+155        email: user.email,
+156        name: user.name,
+157        role: user.role,
+158        isProfessionalSeller: user.isProfessionalSeller,
+159        tvaVerified: user.tvaVerified
+160      }
+161    };
+162  } catch {
+163    return {
+164      authenticated: false,
+165      user: null,
+166      error: 'Erreur de vérification'
+167    };
+168  }
+169}
+170
+171// ============================================
+172// WRAPPERS POUR API ROUTES
+173// ============================================
+174
+175/**
+176 * Wrapper pour route API protégée
+177 */
+178export function withAuth(
+179  handler: (request: NextRequest, user: AuthenticatedUser) => Promise<NextResponse>
+180) {
+181  return async (request: NextRequest): Promise<NextResponse> => {
+182    const { authenticated, user, error } = await authMiddleware(request);
+183    
+184    if (!authenticated || !user) {
+185      return NextResponse.json(
+186        { error: error || 'Non autorisé' },
+187        { status: 401 }
+188      );
+189    }
+190    
+191    return handler(request, user);
+192  };
+193}
+194
+195/**
+196 * Wrapper pour route API nécessitant un rôle admin
+197 */
+198export function withAdminAuth(
+199  handler: (request: NextRequest, user: AuthenticatedUser) => Promise<NextResponse>
+200) {
+201  return async (request: NextRequest): Promise<NextResponse> => {
+202    const { authenticated, user, error } = await authMiddleware(request);
+203    
+204    if (!authenticated || !user) {
+205      return NextResponse.json(
+206        { error: error || 'Non autorisé' },
+207        { status: 401 }
+208      );
+209    }
+210    
+211    if (user.role !== 'ADMIN') {
+212      return NextResponse.json(
+213        { error: 'Accès réservé aux administrateurs' },
+214        { status: 403 }
+215      );
+216    }
+217    
+218    return handler(request, user);
+219  };
+220}
+221
+222/**
+223 * Wrapper pour route nécessitant un vendeur professionnel vérifié
+224 */
+225export function withVerifiedSeller(
+226  handler: (request: NextRequest, user: AuthenticatedUser) => Promise<NextResponse>
+227) {
+228  return async (request: NextRequest): Promise<NextResponse> => {
+229    const { authenticated, user, error } = await authMiddleware(request);
+230    
+231    if (!authenticated || !user) {
+232      return NextResponse.json(
+233        { error: error || 'Non autorisé' },
+234        { status: 401 }
+235      );
+236    }
+237    
+238    if (!user.isProfessionalSeller) {
+239      return NextResponse.json(
+240        { error: 'Accès réservé aux vendeurs professionnels' },
+241        { status: 403 }
+242      );
+243    }
+244    
+245    if (!user.tvaVerified) {
+246      return NextResponse.json(
+247        { error: 'Votre numéro de TVA doit être vérifié' },
+248        { status: 403 }
+249      );
+250    }
+251    
+252    return handler(request, user);
+253  };
+254}
+255
+256// ============================================
+257// FONCTIONS D'AUTHENTIFICATION
+258// ============================================
+259
+260/**
+261 * Hash un mot de passe avec bcrypt
+262 */
+263export async function hashPassword(password: string): Promise<string> {
+264  const bcrypt = await import('bcrypt');
+265  const saltRounds = 12;
+266  return bcrypt.hash(password, saltRounds);
+267}
+268
+269/**
+270 * Vérifie un mot de passe
+271 */
+272export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+273  const bcrypt = await import('bcrypt');
+274  return bcrypt.compare(password, hash);
+275}
+276
+277/**
+278 * Valide la force d'un mot de passe
+279 */
+280export function validatePasswordStrength(password: string): {
+281  isValid: boolean;
+282  errors: string[];
+283} {
+284  const errors: string[] = [];
+285  
+286  if (password.length < 8) {
+287    errors.push('Le mot de passe doit contenir au moins 8 caractères');
+288  }
+289  
+290  if (!/[A-Z]/.test(password)) {
+291    errors.push('Le mot de passe doit contenir au moins une majuscule');
+292  }
+293  
+294  if (!/[a-z]/.test(password)) {
+295    errors.push('Le mot de passe doit contenir au moins une minuscule');
+296  }
+297  
+298  if (!/[0-9]/.test(password)) {
+299    errors.push('Le mot de passe doit contenir au moins un chiffre');
+300  }
+301  
+302  if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+303    errors.push('Le mot de passe doit contenir au moins un caractère spécial');
+304  }
+305  
+306  return {
+307    isValid: errors.length === 0,
+308    errors
+309  };
+310}
+311
+312export default {
+313  authMiddleware,
+314  withAuth,
+315  withAdminAuth,
+316  withVerifiedSeller,
+317  generateToken,
+318  generateRefreshToken,
+319  verifyToken,
+320  hashPassword,
+321  verifyPassword,
+322  validatePasswordStrength
+323};
+324

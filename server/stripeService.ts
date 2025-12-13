@@ -309,11 +309,7 @@ export class StripeService {
     for (const transaction of transactionList) {
       if (transaction.stripeTransferId === transfer.id) {
         // Clear transfer details and seller amount to indicate reversal
-        await storage.updateTransaction(transaction.id, {
-          stripeTransferId: null,
-          sellerAmount: null,
-          fundsReleasedAt: null,
-        });
+        await storage.clearTransferDetails(transaction.id);
         
         // Update transaction status to indicate issue
         await storage.updateTransactionStatus(transaction.id, "disputed");

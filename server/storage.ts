@@ -1,7 +1,7 @@
 import { 
   type User, type InsertUser, type UpsertUser,
   type Listing, type InsertListing,
-  type Transaction, type InsertTransaction,
+  type Transaction, type InsertTransaction, type UpdateTransaction,
   type Message, type InsertMessage,
   type Favorite, type InsertFavorite,
   type Dispute, type InsertDispute,
@@ -48,7 +48,8 @@ export interface IStorage {
   getTransactionByListing(listingId: string): Promise<Transaction | undefined>;
   getTransactionsByListing(listingId: string): Promise<Transaction[]>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
-  updateTransaction(id: string, updates: Partial<InsertTransaction>): Promise<Transaction | undefined>;
+  updateTransaction(id: string, updates: UpdateTransaction): Promise<Transaction | undefined>;
+  clearTransferDetails(id: string): Promise<Transaction | undefined>;
   updateTransactionStatus(id: string, status: TransactionStatus): Promise<Transaction | undefined>;
   updateTransactionDocument(id: string, documentUrl: string): Promise<Transaction | undefined>;
   updateTransactionValidation(id: string): Promise<Transaction | undefined>;
@@ -291,8 +292,20 @@ export class DatabaseStorage implements IStorage {
     return transaction;
   }
 
-  async updateTransaction(id: string, updates: Partial<InsertTransaction>): Promise<Transaction | undefined> {
-    const [transaction] = await db.update(transactions).set(updates).where(eq(transactions.id, id)).returning();
+  async updateTransaction(id: string, updates: UpdateTransaction): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions).set(updates as any).where(eq(transactions.id, id)).returning();
+    return transaction;
+  }
+
+  async clearTransferDetails(id: string): Promise<Transaction | undefined> {
+    const [transaction] = await db.update(transactions)
+      .set({ 
+        stripeTransferId: sql`null`,
+        sellerAmount: sql`null`,
+        fundsReleasedAt: sql`null`,
+      } as any)
+      .where(eq(transactions.id, id))
+      .returning();
     return transaction;
   }
 

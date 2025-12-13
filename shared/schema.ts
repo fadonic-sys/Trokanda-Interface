@@ -200,7 +200,13 @@ export const insertTransactionSchema = createInsertSchema(transactions).omit({
   stripeTransferId: true,
 });
 
+export const updateTransactionSchema = createInsertSchema(transactions).omit({
+  id: true,
+  createdAt: true,
+}).partial();
+
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
+export type UpdateTransaction = z.infer<typeof updateTransactionSchema>;
 export type Transaction = typeof transactions.$inferSelect;
 
 export const transactionStatusHistory = pgTable("transaction_status_history", {
