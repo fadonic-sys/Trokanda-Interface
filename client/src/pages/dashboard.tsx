@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { DashboardStats } from "@/components/DashboardStats";
@@ -42,8 +42,29 @@ interface ConversationWithDetails {
 
 export default function DashboardPage() {
   const [, navigate] = useLocation();
+  const searchString = useSearch();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [selectedConversation, setSelectedConversation] = useState<{ userId: string; listingId?: string } | null>(null);
+  const [activeTab, setActiveTab] = useState("listings");
+
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const tab = params.get("tab");
+    const userId = params.get("userId");
+    const listingId = params.get("listingId");
+    
+    const validTabs = ["listings", "transactions", "messages", "favorites", "settings"];
+    if (tab && validTabs.includes(tab)) {
+      setActiveTab(tab);
+    }
+    
+    if (tab === "messages" && userId) {
+      setSelectedConversation({ 
+        userId, 
+        listingId: listingId || undefined 
+      });
+    }
+  }, [searchString]);
 
   const { data: myListings = [], isLoading: listingsLoading } = useQuery<Listing[]>({
     queryKey: ["/api/my-listings"],
@@ -132,7 +153,7 @@ export default function DashboardPage() {
 
           <DashboardStats />
 
-          <Tabs defaultValue="listings" className="mt-8">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
             <TabsList className="w-full justify-start overflow-x-auto">
               <TabsTrigger value="listings" className="gap-2" data-testid="tab-listings">
                 <Plane className="h-4 w-4" />

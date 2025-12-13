@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Plane, Building2, Compass, MapPin, Calendar, Shield, MessageCircle, 
-  Heart, Share2, ChevronLeft, Check, CreditCard, AlertCircle
+  Heart, Share2, ChevronLeft, Check, CreditCard, AlertCircle, FileText
 } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -53,6 +53,20 @@ interface FeesResponse {
   sellerReceives: number;
 }
 
+interface ListingDocument {
+  id: string;
+  listingId: string;
+  documentType: string;
+  filename: string;
+  originalName: string;
+  status: string;
+  uploadedAt: string;
+}
+
+interface DocumentsResponse {
+  documents: ListingDocument[];
+}
+
 export default function ListingDetailPage() {
   const [, params] = useRoute("/listing/:id");
   const [, navigate] = useLocation();
@@ -88,6 +102,18 @@ export default function ListingDetailPage() {
     queryFn: async () => {
       const response = await fetch(`/api/favorites/${listingId}/check`);
       if (!response.ok) return { isFavorite: false };
+      return response.json();
+    },
+    enabled: !!listingId && isAuthenticated,
+  });
+
+  const { data: documentsData } = useQuery<DocumentsResponse>({
+    queryKey: ["/api/listings", listingId, "documents"],
+    queryFn: async () => {
+      const response = await fetch(`/api/listings/${listingId}/documents`, {
+        credentials: "include",
+      });
+      if (!response.ok) return { documents: [] };
       return response.json();
     },
     enabled: !!listingId && isAuthenticated,
@@ -282,6 +308,59 @@ export default function ListingDetailPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="whitespace-pre-wrap text-muted-foreground">{listing.details}</p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {documentsData && documentsData.documents.length > 0 && (
+                <Card className="mb-6">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <FileText className="h-5 w-5" />
+                      Documents justificatifs
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {documentsData.documents.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                          data-testid={`document-${doc.id}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10">
+                              <FileText className="h-5 w-5 text-primary" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{doc.originalName}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {doc.documentType === "reservation_confirmation" && "Confirmation de réservation"}
+                                {doc.documentType === "booking_details" && "Détails de la réservation"}
+                                {doc.documentType === "identity_proof" && "Pièce d'identité"}
+                                {doc.documentType === "other" && "Autre document"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant={doc.status === "verified" ? "default" : "secondary"}>
+                              {doc.status === "verified" && "Vérifié"}
+                              {doc.status === "pending" && "En attente"}
+                              {doc.status === "rejected" && "Rejeté"}
+                            </Badge>
+                            <a
+                              href={`/api/listings/${listingId}/documents/${doc.id}/download`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <Button variant="outline" size="sm" data-testid={`download-document-${doc.id}`}>
+                                Télécharger
+                              </Button>
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </CardContent>
                 </Card>
               )}
