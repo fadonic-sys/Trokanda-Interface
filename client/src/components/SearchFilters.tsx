@@ -11,11 +11,13 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
 interface SearchFiltersProps {
-  onFilterChange?: (filters: { type?: string | null; priceRange?: [number, number] }) => void;
+  onFilterChange?: (filters: { type?: string | null; priceRange?: [number, number]; dateFrom?: Date | undefined; dateTo?: Date | undefined }) => void;
   onClose?: () => void;
   isMobile?: boolean;
   selectedType?: string | null;
   priceRange?: [number, number];
+  dateFrom?: Date | undefined;
+  dateTo?: Date | undefined;
 }
 
 const travelTypes = [
@@ -30,11 +32,13 @@ export function SearchFilters({
   isMobile,
   selectedType,
   priceRange: initialPriceRange = [0, 5000],
+  dateFrom: initialDateFrom,
+  dateTo: initialDateTo,
 }: SearchFiltersProps) {
   const [localType, setLocalType] = useState<string | null>(selectedType || null);
   const [localPriceRange, setLocalPriceRange] = useState<[number, number]>(initialPriceRange);
-  const [dateFrom, setDateFrom] = useState<Date | undefined>();
-  const [dateTo, setDateTo] = useState<Date | undefined>();
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(initialDateFrom);
+  const [dateTo, setDateTo] = useState<Date | undefined>(initialDateTo);
 
   useEffect(() => {
     if (selectedType !== undefined) setLocalType(selectedType);
@@ -43,6 +47,14 @@ export function SearchFilters({
   useEffect(() => {
     if (initialPriceRange) setLocalPriceRange(initialPriceRange);
   }, [initialPriceRange[0], initialPriceRange[1]]);
+
+  useEffect(() => {
+    setDateFrom(initialDateFrom);
+  }, [initialDateFrom]);
+
+  useEffect(() => {
+    setDateTo(initialDateTo);
+  }, [initialDateTo]);
 
   const handleTypeChange = (typeId: string) => {
     const newType = localType === typeId ? null : typeId;
@@ -56,12 +68,22 @@ export function SearchFilters({
     onFilterChange?.({ priceRange: range });
   };
 
+  const handleDateFromChange = (date: Date | undefined) => {
+    setDateFrom(date);
+    onFilterChange?.({ dateFrom: date });
+  };
+
+  const handleDateToChange = (date: Date | undefined) => {
+    setDateTo(date);
+    onFilterChange?.({ dateTo: date });
+  };
+
   const clearFilters = () => {
     setLocalType(null);
     setLocalPriceRange([0, 5000]);
     setDateFrom(undefined);
     setDateTo(undefined);
-    onFilterChange?.({ type: null, priceRange: [0, 5000] });
+    onFilterChange?.({ type: null, priceRange: [0, 5000], dateFrom: undefined, dateTo: undefined });
   };
 
   return (
@@ -141,7 +163,7 @@ export function SearchFilters({
               <Calendar
                 mode="single"
                 selected={dateFrom}
-                onSelect={setDateFrom}
+                onSelect={handleDateFromChange}
                 locale={fr}
               />
             </PopoverContent>
@@ -167,7 +189,7 @@ export function SearchFilters({
               <Calendar
                 mode="single"
                 selected={dateTo}
-                onSelect={setDateTo}
+                onSelect={handleDateToChange}
                 locale={fr}
               />
             </PopoverContent>

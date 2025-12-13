@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,15 +10,47 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import { cn } from "@/lib/utils";
 import { 
   Plane, Building2, Compass, Upload, FileText, 
-  ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X
+  ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X, CalendarIcon, MapPin, Users, Clock
 } from "lucide-react";
 
 type ListingType = "flight" | "hotel" | "activity" | null;
+
+interface FlightDetails {
+  departureCity: string;
+  arrivalCity: string;
+  departureDate: Date | undefined;
+  returnDate: Date | undefined;
+  airline: string;
+  flightClass: string;
+  passengers: string;
+}
+
+interface HotelDetails {
+  hotelName: string;
+  location: string;
+  checkInDate: Date | undefined;
+  checkOutDate: Date | undefined;
+  roomType: string;
+  guests: string;
+}
+
+interface ActivityDetails {
+  activityName: string;
+  location: string;
+  activityDate: Date | undefined;
+  activityTime: string;
+  duration: string;
+  participants: string;
+}
 
 interface FormData {
   type: ListingType;
@@ -29,6 +63,9 @@ interface FormData {
   file: File | null;
   image: File | null;
   imagePreview: string | null;
+  flightDetails: FlightDetails;
+  hotelDetails: HotelDetails;
+  activityDetails: ActivityDetails;
 }
 
 const travelTypes = [
@@ -55,6 +92,21 @@ const travelTypes = [
   },
 ];
 
+const flightClasses = [
+  { value: "economy", label: "Économique" },
+  { value: "premium", label: "Premium Economy" },
+  { value: "business", label: "Affaires" },
+  { value: "first", label: "Première Classe" },
+];
+
+const roomTypes = [
+  { value: "single", label: "Chambre Simple" },
+  { value: "double", label: "Chambre Double" },
+  { value: "twin", label: "Chambre Twin" },
+  { value: "suite", label: "Suite" },
+  { value: "apartment", label: "Appartement" },
+];
+
 export function CreateListingForm() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -71,14 +123,94 @@ export function CreateListingForm() {
     file: null,
     image: null,
     imagePreview: null,
+    flightDetails: {
+      departureCity: "",
+      arrivalCity: "",
+      departureDate: undefined,
+      returnDate: undefined,
+      airline: "",
+      flightClass: "economy",
+      passengers: "1",
+    },
+    hotelDetails: {
+      hotelName: "",
+      location: "",
+      checkInDate: undefined,
+      checkOutDate: undefined,
+      roomType: "double",
+      guests: "2",
+    },
+    activityDetails: {
+      activityName: "",
+      location: "",
+      activityDate: undefined,
+      activityTime: "",
+      duration: "",
+      participants: "1",
+    },
   });
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
+  const buildTravelDate = () => {
+    if (formData.type === "flight") {
+      const { departureDate, returnDate } = formData.flightDetails;
+      if (departureDate) {
+        const depStr = format(departureDate, "d MMM yyyy", { locale: fr });
+        if (returnDate) {
+          return `${depStr} - ${format(returnDate, "d MMM yyyy", { locale: fr })}`;
+        }
+        return depStr;
+      }
+    } else if (formData.type === "hotel") {
+      const { checkInDate, checkOutDate } = formData.hotelDetails;
+      if (checkInDate && checkOutDate) {
+        return `${format(checkInDate, "d MMM", { locale: fr })} - ${format(checkOutDate, "d MMM yyyy", { locale: fr })}`;
+      }
+    } else if (formData.type === "activity") {
+      const { activityDate, activityTime } = formData.activityDetails;
+      if (activityDate) {
+        const dateStr = format(activityDate, "d MMM yyyy", { locale: fr });
+        return activityTime ? `${dateStr} à ${activityTime}` : dateStr;
+      }
+    }
+    return formData.date;
+  };
+
+  const buildDestination = () => {
+    if (formData.type === "flight") {
+      const { arrivalCity } = formData.flightDetails;
+      return arrivalCity || formData.destination;
+    } else if (formData.type === "hotel") {
+      return formData.hotelDetails.location || formData.destination;
+    } else if (formData.type === "activity") {
+      return formData.activityDetails.location || formData.destination;
+    }
+    return formData.destination;
+  };
+
+  const buildTitle = () => {
+    if (formData.type === "flight") {
+      const { departureCity, arrivalCity, airline } = formData.flightDetails;
+      if (departureCity && arrivalCity) {
+        return airline ? `${airline} - ${departureCity} → ${arrivalCity}` : `Vol ${departureCity} → ${arrivalCity}`;
+      }
+    } else if (formData.type === "hotel") {
+      const { hotelName, location } = formData.hotelDetails;
+      if (hotelName) {
+        return location ? `${hotelName} - ${location}` : hotelName;
+      }
+    } else if (formData.type === "activity") {
+      const { activityName, location } = formData.activityDetails;
+      if (activityName) {
+        return location ? `${activityName} - ${location}` : activityName;
+      }
+    }
+    return formData.title;
+  };
 
   const createListingMutation = useMutation({
     mutationFn: async (data: FormData) => {
       let imageUrl: string | undefined;
       
-      // Upload image if provided
       if (data.image) {
         const imageFormData = new window.FormData();
         imageFormData.append("image", data.image);
@@ -99,10 +231,10 @@ export function CreateListingForm() {
       
       const response = await apiRequest("POST", "/api/listings", {
         type: data.type,
-        title: data.title,
+        title: buildTitle() || data.title,
         description: data.description || "",
-        destination: data.destination,
-        travelDate: data.date,
+        destination: buildDestination(),
+        travelDate: buildTravelDate(),
         originalPrice: parseFloat(data.originalPrice),
         sellingPrice: parseFloat(data.sellingPrice),
         imageUrl,
@@ -135,11 +267,33 @@ export function CreateListingForm() {
     setFormData({ ...formData, ...updates });
   };
 
+  const updateFlightDetails = (updates: Partial<FlightDetails>) => {
+    setFormData({ ...formData, flightDetails: { ...formData.flightDetails, ...updates } });
+  };
+
+  const updateHotelDetails = (updates: Partial<HotelDetails>) => {
+    setFormData({ ...formData, hotelDetails: { ...formData.hotelDetails, ...updates } });
+  };
+
+  const updateActivityDetails = (updates: Partial<ActivityDetails>) => {
+    setFormData({ ...formData, activityDetails: { ...formData.activityDetails, ...updates } });
+  };
+
   const canProceed = () => {
     switch (step) {
       case 1:
         return formData.type !== null;
       case 2:
+        if (formData.type === "flight") {
+          const { departureCity, arrivalCity, departureDate } = formData.flightDetails;
+          return departureCity && arrivalCity && departureDate;
+        } else if (formData.type === "hotel") {
+          const { hotelName, location, checkInDate, checkOutDate } = formData.hotelDetails;
+          return hotelName && location && checkInDate && checkOutDate;
+        } else if (formData.type === "activity") {
+          const { activityName, location, activityDate } = formData.activityDetails;
+          return activityName && location && activityDate;
+        }
         return formData.title && formData.destination && formData.date;
       case 3:
         return formData.originalPrice && formData.sellingPrice && 
@@ -195,6 +349,395 @@ export function CreateListingForm() {
     );
   }
 
+  const renderFlightForm = () => (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="departureCity">Ville de départ</Label>
+          <div className="relative mt-2">
+            <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="departureCity"
+              placeholder="Ex: Paris"
+              value={formData.flightDetails.departureCity}
+              onChange={(e) => updateFlightDetails({ departureCity: e.target.value })}
+              className="pl-10"
+              data-testid="input-departure-city"
+            />
+          </div>
+        </div>
+        <div>
+          <Label htmlFor="arrivalCity">Ville d'arrivée</Label>
+          <div className="relative mt-2">
+            <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="arrivalCity"
+              placeholder="Ex: Tokyo"
+              value={formData.flightDetails.arrivalCity}
+              onChange={(e) => updateFlightDetails({ arrivalCity: e.target.value })}
+              className="pl-10"
+              data-testid="input-arrival-city"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label>Date de départ</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "mt-2 w-full justify-start text-left font-normal",
+                  !formData.flightDetails.departureDate && "text-muted-foreground"
+                )}
+                data-testid="button-departure-date"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {formData.flightDetails.departureDate
+                  ? format(formData.flightDetails.departureDate, "PPP", { locale: fr })
+                  : "Sélectionner une date"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={formData.flightDetails.departureDate}
+                onSelect={(date) => updateFlightDetails({ departureDate: date })}
+                disabled={(date) => date < new Date()}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div>
+          <Label>Date de retour (optionnel)</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "mt-2 w-full justify-start text-left font-normal",
+                  !formData.flightDetails.returnDate && "text-muted-foreground"
+                )}
+                data-testid="button-return-date"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {formData.flightDetails.returnDate
+                  ? format(formData.flightDetails.returnDate, "PPP", { locale: fr })
+                  : "Aller simple"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={formData.flightDetails.returnDate}
+                onSelect={(date) => updateFlightDetails({ returnDate: date })}
+                disabled={(date) => 
+                  date < new Date() || 
+                  (formData.flightDetails.departureDate ? date < formData.flightDetails.departureDate : false)
+                }
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="airline">Compagnie aérienne</Label>
+          <Input
+            id="airline"
+            placeholder="Ex: Air France"
+            value={formData.flightDetails.airline}
+            onChange={(e) => updateFlightDetails({ airline: e.target.value })}
+            className="mt-2"
+            data-testid="input-airline"
+          />
+        </div>
+        <div>
+          <Label>Classe</Label>
+          <Select 
+            value={formData.flightDetails.flightClass} 
+            onValueChange={(value) => updateFlightDetails({ flightClass: value })}
+          >
+            <SelectTrigger className="mt-2" data-testid="select-flight-class">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {flightClasses.map((c) => (
+                <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div>
+        <Label htmlFor="passengers">Nombre de passagers</Label>
+        <div className="relative mt-2">
+          <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="passengers"
+            type="number"
+            min="1"
+            value={formData.flightDetails.passengers}
+            onChange={(e) => updateFlightDetails({ passengers: e.target.value })}
+            className="pl-10"
+            data-testid="input-passengers"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderHotelForm = () => (
+    <div className="space-y-6">
+      <div>
+        <Label htmlFor="hotelName">Nom de l'hébergement</Label>
+        <Input
+          id="hotelName"
+          placeholder="Ex: Hôtel Le Marais, Airbnb Centre-Ville..."
+          value={formData.hotelDetails.hotelName}
+          onChange={(e) => updateHotelDetails({ hotelName: e.target.value })}
+          className="mt-2"
+          data-testid="input-hotel-name"
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="hotelLocation">Localisation</Label>
+        <div className="relative mt-2">
+          <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="hotelLocation"
+            placeholder="Ex: Paris, France"
+            value={formData.hotelDetails.location}
+            onChange={(e) => updateHotelDetails({ location: e.target.value })}
+            className="pl-10"
+            data-testid="input-hotel-location"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label>Date d'arrivée (Check-in)</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "mt-2 w-full justify-start text-left font-normal",
+                  !formData.hotelDetails.checkInDate && "text-muted-foreground"
+                )}
+                data-testid="button-checkin-date"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {formData.hotelDetails.checkInDate
+                  ? format(formData.hotelDetails.checkInDate, "PPP", { locale: fr })
+                  : "Sélectionner"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={formData.hotelDetails.checkInDate}
+                onSelect={(date) => updateHotelDetails({ checkInDate: date })}
+                disabled={(date) => date < new Date()}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div>
+          <Label>Date de départ (Check-out)</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "mt-2 w-full justify-start text-left font-normal",
+                  !formData.hotelDetails.checkOutDate && "text-muted-foreground"
+                )}
+                data-testid="button-checkout-date"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {formData.hotelDetails.checkOutDate
+                  ? format(formData.hotelDetails.checkOutDate, "PPP", { locale: fr })
+                  : "Sélectionner"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={formData.hotelDetails.checkOutDate}
+                onSelect={(date) => updateHotelDetails({ checkOutDate: date })}
+                disabled={(date) => 
+                  date < new Date() || 
+                  (formData.hotelDetails.checkInDate ? date <= formData.hotelDetails.checkInDate : false)
+                }
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      {formData.hotelDetails.checkInDate && formData.hotelDetails.checkOutDate && (
+        <div className="rounded-lg bg-muted/50 p-3 text-center">
+          <span className="text-sm text-muted-foreground">Durée du séjour: </span>
+          <span className="font-medium">
+            {Math.ceil((formData.hotelDetails.checkOutDate.getTime() - formData.hotelDetails.checkInDate.getTime()) / (1000 * 60 * 60 * 24))} nuit(s)
+          </span>
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label>Type de chambre</Label>
+          <Select 
+            value={formData.hotelDetails.roomType} 
+            onValueChange={(value) => updateHotelDetails({ roomType: value })}
+          >
+            <SelectTrigger className="mt-2" data-testid="select-room-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {roomTypes.map((r) => (
+                <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="guests">Nombre de voyageurs</Label>
+          <div className="relative mt-2">
+            <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="guests"
+              type="number"
+              min="1"
+              value={formData.hotelDetails.guests}
+              onChange={(e) => updateHotelDetails({ guests: e.target.value })}
+              className="pl-10"
+              data-testid="input-guests"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderActivityForm = () => (
+    <div className="space-y-6">
+      <div>
+        <Label htmlFor="activityName">Nom de l'activité</Label>
+        <Input
+          id="activityName"
+          placeholder="Ex: Visite guidée du Louvre, Safari..."
+          value={formData.activityDetails.activityName}
+          onChange={(e) => updateActivityDetails({ activityName: e.target.value })}
+          className="mt-2"
+          data-testid="input-activity-name"
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="activityLocation">Lieu</Label>
+        <div className="relative mt-2">
+          <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="activityLocation"
+            placeholder="Ex: Paris, France"
+            value={formData.activityDetails.location}
+            onChange={(e) => updateActivityDetails({ location: e.target.value })}
+            className="pl-10"
+            data-testid="input-activity-location"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label>Date de l'activité</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "mt-2 w-full justify-start text-left font-normal",
+                  !formData.activityDetails.activityDate && "text-muted-foreground"
+                )}
+                data-testid="button-activity-date"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {formData.activityDetails.activityDate
+                  ? format(formData.activityDetails.activityDate, "PPP", { locale: fr })
+                  : "Sélectionner une date"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={formData.activityDetails.activityDate}
+                onSelect={(date) => updateActivityDetails({ activityDate: date })}
+                disabled={(date) => date < new Date()}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div>
+          <Label htmlFor="activityTime">Heure (optionnel)</Label>
+          <div className="relative mt-2">
+            <Clock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="activityTime"
+              type="time"
+              value={formData.activityDetails.activityTime}
+              onChange={(e) => updateActivityDetails({ activityTime: e.target.value })}
+              className="pl-10"
+              data-testid="input-activity-time"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="duration">Durée</Label>
+          <Input
+            id="duration"
+            placeholder="Ex: 2 heures, Journée complète..."
+            value={formData.activityDetails.duration}
+            onChange={(e) => updateActivityDetails({ duration: e.target.value })}
+            className="mt-2"
+            data-testid="input-duration"
+          />
+        </div>
+        <div>
+          <Label htmlFor="participants">Nombre de participants</Label>
+          <div className="relative mt-2">
+            <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="participants"
+              type="number"
+              min="1"
+              value={formData.activityDetails.participants}
+              onChange={(e) => updateActivityDetails({ participants: e.target.value })}
+              className="pl-10"
+              data-testid="input-participants"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-8">
@@ -249,56 +792,28 @@ export function CreateListingForm() {
       {step === 2 && (
         <Card>
           <CardHeader>
-            <CardTitle>Détails de votre annonce</CardTitle>
+            <CardTitle>
+              {formData.type === "flight" && "Détails de votre vol"}
+              {formData.type === "hotel" && "Détails de votre hébergement"}
+              {formData.type === "activity" && "Détails de votre activité"}
+            </CardTitle>
             <CardDescription>
-              Décrivez votre réservation pour attirer les acheteurs
+              Renseignez les informations de votre réservation
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div>
-              <Label htmlFor="title">Titre de l'annonce</Label>
-              <Input
-                id="title"
-                placeholder="Ex: Vol Paris → Tokyo - Classe Affaires"
-                value={formData.title}
-                onChange={(e) => updateForm({ title: e.target.value })}
-                className="mt-2"
-                data-testid="input-listing-title"
-              />
-            </div>
+            {formData.type === "flight" && renderFlightForm()}
+            {formData.type === "hotel" && renderHotelForm()}
+            {formData.type === "activity" && renderActivityForm()}
 
             <div>
-              <Label htmlFor="destination">Destination</Label>
-              <Input
-                id="destination"
-                placeholder="Ex: Tokyo, Japon"
-                value={formData.destination}
-                onChange={(e) => updateForm({ destination: e.target.value })}
-                className="mt-2"
-                data-testid="input-listing-destination"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="date">Date(s) de voyage</Label>
-              <Input
-                id="date"
-                placeholder="Ex: 15-22 Mars 2025"
-                value={formData.date}
-                onChange={(e) => updateForm({ date: e.target.value })}
-                className="mt-2"
-                data-testid="input-listing-date"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="description">Description (optionnel)</Label>
+              <Label htmlFor="description">Description complémentaire (optionnel)</Label>
               <Textarea
                 id="description"
-                placeholder="Décrivez les détails de votre réservation..."
+                placeholder="Ajoutez des détails sur votre réservation..."
                 value={formData.description}
                 onChange={(e) => updateForm({ description: e.target.value })}
-                className="mt-2 min-h-[100px]"
+                className="mt-2 min-h-[80px]"
                 data-testid="input-listing-description"
               />
             </div>
@@ -522,8 +1037,8 @@ export function CreateListingForm() {
                   </Badge>
                 )}
               </div>
-              <h3 className="mb-2 text-lg font-semibold">{formData.title}</h3>
-              <p className="mb-4 text-muted-foreground">{formData.destination} - {formData.date}</p>
+              <h3 className="mb-2 text-lg font-semibold">{buildTitle() || formData.title}</h3>
+              <p className="mb-4 text-muted-foreground">{buildDestination()} - {buildTravelDate()}</p>
               {formData.description && (
                 <p className="mb-4 text-sm">{formData.description}</p>
               )}

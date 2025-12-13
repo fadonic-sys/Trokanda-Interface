@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
+import { format } from "date-fns";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SearchFilters } from "@/components/SearchFilters";
@@ -20,12 +21,22 @@ export default function SearchPage() {
   const params = new URLSearchParams(searchParams);
   const initialType = params.get("type") || "";
   const initialDestination = params.get("destination") || "";
+  const initialDateFrom = params.get("dateFrom");
+  const initialDateTo = params.get("dateTo");
+  
+  const parseDate = (dateStr: string | null): Date | undefined => {
+    if (!dateStr) return undefined;
+    const parsed = new Date(dateStr);
+    return isNaN(parsed.getTime()) ? undefined : parsed;
+  };
   
   const [searchQuery, setSearchQuery] = useState(initialDestination);
   const [sortBy, setSortBy] = useState("recent");
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string | null>(initialType || null);
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000]);
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(() => parseDate(initialDateFrom));
+  const [dateTo, setDateTo] = useState<Date | undefined>(() => parseDate(initialDateTo));
 
   const buildQueryString = () => {
     const queryParams = new URLSearchParams();
@@ -33,11 +44,13 @@ export default function SearchPage() {
     if (searchQuery) queryParams.set("destination", searchQuery);
     if (priceRange[0] > 0) queryParams.set("minPrice", priceRange[0].toString());
     if (priceRange[1] < 5000) queryParams.set("maxPrice", priceRange[1].toString());
+    if (dateFrom) queryParams.set("dateFrom", format(dateFrom, "yyyy-MM-dd"));
+    if (dateTo) queryParams.set("dateTo", format(dateTo, "yyyy-MM-dd"));
     return queryParams.toString();
   };
 
   const { data: listings = [], isLoading } = useQuery<DBListing[]>({
-    queryKey: ["/api/listings", typeFilter, searchQuery, priceRange[0], priceRange[1]],
+    queryKey: ["/api/listings", typeFilter, searchQuery, priceRange[0], priceRange[1], dateFrom ? format(dateFrom, "yyyy-MM-dd") : null, dateTo ? format(dateTo, "yyyy-MM-dd") : null],
     queryFn: async () => {
       const queryString = buildQueryString();
       const response = await fetch(`/api/listings?${queryString}`);
@@ -66,9 +79,11 @@ export default function SearchPage() {
     navigate(`/search${queryString ? `?${queryString}` : ""}`);
   };
 
-  const handleFilterChange = (filters: { type?: string | null; priceRange?: [number, number] }) => {
+  const handleFilterChange = (filters: { type?: string | null; priceRange?: [number, number]; dateFrom?: Date | undefined; dateTo?: Date | undefined }) => {
     if (filters.type !== undefined) setTypeFilter(filters.type);
     if (filters.priceRange) setPriceRange(filters.priceRange);
+    if (filters.dateFrom !== undefined) setDateFrom(filters.dateFrom);
+    if (filters.dateTo !== undefined) setDateTo(filters.dateTo);
   };
 
   return (
@@ -115,6 +130,8 @@ export default function SearchPage() {
                     onClose={() => setIsFiltersOpen(false)}
                     selectedType={typeFilter}
                     priceRange={priceRange}
+                    dateFrom={dateFrom}
+                    dateTo={dateTo}
                     onFilterChange={handleFilterChange}
                   />
                 </SheetContent>
@@ -129,6 +146,8 @@ export default function SearchPage() {
               <SearchFilters 
                 selectedType={typeFilter}
                 priceRange={priceRange}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
                 onFilterChange={handleFilterChange}
               />
             </aside>

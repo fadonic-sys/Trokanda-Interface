@@ -35,6 +35,8 @@ export interface IStorage {
     minPrice?: number;
     maxPrice?: number;
     status?: ListingStatus;
+    dateFrom?: string;
+    dateTo?: string;
   }): Promise<Listing[]>;
   getListing(id: string): Promise<Listing | undefined>;
   getListingsBySeller(sellerId: string): Promise<Listing[]>;
@@ -203,6 +205,8 @@ export class DatabaseStorage implements IStorage {
     minPrice?: number;
     maxPrice?: number;
     status?: ListingStatus;
+    dateFrom?: string;
+    dateTo?: string;
   }): Promise<Listing[]> {
     let query = db.select().from(listings);
     
@@ -228,6 +232,14 @@ export class DatabaseStorage implements IStorage {
     
     if (filters?.maxPrice) {
       conditions.push(lte(listings.sellingPrice, filters.maxPrice.toString()));
+    }
+    
+    if (filters?.dateFrom) {
+      conditions.push(gte(listings.travelDate, filters.dateFrom));
+    }
+    
+    if (filters?.dateTo) {
+      conditions.push(lte(listings.travelDate, filters.dateTo));
     }
     
     if (conditions.length > 0) {

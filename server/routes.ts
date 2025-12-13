@@ -152,7 +152,7 @@ export async function registerRoutes(
 
   app.get("/api/listings", async (req, res) => {
     try {
-      const { type, destination, minPrice, maxPrice, status } = req.query;
+      const { type, destination, minPrice, maxPrice, status, dateFrom, dateTo } = req.query;
       const filters: any = {};
       
       if (type) filters.type = type as string;
@@ -160,6 +160,8 @@ export async function registerRoutes(
       if (minPrice) filters.minPrice = parseFloat(minPrice as string);
       if (maxPrice) filters.maxPrice = parseFloat(maxPrice as string);
       if (status) filters.status = status as string;
+      if (dateFrom) filters.dateFrom = dateFrom as string;
+      if (dateTo) filters.dateTo = dateTo as string;
       
       const listings = await storage.getListings(filters);
       res.json(listings);
