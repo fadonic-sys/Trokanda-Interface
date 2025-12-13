@@ -1089,6 +1089,64 @@ export class DatabaseStorage implements IStorage {
     const completedTransactions = await db.select({ count: sql<number>`count(*)` }).from(transactions).where(eq(transactions.status, "completed"));
     const openDisputes = await db.select({ count: sql<number>`count(*)` }).from(disputes).where(eq(disputes.status, "open"));
     
+    // Financial metrics - sum of fees from completed transactions
+    const financialData = await db.select({
+      totalVolume: sql<string>`COALESCE(SUM(CAST(amount AS DECIMAL)), 0)`,
+      totalPlatformFees: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+      totalBuyerFees: sql<string>`COALESCE(SUM(CAST(buyer_fee AS DECIMAL)), 0)`,
+      totalSellerFees: sql<string>`COALESCE(SUM(CAST(seller_fee AS DECIMAL)), 0)`,
+    }).from(transactions).where(eq(transactions.status, "completed"));
+
+    // Monthly revenue data for the last 6 months
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+    
+    const monthlyRevenueData = await db.select({
+      month: sql<string>`TO_CHAR(created_at, 'YYYY-MM')`,
+      volume: sql<string>`COALESCE(SUM(CAST(amount AS DECIMAL)), 0)`,
+      platformFees: sql<string>`COALESCE(SUM(CAST(platform_fee AS DECIMAL)), 0)`,
+      transactionCount: sql<number>`COUNT(*)`,
+    })
+    .from(transactions)
+    .where(and(
+      eq(transactions.status, "completed"),
+      gte(transactions.createdAt, sixMonthsAgo)
+    ))
+    .groupBy(sql`TO_CHAR(created_at, 'YYYY-MM')`)
+    .orderBy(sql`TO_CHAR(created_at, 'YYYY-MM')`);
+
+    // Transaction status breakdown
+    const statusCounts = await db.select({
+      status: transactions.status,
+      count: sql<number>`COUNT(*)`,
+    })
+    .from(transactions)
+    .groupBy(transactions.status);
+
+    // Recent transactions for activity feed
+    const recentTransactions = await db.select()
+      .from(transactions)
+      .orderBy(desc(transactions.createdAt))
+      .limit(5);
+
+    const recentTransactionsWithDetails = await Promise.all(
+      recentTransactions.map(async (t) => {
+        const listing = await this.getListing(t.listingId);
+        const buyer = await this.getUser(t.buyerId);
+        const seller = await this.getUser(t.sellerId);
+        return {
+          id: t.id,
+          amount: t.amount,
+          platformFee: t.platformFee,
+          status: t.status,
+          createdAt: t.createdAt,
+          listingTitle: listing?.title || "Annonce supprimée",
+          buyerName: buyer?.name || "Utilisateur inconnu",
+          sellerName: seller?.name || "Utilisateur inconnu",
+        };
+      })
+    );
+
     return {
       users: {
         total: Number(totalUsers[0]?.count || 0),
@@ -1102,10 +1160,30 @@ export class DatabaseStorage implements IStorage {
       transactions: {
         total: Number(totalTransactions[0]?.count || 0),
         completed: Number(completedTransactions[0]?.count || 0),
+        statusBreakdown: statusCounts.reduce((acc, s) => {
+          acc[s.status] = Number(s.count);
+          return acc;
+        }, {} as Record<string, number>),
       },
       disputes: {
         open: Number(openDisputes[0]?.count || 0),
       },
+      finance: {
+        totalVolume: parseFloat(financialData[0]?.totalVolume || "0"),
+        totalPlatformFees: parseFloat(financialData[0]?.totalPlatformFees || "0"),
+        totalBuyerFees: parseFloat(financialData[0]?.totalBuyerFees || "0"),
+        totalSellerFees: parseFloat(financialData[0]?.totalSellerFees || "0"),
+        totalCommissions: parseFloat(financialData[0]?.totalPlatformFees || "0") + 
+                          parseFloat(financialData[0]?.totalBuyerFees || "0") + 
+                          parseFloat(financialData[0]?.totalSellerFees || "0"),
+      },
+      monthlyRevenue: monthlyRevenueData.map(m => ({
+        month: m.month,
+        volume: parseFloat(m.volume || "0"),
+        platformFees: parseFloat(m.platformFees || "0"),
+        transactionCount: Number(m.transactionCount || 0),
+      })),
+      recentTransactions: recentTransactionsWithDetails,
     };
   }
 }

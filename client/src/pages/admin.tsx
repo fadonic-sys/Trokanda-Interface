@@ -29,6 +29,12 @@ import {
   Users,
   ClipboardList,
   History,
+  Euro,
+  TrendingUp,
+  CreditCard,
+  Receipt,
+  ArrowUpRight,
+  ArrowDownRight,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -51,10 +57,46 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 interface AdminStats {
-  pendingListings: number;
-  totalListings: number;
-  totalUsers: number;
-  bannedUsers: number;
+  users: {
+    total: number;
+    banned: number;
+  };
+  listings: {
+    total: number;
+    pending: number;
+    active: number;
+  };
+  transactions: {
+    total: number;
+    completed: number;
+    statusBreakdown: Record<string, number>;
+  };
+  disputes: {
+    open: number;
+  };
+  finance: {
+    totalVolume: number;
+    totalPlatformFees: number;
+    totalBuyerFees: number;
+    totalSellerFees: number;
+    totalCommissions: number;
+  };
+  monthlyRevenue: Array<{
+    month: string;
+    volume: number;
+    platformFees: number;
+    transactionCount: number;
+  }>;
+  recentTransactions: Array<{
+    id: string;
+    amount: string;
+    platformFee: string;
+    status: string;
+    createdAt: string;
+    listingTitle: string;
+    buyerName: string;
+    sellerName: string;
+  }>;
 }
 
 interface PendingListing {
@@ -304,9 +346,9 @@ export default function AdminDashboard() {
           <TabsTrigger value="listings" className="gap-2" data-testid="tab-listings">
             <ClipboardList className="h-4 w-4" />
             <span className="hidden sm:inline">Annonces</span>
-            {stats?.pendingListings ? (
+            {stats?.listings?.pending ? (
               <Badge variant="destructive" className="ml-1 h-5 px-1.5 text-xs">
-                {stats.pendingListings}
+                {stats.listings.pending}
               </Badge>
             ) : null}
           </TabsTrigger>
@@ -329,7 +371,7 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="stat-pending">
-                  {statsLoading ? "-" : stats?.pendingListings || 0}
+                  {statsLoading ? "-" : stats?.listings?.pending || 0}
                 </div>
                 <p className="text-xs text-muted-foreground">Annonces à modérer</p>
               </CardContent>
@@ -342,9 +384,9 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="stat-total-listings">
-                  {statsLoading ? "-" : stats?.totalListings || 0}
+                  {statsLoading ? "-" : stats?.listings?.total || 0}
                 </div>
-                <p className="text-xs text-muted-foreground">Toutes les annonces</p>
+                <p className="text-xs text-muted-foreground">{stats?.listings?.active || 0} actives</p>
               </CardContent>
             </Card>
 
@@ -355,22 +397,76 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="stat-total-users">
-                  {statsLoading ? "-" : stats?.totalUsers || 0}
+                  {statsLoading ? "-" : stats?.users?.total || 0}
                 </div>
-                <p className="text-xs text-muted-foreground">Utilisateurs inscrits</p>
+                <p className="text-xs text-muted-foreground">{stats?.users?.banned || 0} bannis</p>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                <CardTitle className="text-sm font-medium">Bannis</CardTitle>
-                <XCircle className="h-4 w-4 text-red-500" />
+                <CardTitle className="text-sm font-medium">Litiges ouverts</CardTitle>
+                <Scale className="h-4 w-4 text-orange-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold" data-testid="stat-banned-users">
-                  {statsLoading ? "-" : stats?.bannedUsers || 0}
+                <div className="text-2xl font-bold" data-testid="stat-disputes">
+                  {statsLoading ? "-" : stats?.disputes?.open || 0}
                 </div>
-                <p className="text-xs text-muted-foreground">Utilisateurs bannis</p>
+                <p className="text-xs text-muted-foreground">À résoudre</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card className="bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Volume Total</CardTitle>
+                <Euro className="h-4 w-4 text-primary" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-primary" data-testid="stat-volume">
+                  {statsLoading ? "-" : `${(stats?.finance?.totalVolume || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}€`}
+                </div>
+                <p className="text-xs text-muted-foreground">Transactions complétées</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-green-500/5 to-green-500/10 border-green-500/20">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Commissions Totales</CardTitle>
+                <TrendingUp className="h-4 w-4 text-green-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600" data-testid="stat-commissions">
+                  {statsLoading ? "-" : `${(stats?.finance?.totalCommissions || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}€`}
+                </div>
+                <p className="text-xs text-muted-foreground">Revenus plateforme</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Frais Plateforme (20%)</CardTitle>
+                <Receipt className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="stat-platform-fees">
+                  {statsLoading ? "-" : `${(stats?.finance?.totalPlatformFees || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}€`}
+                </div>
+                <p className="text-xs text-muted-foreground">Commission principale</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Transactions</CardTitle>
+                <CreditCard className="h-4 w-4 text-purple-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="stat-transactions">
+                  {statsLoading ? "-" : stats?.transactions?.completed || 0}
+                </div>
+                <p className="text-xs text-muted-foreground">sur {stats?.transactions?.total || 0} total</p>
               </CardContent>
             </Card>
           </div>
@@ -485,6 +581,59 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </div>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-base">Transactions récentes</CardTitle>
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              {statsLoading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : !stats?.recentTransactions?.length ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <CreditCard className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">Aucune transaction récente</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {stats.recentTransactions.map((tx) => {
+                    const statusConfig: Record<string, { label: string; color: string }> = {
+                      pending: { label: "En attente", color: "bg-yellow-500/10 text-yellow-600" },
+                      escrowed: { label: "Sous séquestre", color: "bg-blue-500/10 text-blue-600" },
+                      transfer_declared: { label: "Transfert déclaré", color: "bg-purple-500/10 text-purple-600" },
+                      receipt_confirmed: { label: "Réception confirmée", color: "bg-cyan-500/10 text-cyan-600" },
+                      completed: { label: "Complété", color: "bg-green-500/10 text-green-600" },
+                      cancelled: { label: "Annulé", color: "bg-red-500/10 text-red-600" },
+                      refunded: { label: "Remboursé", color: "bg-orange-500/10 text-orange-600" },
+                    };
+                    const txStatus = statusConfig[tx.status] || { label: tx.status, color: "bg-muted text-muted-foreground" };
+                    return (
+                      <div key={tx.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium truncate">{tx.listingTitle}</span>
+                            <Badge variant="outline" className={`text-xs ${txStatus.color}`}>
+                              {txStatus.label}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {tx.buyerName} → {tx.sellerName} | {formatDistanceToNow(new Date(tx.createdAt), { addSuffix: true, locale: fr })}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-medium">{parseFloat(tx.amount).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}€</div>
+                          <p className="text-xs text-green-600">+{parseFloat(tx.platformFee).toLocaleString('fr-FR', { minimumFractionDigits: 2 })}€</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
