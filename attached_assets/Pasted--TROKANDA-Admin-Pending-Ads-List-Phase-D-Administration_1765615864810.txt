@@ -1,0 +1,218 @@
+/**
+ * TROKANDA — Admin | Pending Ads List
+ * Phase D : Administration & Modération
+ *
+ * Liste des annonces en attente de validation
+ */
+
+import React, { useEffect, useState } from 'react';
+
+const MOCK_PENDING_ADS = [
+  {
+    id: 1,
+    title: 'iPhone 13 Pro – Excellent état',
+    category: 'Électronique',
+    price: 720,
+    author: 'john.doe@email.com',
+    createdAt: '2025-03-12T10:15:00Z',
+    description: 'iPhone 13 Pro 128Go, très peu utilisé, avec boîte.',
+  },
+  {
+    id: 2,
+    title: 'Appartement T2 Paris 11e',
+    category: 'Immobilier',
+    price: 1200,
+    author: 'marie@email.com',
+    createdAt: '2025-03-12T08:40:00Z',
+    description: 'Appartement lumineux, proche métro, disponible immédiatement.',
+  },
+];
+
+const PendingAdsList = () => {
+  const [ads, setAds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedAd, setSelectedAd] = useState(null);
+
+  useEffect(() => {
+    // TODO : remplacer par appel API réel
+    setTimeout(() => {
+      setAds(MOCK_PENDING_ADS);
+      setLoading(false);
+    }, 600);
+  }, []);
+
+  const approveAd = (id) => {
+    // TODO : API approve
+    setAds((prev) => prev.filter((ad) => ad.id !== id));
+  };
+
+  const rejectAd = (id) => {
+    // TODO : API reject
+    setAds((prev) => prev.filter((ad) => ad.id !== id));
+  };
+
+  if (loading) {
+    return <div className="admin-card">Chargement des annonces…</div>;
+  }
+
+  if (ads.length === 0) {
+    return (
+      <div className="admin-card empty-state">
+        🎉 Aucune annonce en attente de modération
+      </div>
+    );
+  }
+
+  return (
+    <div className="pending-ads">
+      <h2>Annonces en attente</h2>
+
+      <div className="ads-table">
+        <div className="ads-header">
+          <span>Titre</span>
+          <span>Catégorie</span>
+          <span>Prix</span>
+          <span>Auteur</span>
+          <span>Date</span>
+          <span>Actions</span>
+        </div>
+
+        {ads.map((ad) => (
+          <div key={ad.id} className="ads-row">
+            <span className="ad-title" onClick={() => setSelectedAd(ad)}>
+              {ad.title}
+            </span>
+            <span>{ad.category}</span>
+            <span>{ad.price} €</span>
+            <span>{ad.author}</span>
+            <span>{new Date(ad.createdAt).toLocaleDateString()}</span>
+            <div className="actions">
+              <button className="btn-approve" onClick={() => approveAd(ad.id)}>
+                ✓ Approuver
+              </button>
+              <button className="btn-reject" onClick={() => rejectAd(ad.id)}>
+                ✕ Rejeter
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {selectedAd && (
+        <div className="ad-preview">
+          <h3>Détail de l’annonce</h3>
+          <p><strong>{selectedAd.title}</strong></p>
+          <p>{selectedAd.description}</p>
+          <button onClick={() => setSelectedAd(null)}>Fermer</button>
+        </div>
+      )}
+
+      <style jsx>{`
+        .pending-ads h2 {
+          margin-bottom: 16px;
+        }
+
+        .admin-card {
+          background: #1e293b;
+          padding: 24px;
+          border-radius: 12px;
+        }
+
+        .empty-state {
+          text-align: center;
+          color: #94a3b8;
+        }
+
+        .ads-table {
+          background: #1e293b;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .ads-header,
+        .ads-row {
+          display: grid;
+          grid-template-columns: 2fr 1fr 1fr 2fr 1fr 2fr;
+          padding: 14px 16px;
+          gap: 12px;
+          align-items: center;
+        }
+
+        .ads-header {
+          background: #0f172a;
+          font-size: 13px;
+          font-weight: 600;
+          color: #94a3b8;
+        }
+
+        .ads-row {
+          border-top: 1px solid #334155;
+          font-size: 14px;
+        }
+
+        .ad-title {
+          color: #FF6B35;
+          cursor: pointer;
+        }
+
+        .ad-title:hover {
+          text-decoration: underline;
+        }
+
+        .actions {
+          display: flex;
+          gap: 8px;
+        }
+
+        .btn-approve {
+          background: rgba(16, 185, 129, 0.15);
+          color: #10b981;
+          border: 1px solid #10b981;
+          padding: 6px 10px;
+          border-radius: 6px;
+          cursor: pointer;
+        }
+
+        .btn-reject {
+          background: rgba(239, 68, 68, 0.15);
+          color: #ef4444;
+          border: 1px solid #ef4444;
+          padding: 6px 10px;
+          border-radius: 6px;
+          cursor: pointer;
+        }
+
+        .ad-preview {
+          margin-top: 24px;
+          background: #1e293b;
+          padding: 20px;
+          border-radius: 12px;
+          border: 1px solid #334155;
+        }
+
+        .ad-preview button {
+          margin-top: 12px;
+          background: #FF6B35;
+          border: none;
+          padding: 8px 16px;
+          border-radius: 6px;
+          color: white;
+          cursor: pointer;
+        }
+
+        @media (max-width: 768px) {
+          .ads-header {
+            display: none;
+          }
+
+          .ads-row {
+            grid-template-columns: 1fr;
+            gap: 6px;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default PendingAdsList;

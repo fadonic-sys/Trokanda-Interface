@@ -1,0 +1,433 @@
+/**
+ * TROKANDA - Hooks API Admin
+ * Phase D : Administration & Modération
+ * 
+ * Hooks personnalisés pour les opérations d'administration
+ */
+
+import { useState, useCallback } from 'react';
+import { useAuth } from '../context/AuthContext';
+
+/**
+ * Hook générique pour les requêtes API
+ */
+export const useApi = () => {
+  const { authFetch } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const request = useCallback(async (endpoint, options = {}) => {
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const data = await authFetch(endpoint, options);
+      return data;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [authFetch]);
+
+  return { request, loading, error, setError };
+};
+
+/**
+ * Hook pour la gestion des annonces en modération
+ */
+export const useAdModeration = () => {
+  const { request, loading, error } = useApi();
+  const [stats, setStats] = useState(null);
+  const [pendingAds, setPendingAds] = useState([]);
+  const [pagination, setPagination] = useState(null);
+
+  // Récupérer les statistiques
+  const fetchStats = useCallback(async () => {
+    try {
+      const response = await request('/admin/ads/stats');
+      setStats(response.data);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur stats:', err);
+    }
+  }, [request]);
+
+  // Récupérer les annonces en attente
+  const fetchPendingAds = useCallback(async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    try {
+      const response = await request(`/admin/ads/pending?${queryString}`);
+      setPendingAds(response.data.ads);
+      setPagination(response.data.pagination);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur annonces en attente:', err);
+    }
+  }, [request]);
+
+  // Récupérer les détails d'une annonce
+  const fetchAdDetails = useCallback(async (adId) => {
+    try {
+      const response = await request(`/admin/ads/${adId}`);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur détails annonce:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Approuver une annonce
+  const approveAd = useCallback(async (adId, notes = null) => {
+    try {
+      const response = await request(`/admin/ads/${adId}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({ notes })
+      });
+      // Mettre à jour la liste locale
+      setPendingAds(prev => prev.filter(ad => ad._id !== adId));
+      return response;
+    } catch (err) {
+      console.error('Erreur approbation:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Rejeter une annonce
+  const rejectAd = useCallback(async (adId, reason) => {
+    try {
+      const response = await request(`/admin/ads/${adId}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+      // Mettre à jour la liste locale
+      setPendingAds(prev => prev.filter(ad => ad._id !== adId));
+      return response;
+    } catch (err) {
+      console.error('Erreur rejet:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Suspendre une annonce
+  const suspendAd = useCallback(async (adId, reason) => {
+    try {
+      const response = await request(`/admin/ads/${adId}/suspend`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+      return response;
+    } catch (err) {
+      console.error('Erreur suspension:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Actions en masse
+  const bulkAction = useCallback(async (action, adIds, reason = null) => {
+    try {
+      const response = await request('/admin/ads/bulk-action', {
+        method: 'POST',
+        body: JSON.stringify({ action, adIds, reason })
+      });
+      // Mettre à jour la liste locale
+      setPendingAds(prev => prev.filter(ad => !adIds.includes(ad._id)));
+      return response;
+    } catch (err) {
+      console.error('Erreur action en masse:', err);
+      throw err;
+    }
+  }, [request]);
+
+  return {
+    stats,
+    pendingAds,
+    pagination,
+    loading,
+    error,
+    fetchStats,
+    fetchPendingAds,
+    fetchAdDetails,
+    approveAd,
+    rejectAd,
+    suspendAd,
+    bulkAction
+  };
+};
+
+/**
+ * Hook pour la gestion des utilisateurs
+ */
+export const useUserManagement = () => {
+  const { request, loading, error } = useApi();
+  const [users, setUsers] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [pagination, setPagination] = useState(null);
+
+  // Récupérer les statistiques
+  const fetchStats = useCallback(async () => {
+    try {
+      const response = await request('/admin/users/stats');
+      setStats(response.data);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur stats utilisateurs:', err);
+    }
+  }, [request]);
+
+  // Récupérer la liste des utilisateurs
+  const fetchUsers = useCallback(async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    try {
+      const response = await request(`/admin/users?${queryString}`);
+      setUsers(response.data.users);
+      setPagination(response.data.pagination);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur liste utilisateurs:', err);
+    }
+  }, [request]);
+
+  // Récupérer les utilisateurs bannis
+  const fetchBannedUsers = useCallback(async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    try {
+      const response = await request(`/admin/users/banned?${queryString}`);
+      setUsers(response.data.users);
+      setPagination(response.data.pagination);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur liste bannis:', err);
+    }
+  }, [request]);
+
+  // Récupérer les détails d'un utilisateur
+  const fetchUserDetails = useCallback(async (userId) => {
+    try {
+      const response = await request(`/admin/users/${userId}`);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur détails utilisateur:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Bannir un utilisateur
+  const banUser = useCallback(async (userId, reason) => {
+    try {
+      const response = await request(`/admin/users/${userId}/ban`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+      // Mettre à jour localement
+      setUsers(prev => prev.map(u => 
+        u._id === userId ? { ...u, is_banned: true } : u
+      ));
+      return response;
+    } catch (err) {
+      console.error('Erreur bannissement:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Débannir un utilisateur
+  const unbanUser = useCallback(async (userId) => {
+    try {
+      const response = await request(`/admin/users/${userId}/unban`, {
+        method: 'POST'
+      });
+      // Mettre à jour localement
+      setUsers(prev => prev.map(u => 
+        u._id === userId ? { ...u, is_banned: false } : u
+      ));
+      return response;
+    } catch (err) {
+      console.error('Erreur débannissement:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Avertir un utilisateur
+  const warnUser = useCallback(async (userId, reason) => {
+    try {
+      const response = await request(`/admin/users/${userId}/warn`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+      return response;
+    } catch (err) {
+      console.error('Erreur avertissement:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Modifier le rôle
+  const changeRole = useCallback(async (userId, role) => {
+    try {
+      const response = await request(`/admin/users/${userId}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role })
+      });
+      // Mettre à jour localement
+      setUsers(prev => prev.map(u => 
+        u._id === userId ? { ...u, role } : u
+      ));
+      return response;
+    } catch (err) {
+      console.error('Erreur changement rôle:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Vérifier l'identité
+  const verifyIdentity = useCallback(async (userId) => {
+    try {
+      const response = await request(`/admin/users/${userId}/verify-identity`, {
+        method: 'POST'
+      });
+      return response;
+    } catch (err) {
+      console.error('Erreur vérification identité:', err);
+      throw err;
+    }
+  }, [request]);
+
+  return {
+    users,
+    stats,
+    pagination,
+    loading,
+    error,
+    fetchStats,
+    fetchUsers,
+    fetchBannedUsers,
+    fetchUserDetails,
+    banUser,
+    unbanUser,
+    warnUser,
+    changeRole,
+    verifyIdentity
+  };
+};
+
+/**
+ * Hook pour la gestion des signalements
+ */
+export const useReportManagement = () => {
+  const { request, loading, error } = useApi();
+  const [reports, setReports] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [pagination, setPagination] = useState(null);
+
+  // Récupérer les statistiques
+  const fetchStats = useCallback(async () => {
+    try {
+      const response = await request('/admin/reports/stats');
+      setStats(response.data);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur stats signalements:', err);
+    }
+  }, [request]);
+
+  // Récupérer les signalements ouverts
+  const fetchOpenReports = useCallback(async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    try {
+      const response = await request(`/admin/reports/open?${queryString}`);
+      setReports(response.data.reports);
+      setPagination(response.data.pagination);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur signalements:', err);
+    }
+  }, [request]);
+
+  // Récupérer les détails d'un signalement
+  const fetchReportDetails = useCallback(async (reportId) => {
+    try {
+      const response = await request(`/admin/reports/${reportId}`);
+      return response.data;
+    } catch (err) {
+      console.error('Erreur détails signalement:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // S'assigner un signalement
+  const assignReport = useCallback(async (reportId) => {
+    try {
+      const response = await request(`/admin/reports/${reportId}/assign`, {
+        method: 'POST'
+      });
+      return response;
+    } catch (err) {
+      console.error('Erreur assignation:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Résoudre un signalement
+  const resolveReport = useCallback(async (reportId, action, notes, banReason = null) => {
+    try {
+      const response = await request(`/admin/reports/${reportId}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ action, notes, banReason })
+      });
+      // Retirer de la liste locale
+      setReports(prev => prev.filter(r => r._id !== reportId));
+      return response;
+    } catch (err) {
+      console.error('Erreur résolution:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Rejeter un signalement
+  const dismissReport = useCallback(async (reportId, notes) => {
+    try {
+      const response = await request(`/admin/reports/${reportId}/dismiss`, {
+        method: 'POST',
+        body: JSON.stringify({ notes })
+      });
+      // Retirer de la liste locale
+      setReports(prev => prev.filter(r => r._id !== reportId));
+      return response;
+    } catch (err) {
+      console.error('Erreur rejet signalement:', err);
+      throw err;
+    }
+  }, [request]);
+
+  // Fermer un signalement
+  const closeReport = useCallback(async (reportId, notes = null) => {
+    try {
+      const response = await request(`/admin/reports/${reportId}/close`, {
+        method: 'POST',
+        body: JSON.stringify({ notes })
+      });
+      // Retirer de la liste locale
+      setReports(prev => prev.filter(r => r._id !== reportId));
+      return response;
+    } catch (err) {
+      console.error('Erreur fermeture:', err);
+      throw err;
+    }
+  }, [request]);
+
+  return {
+    reports,
+    stats,
+    pagination,
+    loading,
+    error,
+    fetchStats,
+    fetchOpenReports,
+    fetchReportDetails,
+    assignReport,
+    resolveReport,
+    dismissReport,
+    closeReport
+  };
+};

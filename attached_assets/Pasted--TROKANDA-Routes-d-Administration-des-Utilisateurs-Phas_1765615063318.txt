@@ -1,0 +1,392 @@
+/**
+ * TROKANDA - Routes d'Administration des Utilisateurs
+ * Phase D : Administration & Modération
+ * 
+ * Ces routes permettent aux administrateurs de gérer les utilisateurs:
+ * - Liste et recherche d'utilisateurs
+ * - Bannissement/Débannissement
+ * - Modification des rôles
+ */
+
+const express = require('express');
+const router = express.Router();
+
+const { User, UserRole, Ad, AdStatus } = require('../models');
+const { adminProtect, logAdminAction, rateLimit, sanitizeInput } = require('../middleware/auth');
+const EmailService = require('../services/EmailService');
+
+// ====================================================================
+// MIDDLEWARE DE PROTECTION
+// ====================================================================
+router.use(adminProtect);
+router.use(sanitizeInput);
+router.use(rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 200 }));
+
+// ====================================================================
+// GET /admin/users/stats - Statistiques des utilisateurs
+// ====================================================================
+router.get('/stats', async (req, res) => {
+  try {
+    const [
+      totalUsers,
+      totalAdmins,
+      bannedUsers,
+      newUsersLast30Days,
+      verifiedUsers
+    ] = await Promise.all([
+      User.countDocuments({ role: UserRole.USER }),
+      User.countDocuments({ role: UserRole.ADMIN }),
+      User.countDocuments({ is_banned: true }),
+      User.countDocuments({ 
+        createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }
+      }),
+      User.countDocuments({ 'identity_verification.status': 'VERIFIED' })
+    ]);
+    
+    res.json({
+      success: true,
+      data: {
+        totalUsers,
+        totalAdmins,
+        bannedUsers,
+        activeUsers: totalUsers - bannedUsers,
+        newUsersLast30Days,
+        verifiedUsers,
+        verificationRate: totalUsers > 0 ? Math.round((verifiedUsers / totalUsers) * 100) : 0
+      }
+    });
+  } catch (error) {
+    console.error('Erreur récupération stats utilisateurs:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de la récupération des statistiques.'
+    });
+  }
+});
+
+// ====================================================================
+// GET /admin/users - Liste des utilisateurs avec filtres
+// ====================================================================
+router.get('/', async (req, res) => {
+  try {
+    const {
+      page = 1,
+      limit = 20,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
+      role,
+      is_banned,
+      search,
+      verified
+    } = req.query;
+    
+    const filter = {};
+    
+    if (role) filter.role = role;
+    if (is_banned !== undefined) filter.is_banned = is_banned === 'true';
+    if (verified !== undefined) {
+      filter['identity_verification.status'] = verified === 'true' ? 'VERIFIED' : { $ne: 'VERIFIED' };
+    }
+    
+    if (search) {
+      filter.$or = [
+        { firstName: { $regex: search, $options: 'i' } },
+        { lastName: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } }
+      ];
+    }
+    
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select('-password -refresh_token')
+        .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      User.countDocuments(filter)
+    ]);
+    
+    res.json({
+      success: true,
+      data: {
+        users,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(total / parseInt(limit)),
+          totalItems: total,
+          itemsPerPage: parseInt(limit)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Erreur liste utilisateurs:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de la récupération des utilisateurs.'
+    });
+  }
+});
+
+// ====================================================================
+// GET /admin/users/banned - Liste des utilisateurs bannis
+// ====================================================================
+router.get('/banned', async (req, res) => {
+  try {
+    const { page = 1, limit = 20 } = req.query;
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    
+    const [users, total] = await Promise.all([
+      User.find({ is_banned: true })
+        .select('-password -refresh_token')
+        .populate('banned_by', 'firstName lastName email')
+        .sort({ banned_at: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      User.countDocuments({ is_banned: true })
+    ]);
+    
+    res.json({
+      success: true,
+      data: { users, pagination: { currentPage: parseInt(page), totalPages: Math.ceil(total / parseInt(limit)), totalItems: total } }
+    });
+  } catch (error) {
+    console.error('Erreur liste bannis:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors de la récupération des utilisateurs bannis.' });
+  }
+});
+
+// ====================================================================
+// GET /admin/users/:id - Détails d'un utilisateur
+// ====================================================================
+router.get('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const user = await User.findById(id)
+      .select('-password -refresh_token')
+      .populate('banned_by', 'firstName lastName email');
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Utilisateur non trouvé.' });
+    }
+    
+    const adStats = await Ad.aggregate([
+      { $match: { seller: user._id } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ]);
+    
+    const { Report, ReportedType } = require('../models');
+    const [reportsAgainst, reportsMade] = await Promise.all([
+      Report.countDocuments({ reported_type: ReportedType.USER, reported_id: user._id }),
+      Report.countDocuments({ reporter_id: user._id })
+    ]);
+    
+    const recentAds = await Ad.find({ seller: user._id })
+      .select('title status createdAt price')
+      .sort({ createdAt: -1 })
+      .limit(10);
+    
+    res.json({
+      success: true,
+      data: {
+        user,
+        statistics: {
+          ads: adStats.reduce((acc, curr) => { acc[curr._id] = curr.count; return acc; }, {}),
+          reportsAgainst,
+          reportsMade
+        },
+        recentAds
+      }
+    });
+  } catch (error) {
+    console.error('Erreur détails utilisateur:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors de la récupération des détails.' });
+  }
+});
+
+// ====================================================================
+// POST /admin/users/:id/ban - Bannir un utilisateur
+// ====================================================================
+router.post('/:id/ban', logAdminAction('USER_BAN'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    const adminId = req.user._id;
+    
+    if (!reason || reason.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Une raison de bannissement détaillée est requise (minimum 10 caractères).'
+      });
+    }
+    
+    if (id === adminId.toString()) {
+      return res.status(400).json({ success: false, error: 'SELF_BAN', message: 'Vous ne pouvez pas vous bannir vous-même.' });
+    }
+    
+    const user = await User.findById(id);
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Utilisateur non trouvé.' });
+    }
+    
+    if (user.role === UserRole.ADMIN) {
+      return res.status(403).json({
+        success: false,
+        error: 'ADMIN_BAN_FORBIDDEN',
+        message: 'Impossible de bannir un administrateur. Retirez d\'abord ses privilèges admin.'
+      });
+    }
+    
+    if (user.is_banned) {
+      return res.status(400).json({ success: false, error: 'ALREADY_BANNED', message: 'Cet utilisateur est déjà banni.' });
+    }
+    
+    await user.ban(adminId, reason);
+    
+    await Ad.updateMany(
+      { seller: user._id, status: AdStatus.ACTIVE },
+      { status: AdStatus.SUSPENDED, admin_notes: `Annonce suspendue suite au bannissement. Raison: ${reason}` }
+    );
+    
+    await EmailService.sendBanNotification(user, reason);
+    
+    res.json({
+      success: true,
+      message: 'Utilisateur banni avec succès. Ses annonces actives ont été suspendues.',
+      data: { userId: user._id, email: user.email, bannedAt: user.banned_at }
+    });
+  } catch (error) {
+    console.error('Erreur bannissement:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors du bannissement.' });
+  }
+});
+
+// ====================================================================
+// POST /admin/users/:id/unban - Débannir un utilisateur
+// ====================================================================
+router.post('/:id/unban', logAdminAction('USER_UNBAN'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = await User.findById(id);
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Utilisateur non trouvé.' });
+    }
+    
+    if (!user.is_banned) {
+      return res.status(400).json({ success: false, error: 'NOT_BANNED', message: 'Cet utilisateur n\'est pas banni.' });
+    }
+    
+    await user.unban();
+    
+    res.json({ success: true, message: 'Utilisateur débanni avec succès.', data: { userId: user._id, email: user.email } });
+  } catch (error) {
+    console.error('Erreur débannissement:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors du débannissement.' });
+  }
+});
+
+// ====================================================================
+// POST /admin/users/:id/warn - Avertir un utilisateur
+// ====================================================================
+router.post('/:id/warn', logAdminAction('USER_WARNING'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    
+    if (!reason || reason.trim().length < 10) {
+      return res.status(400).json({ success: false, error: 'VALIDATION_ERROR', message: 'Une raison d\'avertissement détaillée est requise.' });
+    }
+    
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Utilisateur non trouvé.' });
+    }
+    
+    const warningCount = 1;
+    await EmailService.sendWarningNotification(user, reason, warningCount);
+    
+    res.json({ success: true, message: 'Avertissement envoyé avec succès.', data: { userId: user._id, email: user.email } });
+  } catch (error) {
+    console.error('Erreur avertissement:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors de l\'envoi de l\'avertissement.' });
+  }
+});
+
+// ====================================================================
+// PATCH /admin/users/:id/role - Modifier le rôle d'un utilisateur
+// ====================================================================
+router.patch('/:id/role', logAdminAction('ROLE_CHANGE'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+    const adminId = req.user._id;
+    
+    if (!Object.values(UserRole).includes(role)) {
+      return res.status(400).json({
+        success: false, error: 'VALIDATION_ERROR',
+        message: `Rôle invalide. Valeurs acceptées: ${Object.values(UserRole).join(', ')}`
+      });
+    }
+    
+    if (id === adminId.toString()) {
+      return res.status(400).json({ success: false, error: 'SELF_ROLE_CHANGE', message: 'Vous ne pouvez pas modifier votre propre rôle.' });
+    }
+    
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Utilisateur non trouvé.' });
+    }
+    
+    const previousRole = user.role;
+    user.role = role;
+    await user.save();
+    
+    res.json({
+      success: true,
+      message: `Rôle modifié de ${previousRole} à ${role}.`,
+      data: { userId: user._id, email: user.email, previousRole, newRole: role }
+    });
+  } catch (error) {
+    console.error('Erreur modification rôle:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors de la modification du rôle.' });
+  }
+});
+
+// ====================================================================
+// POST /admin/users/:id/verify-identity - Valider l'identité manuellement
+// ====================================================================
+router.post('/:id/verify-identity', logAdminAction('IDENTITY_VERIFICATION'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const adminId = req.user._id;
+    
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Utilisateur non trouvé.' });
+    }
+    
+    user.identity_verification = {
+      ...user.identity_verification,
+      status: 'VERIFIED',
+      verified_at: new Date(),
+      verified_by: adminId
+    };
+    await user.save();
+    
+    res.json({
+      success: true, message: 'Identité vérifiée avec succès.',
+      data: { userId: user._id, email: user.email, verificationStatus: user.identity_verification.status }
+    });
+  } catch (error) {
+    console.error('Erreur vérification identité:', error);
+    res.status(500).json({ success: false, error: 'SERVER_ERROR', message: 'Erreur lors de la vérification de l\'identité.' });
+  }
+});
+
+module.exports = router;

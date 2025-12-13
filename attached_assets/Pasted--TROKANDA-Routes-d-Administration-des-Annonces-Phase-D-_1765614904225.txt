@@ -1,0 +1,493 @@
+/**
+ * TROKANDA - Routes d'Administration des Annonces
+ * Phase D : Administration & Modération
+ * 
+ * Ces routes sont strictement protégées et réservées aux administrateurs.
+ * Elles permettent la validation/rejet des annonces soumises.
+ */
+
+const express = require('express');
+const router = express.Router();
+
+const { Ad, AdStatus, User } = require('../models');
+const { adminProtect, logAdminAction, rateLimit, sanitizeInput } = require('../middleware/auth');
+const EmailService = require('../services/EmailService');
+
+// ====================================================================
+// MIDDLEWARE DE PROTECTION - TOUTES LES ROUTES ADMIN
+// ====================================================================
+router.use(adminProtect);
+router.use(sanitizeInput);
+router.use(rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 200 }));
+
+// ====================================================================
+// GET /admin/ads/stats - Statistiques des annonces
+// ====================================================================
+router.get('/stats', async (req, res) => {
+  try {
+    const stats = await Ad.getModerationStats();
+    
+    // Annonces en attente les plus anciennes
+    const oldestPending = await Ad.find({ status: AdStatus.PENDING_REVIEW })
+      .sort({ submitted_at: 1 })
+      .limit(1)
+      .select('submitted_at');
+    
+    // Temps moyen de traitement (annonces traitées dans les 7 derniers jours)
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const processedAds = await Ad.find({
+      approved_at: { $gte: sevenDaysAgo },
+      status: { $in: [AdStatus.ACTIVE, AdStatus.REJECTED] }
+    }).select('submitted_at approved_at');
+    
+    let avgProcessingTime = 0;
+    if (processedAds.length > 0) {
+      const totalTime = processedAds.reduce((sum, ad) => {
+        return sum + (new Date(ad.approved_at) - new Date(ad.submitted_at));
+      }, 0);
+      avgProcessingTime = Math.round(totalTime / processedAds.length / 1000 / 60); // En minutes
+    }
+    
+    res.json({
+      success: true,
+      data: {
+        stats,
+        pendingCount: stats[AdStatus.PENDING_REVIEW] || 0,
+        oldestPendingDate: oldestPending[0]?.submitted_at || null,
+        avgProcessingTimeMinutes: avgProcessingTime,
+        processedLast7Days: processedAds.length
+      }
+    });
+  } catch (error) {
+    console.error('Erreur récupération stats annonces:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de la récupération des statistiques.'
+    });
+  }
+});
+
+// ====================================================================
+// GET /admin/ads/pending - Liste des annonces en attente de validation
+// ====================================================================
+router.get('/pending', async (req, res) => {
+  try {
+    const { 
+      page = 1, 
+      limit = 20, 
+      sortBy = 'submitted_at',
+      sortOrder = 'asc',
+      category 
+    } = req.query;
+    
+    // Construire le filtre
+    const filter = { status: AdStatus.PENDING_REVIEW };
+    if (category) {
+      filter.category = category;
+    }
+    
+    // Pagination
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    
+    // Exécuter la requête
+    const [ads, total] = await Promise.all([
+      Ad.find(filter)
+        .populate('seller', 'firstName lastName email avatar stats.average_rating createdAt')
+        .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      Ad.countDocuments(filter)
+    ]);
+    
+    res.json({
+      success: true,
+      data: {
+        ads,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(total / parseInt(limit)),
+          totalItems: total,
+          itemsPerPage: parseInt(limit)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Erreur récupération annonces en attente:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de la récupération des annonces en attente.'
+    });
+  }
+});
+
+// ====================================================================
+// GET /admin/ads/:id - Détails d'une annonce pour modération
+// ====================================================================
+router.get('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const ad = await Ad.findById(id)
+      .populate('seller', 'firstName lastName email phone avatar stats createdAt identity_verification')
+      .populate('reviewed_by', 'firstName lastName email')
+      .populate('moderation_history.admin', 'firstName lastName');
+    
+    if (!ad) {
+      return res.status(404).json({
+        success: false,
+        error: 'NOT_FOUND',
+        message: 'Annonce non trouvée.'
+      });
+    }
+    
+    // Récupérer les autres annonces du vendeur pour contexte
+    const sellerOtherAds = await Ad.find({ 
+      seller: ad.seller._id,
+      _id: { $ne: ad._id }
+    })
+      .select('title status createdAt')
+      .sort({ createdAt: -1 })
+      .limit(5);
+    
+    // Vérifier s'il y a des signalements sur cette annonce
+    const { Report, ReportedType, ReportStatus } = require('../models');
+    const reports = await Report.find({
+      reported_type: ReportedType.AD,
+      reported_id: ad._id,
+      status: { $in: [ReportStatus.OPEN, ReportStatus.UNDER_REVIEW] }
+    }).select('reason description createdAt');
+    
+    res.json({
+      success: true,
+      data: {
+        ad,
+        context: {
+          sellerOtherAds,
+          activeReports: reports,
+          sellerTotalAds: await Ad.countDocuments({ seller: ad.seller._id })
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Erreur récupération détails annonce:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de la récupération de l\'annonce.'
+    });
+  }
+});
+
+// ====================================================================
+// POST /admin/ads/:id/approve - Approuver une annonce
+// ====================================================================
+router.post('/:id/approve', logAdminAction('AD_APPROVAL'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { notes } = req.body;
+    const adminId = req.user._id;
+    
+    const ad = await Ad.findById(id).populate('seller', 'firstName lastName email');
+    
+    if (!ad) {
+      return res.status(404).json({
+        success: false,
+        error: 'NOT_FOUND',
+        message: 'Annonce non trouvée.'
+      });
+    }
+    
+    if (ad.status !== AdStatus.PENDING_REVIEW) {
+      return res.status(400).json({
+        success: false,
+        error: 'INVALID_STATUS',
+        message: `Impossible d'approuver une annonce avec le statut "${ad.status}".`
+      });
+    }
+    
+    // Approuver l'annonce
+    await ad.approve(adminId, notes);
+    
+    // Envoyer l'email de notification au vendeur
+    await EmailService.sendAdApprovalNotification(ad.seller, ad);
+    
+    res.json({
+      success: true,
+      message: 'Annonce approuvée avec succès.',
+      data: {
+        adId: ad._id,
+        newStatus: ad.status,
+        approvedAt: ad.approved_at
+      }
+    });
+  } catch (error) {
+    console.error('Erreur approbation annonce:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: error.message || 'Erreur lors de l\'approbation de l\'annonce.'
+    });
+  }
+});
+
+// ====================================================================
+// POST /admin/ads/:id/reject - Rejeter une annonce
+// ====================================================================
+router.post('/:id/reject', logAdminAction('AD_REJECTION'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    const adminId = req.user._id;
+    
+    // Validation de la raison
+    if (!reason || reason.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Une raison de rejet détaillée est requise (minimum 10 caractères).'
+      });
+    }
+    
+    const ad = await Ad.findById(id).populate('seller', 'firstName lastName email');
+    
+    if (!ad) {
+      return res.status(404).json({
+        success: false,
+        error: 'NOT_FOUND',
+        message: 'Annonce non trouvée.'
+      });
+    }
+    
+    if (ad.status !== AdStatus.PENDING_REVIEW) {
+      return res.status(400).json({
+        success: false,
+        error: 'INVALID_STATUS',
+        message: `Impossible de rejeter une annonce avec le statut "${ad.status}".`
+      });
+    }
+    
+    // Rejeter l'annonce
+    await ad.reject(adminId, reason);
+    
+    // Envoyer l'email de notification au vendeur avec la raison du rejet
+    await EmailService.sendAdRejectionNotification(ad.seller, ad, reason);
+    
+    res.json({
+      success: true,
+      message: 'Annonce rejetée avec succès. Le vendeur a été notifié par email.',
+      data: {
+        adId: ad._id,
+        newStatus: ad.status,
+        reason: ad.admin_notes
+      }
+    });
+  } catch (error) {
+    console.error('Erreur rejet annonce:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: error.message || 'Erreur lors du rejet de l\'annonce.'
+    });
+  }
+});
+
+// ====================================================================
+// POST /admin/ads/:id/suspend - Suspendre une annonce active
+// ====================================================================
+router.post('/:id/suspend', logAdminAction('AD_SUSPENSION'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+    const adminId = req.user._id;
+    
+    if (!reason || reason.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Une raison de suspension détaillée est requise.'
+      });
+    }
+    
+    const ad = await Ad.findById(id).populate('seller', 'firstName lastName email');
+    
+    if (!ad) {
+      return res.status(404).json({
+        success: false,
+        error: 'NOT_FOUND',
+        message: 'Annonce non trouvée.'
+      });
+    }
+    
+    // Suspendre l'annonce
+    await ad.suspend(adminId, reason);
+    
+    // Notifier le vendeur
+    // TODO: Créer un template email spécifique pour la suspension
+    
+    res.json({
+      success: true,
+      message: 'Annonce suspendue avec succès.',
+      data: {
+        adId: ad._id,
+        newStatus: ad.status
+      }
+    });
+  } catch (error) {
+    console.error('Erreur suspension annonce:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: error.message || 'Erreur lors de la suspension de l\'annonce.'
+    });
+  }
+});
+
+// ====================================================================
+// POST /admin/ads/bulk-action - Actions en masse
+// ====================================================================
+router.post('/bulk-action', logAdminAction('BULK_AD_ACTION'), async (req, res) => {
+  try {
+    const { action, adIds, reason } = req.body;
+    const adminId = req.user._id;
+    
+    if (!Array.isArray(adIds) || adIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Une liste d\'IDs d\'annonces est requise.'
+      });
+    }
+    
+    if (!['approve', 'reject'].includes(action)) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Action invalide. Utilisez "approve" ou "reject".'
+      });
+    }
+    
+    if (action === 'reject' && (!reason || reason.trim().length < 10)) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Une raison de rejet est requise pour les rejets en masse.'
+      });
+    }
+    
+    const results = {
+      success: [],
+      failed: []
+    };
+    
+    for (const adId of adIds) {
+      try {
+        const ad = await Ad.findById(adId).populate('seller', 'firstName lastName email');
+        
+        if (!ad || ad.status !== AdStatus.PENDING_REVIEW) {
+          results.failed.push({ adId, reason: 'Annonce non trouvée ou statut invalide' });
+          continue;
+        }
+        
+        if (action === 'approve') {
+          await ad.approve(adminId);
+          await EmailService.sendAdApprovalNotification(ad.seller, ad);
+        } else {
+          await ad.reject(adminId, reason);
+          await EmailService.sendAdRejectionNotification(ad.seller, ad, reason);
+        }
+        
+        results.success.push(adId);
+      } catch (err) {
+        results.failed.push({ adId, reason: err.message });
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: `Action en masse terminée: ${results.success.length} succès, ${results.failed.length} échecs.`,
+      data: results
+    });
+  } catch (error) {
+    console.error('Erreur action en masse:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de l\'exécution de l\'action en masse.'
+    });
+  }
+});
+
+// ====================================================================
+// GET /admin/ads/search - Recherche d'annonces
+// ====================================================================
+router.get('/search', async (req, res) => {
+  try {
+    const { 
+      q, // Terme de recherche
+      status,
+      category,
+      sellerId,
+      dateFrom,
+      dateTo,
+      page = 1,
+      limit = 20
+    } = req.query;
+    
+    const filter = {};
+    
+    // Recherche textuelle
+    if (q) {
+      filter.$text = { $search: q };
+    }
+    
+    // Filtres
+    if (status) {
+      filter.status = status;
+    }
+    if (category) {
+      filter.category = category;
+    }
+    if (sellerId) {
+      filter.seller = sellerId;
+    }
+    if (dateFrom || dateTo) {
+      filter.createdAt = {};
+      if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
+      if (dateTo) filter.createdAt.$lte = new Date(dateTo);
+    }
+    
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    
+    const [ads, total] = await Promise.all([
+      Ad.find(filter)
+        .populate('seller', 'firstName lastName email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      Ad.countDocuments(filter)
+    ]);
+    
+    res.json({
+      success: true,
+      data: {
+        ads,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(total / parseInt(limit)),
+          totalItems: total
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Erreur recherche annonces:', error);
+    res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: 'Erreur lors de la recherche.'
+    });
+  }
+});
+
+module.exports = router;
