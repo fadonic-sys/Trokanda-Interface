@@ -35,10 +35,14 @@ export function SellerOnboarding() {
       startOnboardingMutation.mutate();
     },
     onError: (error: Error) => {
+      const isConnectNotEnabled = error.message?.includes("signed up for Connect") || 
+                                   error.message?.includes("Connect");
       toast({
-        title: "Erreur",
-        description: error.message || "Impossible de créer le compte Stripe",
-        variant: "destructive",
+        title: isConnectNotEnabled ? "Configuration en cours" : "Erreur",
+        description: isConnectNotEnabled 
+          ? "La fonctionnalité de paiement vendeur est en cours de configuration par l'équipe TROKANDA. Veuillez réessayer ultérieurement."
+          : error.message || "Impossible de créer le compte Stripe",
+        variant: isConnectNotEnabled ? "default" : "destructive",
       });
     },
   });

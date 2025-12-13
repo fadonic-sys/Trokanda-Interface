@@ -3,6 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Plane, Building2, Compass, MapPin, Calendar, ArrowRight, Heart } from "lucide-react";
 import { useState } from "react";
+import defaultHotelImage from "@assets/stock_images/luxury_hotel_room_in_174d1b80.jpg";
+import defaultFlightImage from "@assets/stock_images/airplane_flying_in_b_5740bde0.jpg";
+import defaultActivityImage from "@assets/stock_images/adventure_travel_act_cd6a2bf5.jpg";
 
 export type ListingType = "flight" | "hotel" | "activity";
 export type ListingStatus = "active" | "pending" | "sold" | "expired" | "cancelled";
@@ -28,6 +31,12 @@ interface ListingCardProps {
   onViewDetails?: (id: string) => void;
 }
 
+const defaultImages: Record<ListingType, string> = {
+  flight: defaultFlightImage,
+  hotel: defaultHotelImage,
+  activity: defaultActivityImage,
+};
+
 const typeConfig = {
   flight: { icon: Plane, label: "Vol", className: "type-flight" },
   hotel: { icon: Building2, label: "Hôtel", className: "type-hotel" },
@@ -39,12 +48,13 @@ export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
   const config = typeConfig[listing.type];
   const TypeIcon = config.icon;
   const discount = Math.round((1 - listing.sellingPrice / listing.originalPrice) * 100);
+  const imageUrl = listing.imageUrl || defaultImages[listing.type];
 
   return (
     <Card className="card-hover group overflow-hidden border-card-border bg-card">
-      <div className="relative aspect-video overflow-hidden">
+      <div className="relative aspect-[4/3] overflow-hidden">
         <img
-          src={listing.imageUrl}
+          src={imageUrl}
           alt={listing.title}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
