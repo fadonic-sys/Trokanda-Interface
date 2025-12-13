@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Plane, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CGUModal } from "@/components/CGUModal";
 
 export function Footer() {
   const mainLinks = [
@@ -11,8 +12,7 @@ export function Footer() {
     { label: "Contact", href: "/contact" },
   ];
 
-  const legalLinks = [
-    { label: "CGU", href: "/terms" },
+  const otherLegalLinks = [
     { label: "Confidentialité", href: "/privacy" },
     { label: "Mentions légales", href: "/legal" },
   ];
@@ -81,8 +81,9 @@ export function Footer() {
           <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} TROKANDA. Tous droits réservés.
           </p>
-          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-            {legalLinks.map((link) => (
+          <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <CGUModal />
+            {otherLegalLinks.map((link) => (
               <Link 
                 key={link.href} 
                 href={link.href} 

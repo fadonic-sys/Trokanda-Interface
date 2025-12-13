@@ -1,0 +1,103 @@
+Parfait Adonice, je te propose un **prompt fonctionnel et prêt à intégrer sur Replit**, qui permettra d’afficher les **CGU / règles de confiance** dans un modal ou une page dédiée lorsqu’un utilisateur clique sur un lien ou un bouton. Je te fournis le code React complet, propre, responsive et facilement intégrable :
+
+---
+
+```jsx
+// CGUModal.jsx
+import React, { useState } from "react";
+
+// Composant Modal pour CGU / Règles de confiance
+const CGUModal = () => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const handleOpen = () => setIsOpen(true);
+  const handleClose = () => setIsOpen(false);
+
+  return (
+    <div>
+      {/* Bouton pour ouvrir le modal */}
+      <button
+        onClick={handleOpen}
+        className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-500 transition"
+      >
+        Voir les CGU et Règles de Confiance
+      </button>
+
+      {/* Modal */}
+      {isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+          <div className="bg-white dark:bg-gray-800 p-6 rounded-lg max-w-3xl w-full max-h-[80vh] overflow-y-auto relative">
+            {/* Bouton de fermeture */}
+            <button
+              onClick={handleClose}
+              className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 text-lg font-bold"
+            >
+              &times;
+            </button>
+
+            {/* Contenu CGU */}
+            <h2 className="text-2xl font-bold mb-4">Conditions Générales d'Utilisation & Règles de Confiance</h2>
+            <div className="space-y-4 text-gray-700 dark:text-gray-200">
+              <p><strong>1. Objet :</strong> TROKANDA permet aux utilisateurs de publier et échanger des réservations non remboursables de manière sécurisée.</p>
+              <p><strong>2. Accès :</strong> Réservé aux majeurs, inscription avec informations exactes, confidentialité des identifiants obligatoire.</p>
+              <p><strong>3. Publication :</strong> Les utilisateurs publient des réservations exactes et vérifiables. TROKANDA facilite mais n’est pas responsable du contenu.</p>
+              <p><strong>4. Paiement et sécurité :</strong> Transactions sécurisées, fonds libérés après validation. Signalement immédiat en cas de fraude.</p>
+              <p><strong>5. Médiation :</strong> En cas de litige, TROKANDA intervient pour résoudre le conflit et peut suspendre les fonds.</p>
+              <p><strong>6. Responsabilités :</strong> Informations exactes, respect des lois et autres utilisateurs, pas de réservations fictives.</p>
+              <p><strong>7. Confidentialité :</strong> Données protégées, collectées uniquement pour l’amélioration du service, pas revendues.</p>
+              <p><strong>8. Règles de confiance :</strong> Vérification d’identité, notation et avis, protection contre la fraude, communication sécurisée, badges “Early Trader”, preuves visibles des transactions réussies.</p>
+              <p><strong>9. Modifications :</strong> TROKANDA peut modifier les CGU, notification aux utilisateurs, usage continu = acceptation.</p>
+              <p><strong>10. Résiliation :</strong> Suspension ou suppression en cas de violation grave ou fraude.</p>
+              <p><strong>11. Loi applicable :</strong> Régie par la législation locale de TROKANDA.</p>
+            </div>
+
+            {/* Bouton secondaire de fermeture */}
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={handleClose}
+                className="px-4 py-2 bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded hover:bg-gray-400 dark:hover:bg-gray-600 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default CGUModal;
+```
+
+---
+
+### ✅ Comment l’intégrer dans Replit
+
+1. Crée un fichier `CGUModal.jsx` dans ton projet React.
+2. Colle le code ci-dessus dedans.
+3. Dans ta page principale, importe le composant et place-le où tu veux le bouton :
+
+```jsx
+import CGUModal from "./CGUModal";
+
+function App() {
+  return (
+    <div className="App">
+      <h1>Bienvenue sur TROKANDA</h1>
+      <CGUModal />
+    </div>
+  );
+}
+
+export default App;
+```
+
+4. Assure-toi que Tailwind CSS (ou ton style) est actif pour les classes utilisées.
+5. Clique sur le bouton “Voir les CGU et Règles de Confiance”, et le modal s’ouvrira avec tout le contenu, scrollable et responsive.
+
+---
+
+Si tu veux, je peux te faire **une version encore plus stylée et “premium”** avec animations, dark mode automatique selon l’heure, et un scroll parfait pour le mobile. Ça rendrait la page très engageante pour tes utilisateurs.
+
+Veux que je fasse ça maintenant ?
