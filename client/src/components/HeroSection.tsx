@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, MapPin, Calendar, Plane, Building2, Compass, Shield, Zap, BadgePercent } from "lucide-react";
@@ -6,6 +7,7 @@ import { useTheme } from "@/components/ThemeProvider";
 import { themeImages } from "@/lib/themeImages";
 
 export function HeroSection() {
+  const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -30,7 +32,11 @@ export function HeroSection() {
   ];
 
   const handleSearch = () => {
-    console.log("Recherche:", { query: searchQuery, type: selectedType });
+    const params = new URLSearchParams();
+    if (searchQuery) params.set("destination", searchQuery);
+    if (selectedType) params.set("type", selectedType);
+    const queryString = params.toString();
+    navigate(`/search${queryString ? `?${queryString}` : ""}`);
   };
 
   return (

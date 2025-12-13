@@ -1598,7 +1598,7 @@ export async function registerRoutes(
         message: status === "verified" 
           ? "Votre document a été vérifié avec succès"
           : `Votre document a été rejeté. ${notes || ""}`,
-        actionUrl: `/listings/${document.listingId}`,
+        actionUrl: `/listing/${document.listingId}`,
       });
 
       // Audit log
@@ -1686,7 +1686,7 @@ export async function registerRoutes(
         type: "transaction_update",
         title: "Annonce approuvée",
         message: `Votre annonce "${listing.title}" a été approuvée et est maintenant visible.`,
-        actionUrl: `/listings/${listing.id}`,
+        actionUrl: `/listing/${listing.id}`,
       });
 
       await storage.createAdminAuditLog({
@@ -1729,7 +1729,7 @@ export async function registerRoutes(
         type: "transaction_update",
         title: "Annonce rejetée",
         message: `Votre annonce "${listing.title}" a été rejetée. Raison: ${reason}`,
-        actionUrl: `/listings/${listing.id}`,
+        actionUrl: `/listing/${listing.id}`,
       });
 
       await storage.createAdminAuditLog({
