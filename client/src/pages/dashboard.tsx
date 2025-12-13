@@ -360,7 +360,7 @@ export default function DashboardPage() {
                 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Paramètres du compte</CardTitle>
+                    <CardTitle>Mon compte</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="flex items-center gap-4">
@@ -371,29 +371,36 @@ export default function DashboardPage() {
                       <div>
                         <h3 className="font-semibold">{user?.name || "Utilisateur"}</h3>
                         <p className="text-sm text-muted-foreground">{user?.email}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <div>
-                        <label className="text-sm font-medium">Pays</label>
-                        <p className="text-muted-foreground">{user?.country || "Non défini"}</p>
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium">Téléphone</label>
-                        <p className="text-muted-foreground">{user?.phone || "Non défini"}</p>
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium">Membre depuis</label>
-                        <p className="text-muted-foreground">
-                          {user?.createdAt
+                        <p className="text-xs text-muted-foreground">
+                          Membre depuis {user?.createdAt
                             ? new Date(user.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
-                            : "Inconnu"}
+                            : "récemment"}
                         </p>
                       </div>
                     </div>
-                    <a href="/api/logout">
-                      <Button variant="outline">Se déconnecter</Button>
-                    </a>
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">Téléphone :</span>
+                          <span className={user?.phone ? "" : "text-muted-foreground/60"}>{user?.phone || "Non renseigné"}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">Pays :</span>
+                          <span className={user?.country ? "" : "text-muted-foreground/60"}>{user?.country || "Non renseigné"}</span>
+                        </div>
+                      </div>
+                      <Link href="/profile">
+                        <Button variant="outline" className="gap-2" data-testid="button-edit-profile">
+                          <Settings className="h-4 w-4" />
+                          Modifier mon profil complet
+                        </Button>
+                      </Link>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <a href="/api/logout">
+                        <Button variant="outline">Se déconnecter</Button>
+                      </a>
+                    </div>
                   </CardContent>
                 </Card>
 
