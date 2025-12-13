@@ -255,24 +255,24 @@
   
   /* Section with alternating background - Mobile-first responsive */
   .section-default {
-    @apply py-10 sm:py-14 md:py-16 lg:py-20;
+    @apply py-6 sm:py-10 md:py-14 lg:py-16;
   }
   
   .section-alt {
-    @apply py-10 sm:py-14 md:py-16 lg:py-20 bg-muted/40;
+    @apply py-6 sm:py-10 md:py-14 lg:py-16 bg-muted/40;
   }
   
   /* Section header with consistent spacing */
   .section-header {
-    @apply mb-8 sm:mb-10 lg:mb-12;
+    @apply mb-5 sm:mb-8 lg:mb-10;
   }
   
   .section-title {
-    @apply font-serif text-display-sm font-bold sm:text-display-md text-balance;
+    @apply font-serif text-xl font-bold sm:text-display-sm md:text-display-md text-balance;
   }
   
   .section-subtitle {
-    @apply mt-3 text-body-md text-muted-foreground max-w-2xl;
+    @apply mt-2 text-sm text-muted-foreground max-w-2xl sm:text-body-md sm:mt-3;
   }
   
   /* Container with consistent max-width */

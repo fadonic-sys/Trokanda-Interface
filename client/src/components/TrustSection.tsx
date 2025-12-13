@@ -5,62 +5,61 @@ const trustFeatures = [
   {
     icon: Shield,
     title: "Transactions protégées",
-    description: "Vos paiements sont sécurisés et les fonds conservés jusqu'à validation.",
+    description: "Paiements sécurisés, fonds conservés jusqu'à validation.",
   },
   {
     icon: Lock,
     title: "Données cryptées",
-    description: "Toutes vos informations personnelles sont protégées par un cryptage de niveau bancaire.",
+    description: "Protection niveau bancaire de vos informations.",
   },
   {
     icon: Clock,
     title: "Support 24/7",
-    description: "Notre équipe est disponible à tout moment pour vous accompagner.",
+    description: "Équipe disponible à tout moment.",
   },
   {
     icon: BadgeCheck,
     title: "Vendeurs vérifiés",
-    description: "Chaque vendeur passe par un processus de vérification rigoureux.",
+    description: "Processus de vérification rigoureux.",
   },
   {
     icon: CreditCard,
     title: "Paiement Stripe",
-    description: "Paiement sécurisé via Stripe, leader mondial des paiements en ligne.",
+    description: "Leader mondial des paiements en ligne.",
   },
   {
     icon: MessageCircle,
     title: "Messagerie intégrée",
-    description: "Communiquez directement avec vendeurs et acheteurs en toute sécurité.",
+    description: "Communication directe et sécurisée.",
   },
 ];
 
 export function TrustSection() {
   return (
-    <section className="bg-muted/40 py-16 sm:py-24">
-      <div className="container mx-auto max-w-7xl px-4">
-        <div className="mb-12 text-center">
-          <h2 className="mb-4 font-serif text-display-sm font-bold sm:text-display-md">
+    <section className="section-alt">
+      <div className="container-page">
+        <div className="section-header text-center">
+          <h2 className="section-title">
             Voyagez en toute confiance
           </h2>
-          <p className="mx-auto max-w-2xl text-body-md text-muted-foreground">
-            TROKANDA garantit des transactions sécurisées et un accompagnement de qualité
+          <p className="section-subtitle mx-auto text-center">
+            Transactions sécurisées et accompagnement de qualité
           </p>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {trustFeatures.map((feature, index) => (
             <Card 
               key={index} 
               className="card-hover border-card-border bg-card"
-              style={{ animationDelay: `${index * 0.05}s` }}
             >
-              <CardContent className="flex gap-4 p-6">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <feature.icon className="h-6 w-6 text-primary" />
+              <CardContent className="flex flex-col items-center gap-2 p-3 text-center sm:flex-row sm:items-start sm:gap-3 sm:p-4 sm:text-left">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 sm:h-10 sm:w-10">
+                  <feature.icon className="h-4 w-4 text-primary sm:h-5 sm:w-5" />
                 </div>
                 <div>
-                  <h3 className="mb-1 font-serif font-semibold text-card-foreground">{feature.title}</h3>
-                  <p className="text-body-sm text-muted-foreground">{feature.description}</p>
+                  <h3 className="text-xs font-semibold text-card-foreground sm:text-sm">{feature.title}</h3>
+                  <p className="text-[11px] text-muted-foreground sm:text-xs">{feature.description}</p>
                 </div>
               </CardContent>
             </Card>
