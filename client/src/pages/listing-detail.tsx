@@ -233,6 +233,43 @@ export default function ListingDetailPage() {
             </Button>
           </Link>
 
+          {isOwnListing && listing.moderationStatus === "pending_review" && (
+            <Card className="mb-6 border-amber-500/30 bg-amber-500/5">
+              <CardContent className="flex items-start gap-3 p-4">
+                <AlertCircle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+                <div>
+                  <p className="font-medium text-amber-700 dark:text-amber-400">
+                    En attente de validation
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Votre annonce est en cours d'examen par notre équipe. Elle sera visible par les acheteurs une fois approuvée.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {isOwnListing && listing.moderationStatus === "rejected" && (
+            <Card className="mb-6 border-destructive/30 bg-destructive/5">
+              <CardContent className="flex items-start gap-3 p-4">
+                <AlertCircle className="h-5 w-5 shrink-0 text-destructive mt-0.5" />
+                <div>
+                  <p className="font-medium text-destructive">
+                    Annonce rejetée
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {listing.rejectionReason || "Votre annonce n'a pas été approuvée. Veuillez vérifier les documents fournis et resoumettre."}
+                  </p>
+                  <Button size="sm" variant="outline" className="mt-2" asChild>
+                    <Link href={`/listing/${listing.id}/edit`}>
+                      Modifier et resoumettre
+                    </Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="grid gap-8 lg:grid-cols-3">
             <div className="lg:col-span-2">
               <div className="relative mb-6 overflow-hidden rounded-xl">

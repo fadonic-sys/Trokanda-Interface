@@ -37,6 +37,7 @@ export interface IStorage {
     status?: ListingStatus;
     dateFrom?: string;
     dateTo?: string;
+    includeAllModerationStatuses?: boolean;
   }): Promise<Listing[]>;
   getListing(id: string): Promise<Listing | undefined>;
   getListingsBySeller(sellerId: string): Promise<Listing[]>;
@@ -207,6 +208,7 @@ export class DatabaseStorage implements IStorage {
     status?: ListingStatus;
     dateFrom?: string;
     dateTo?: string;
+    includeAllModerationStatuses?: boolean;
   }): Promise<Listing[]> {
     let query = db.select().from(listings);
     
@@ -216,6 +218,11 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(listings.status, filters.status));
     } else {
       conditions.push(eq(listings.status, "active"));
+    }
+    
+    // Only show approved listings in public search (unless explicitly requesting all)
+    if (!filters?.includeAllModerationStatuses) {
+      conditions.push(eq(listings.moderationStatus, "approved"));
     }
     
     if (filters?.type) {

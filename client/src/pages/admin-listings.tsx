@@ -289,7 +289,20 @@ export default function AdminListings() {
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      {listing.documentsCount > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          asChild
+                          data-testid={`button-view-docs-${listing.id}`}
+                        >
+                          <Link href={`/listing/${listing.id}?tab=documents`}>
+                            <FileText className="h-4 w-4 mr-1" />
+                            Voir docs
+                          </Link>
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"

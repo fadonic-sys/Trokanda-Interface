@@ -209,6 +209,11 @@ export function CreateListingForm() {
 
   const createListingMutation = useMutation({
     mutationFn: async (data: FormData) => {
+      // Require document file
+      if (!data.file) {
+        throw new Error("Un justificatif de réservation est obligatoire");
+      }
+      
       let imageUrl: string | undefined;
       
       if (data.image) {
@@ -239,15 +244,33 @@ export function CreateListingForm() {
         sellingPrice: parseFloat(data.sellingPrice),
         imageUrl,
       });
-      return response.json();
+      const listing = await response.json();
+      
+      // Upload the proof document
+      const docFormData = new window.FormData();
+      docFormData.append("document", data.file);
+      docFormData.append("document_type", "reservation_confirmation");
+      docFormData.append("description", "Justificatif de réservation");
+      
+      const docResponse = await fetch(`/api/listings/${listing.id}/documents`, {
+        method: "POST",
+        body: docFormData,
+        credentials: "include",
+      });
+      
+      if (!docResponse.ok) {
+        throw new Error("Échec de l'upload du justificatif");
+      }
+      
+      return listing;
     },
     onSuccess: (listing) => {
       queryClient.invalidateQueries({ queryKey: ["/api/listings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/my-listings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
-        title: "Annonce publiée",
-        description: "Votre annonce est maintenant visible par tous les acheteurs.",
+        title: "Annonce soumise pour validation",
+        description: "Notre équipe va examiner votre justificatif. Vous serez notifié dès que votre annonce sera approuvée.",
       });
       navigate(`/listing/${listing.id}`);
     },
@@ -284,17 +307,19 @@ export function CreateListingForm() {
       case 1:
         return formData.type !== null;
       case 2:
+        // Require document file for all listing types
+        const hasFile = !!formData.file;
         if (formData.type === "flight") {
           const { departureCity, arrivalCity, departureDate } = formData.flightDetails;
-          return departureCity && arrivalCity && departureDate;
+          return departureCity && arrivalCity && departureDate && hasFile;
         } else if (formData.type === "hotel") {
           const { hotelName, location, checkInDate, checkOutDate } = formData.hotelDetails;
-          return hotelName && location && checkInDate && checkOutDate;
+          return hotelName && location && checkInDate && checkOutDate && hasFile;
         } else if (formData.type === "activity") {
           const { activityName, location, activityDate } = formData.activityDetails;
-          return activityName && location && activityDate;
+          return activityName && location && activityDate && hasFile;
         }
-        return formData.title && formData.destination && formData.date;
+        return formData.title && formData.destination && formData.date && hasFile;
       case 3:
         return formData.originalPrice && formData.sellingPrice && 
                parseFloat(formData.sellingPrice) > 0;
@@ -877,13 +902,34 @@ export function CreateListingForm() {
             </div>
 
             <div>
-              <Label>Justificatif de réservation (optionnel)</Label>
-              <div className="relative mt-2 flex items-center justify-center rounded-lg border-2 border-dashed p-8">
+              <Label className="flex items-center gap-2">
+                Justificatif de réservation
+                <Badge variant="destructive" className="text-xs">Obligatoire</Badge>
+              </Label>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Uploadez une preuve de votre réservation (confirmation de paiement, billet, etc.) pour validation par notre équipe.
+              </p>
+              <div className={cn(
+                "relative mt-2 flex items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors",
+                formData.file ? "border-primary/50 bg-primary/5" : "hover:border-primary/30"
+              )}>
                 <div className="text-center">
                   {formData.file ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col items-center gap-2">
                       <FileText className="h-8 w-8 text-primary" />
                       <span className="font-medium">{formData.file.name}</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateForm({ file: null });
+                        }}
+                        data-testid="button-remove-file"
+                      >
+                        <X className="h-4 w-4 mr-1" />
+                        Supprimer
+                      </Button>
                     </div>
                   ) : (
                     <>
@@ -903,6 +949,12 @@ export function CreateListingForm() {
                   data-testid="input-listing-file"
                 />
               </div>
+              {!formData.file && (
+                <p className="mt-2 text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4" />
+                  Ce document est nécessaire pour la validation de votre annonce
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -1052,16 +1104,35 @@ export function CreateListingForm() {
               </div>
             </div>
 
-            <Card className="border-green-500/20 bg-green-500/5">
+            {formData.file && (
+              <Card className="border-primary/20 bg-primary/5">
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <FileText className="h-5 w-5 shrink-0 text-primary" />
+                    <div className="text-sm">
+                      <p className="font-medium">
+                        Justificatif: {formData.file.name}
+                      </p>
+                      <p className="text-muted-foreground">
+                        Ce document sera examiné par notre équipe avant publication.
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <Card className="border-amber-500/20 bg-amber-500/5">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
-                  <Check className="h-5 w-5 shrink-0 text-green-600" />
+                  <Clock className="h-5 w-5 shrink-0 text-amber-600" />
                   <div className="text-sm">
-                    <p className="font-medium text-green-700 dark:text-green-400">
-                      Prêt à publier
+                    <p className="font-medium text-amber-700 dark:text-amber-400">
+                      En attente de validation
                     </p>
                     <p className="text-muted-foreground">
-                      Votre annonce sera visible immédiatement par tous les acheteurs potentiels.
+                      Après soumission, votre annonce sera examinée par notre équipe. 
+                      Vous recevrez une notification dès qu'elle sera approuvée et visible par les acheteurs.
                     </p>
                   </div>
                 </div>
@@ -1104,12 +1175,12 @@ export function CreateListingForm() {
             {createListingMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Publication...
+                Envoi en cours...
               </>
             ) : (
               <>
                 <Check className="mr-2 h-4 w-4" />
-                Publier l'annonce
+                Soumettre pour validation
               </>
             )}
           </Button>
