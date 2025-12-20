@@ -59,9 +59,19 @@ export function HeroSection() {
       <div className="relative z-10 flex min-h-[85vh] sm:min-h-[90vh] flex-col items-center justify-center px-3 sm:px-4 py-8 text-center text-white">
         <div className="animate-fade-in">
           <h1 className="mb-3 sm:mb-6 font-serif text-2xl font-bold leading-tight tracking-tight text-balance sm:text-display-lg md:text-display-xl">
-            Ta réservation mérite mieux que la poubelle.
-            <br />
-            <span className="text-accent">Ne le gâche pas, Trok-le !</span>
+            {isDark ? (
+              <>
+                Ta réservation mérite mieux que la poubelle.
+                <br />
+                <span className="text-accent">Ne le gâche pas, Trok-le !</span>
+              </>
+            ) : (
+              <>
+                Parce que payer pour rien, c'est du gâchis.
+                <br />
+                <span className="text-accent">Libère ta réservation !</span>
+              </>
+            )}
           </h1>
           <p className="mx-auto mb-6 sm:mb-10 max-w-2xl text-sm sm:text-body-lg text-white/90 px-2">
             Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés. 

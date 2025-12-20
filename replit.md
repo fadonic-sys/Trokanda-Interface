@@ -1,7 +1,7 @@
 # TROKANDA - Travel Marketplace
 
 ## Overview
-TROKANDA is a B2C travel marketplace where users can buy and resell unused travel bookings like flights, hotel nights, and activities. The platform operates under the tagline "Ta réservation mérite mieux que la poubelle. Ne le gâche pas, Trok-le !" and employs a business model that includes a 20% platform commission, a 5% buyer fee, and a 5% seller fee on transactions. Key capabilities include user authentication, listing creation with document uploads, search and filtering functionalities, secure Stripe-powered payments with escrow, internal messaging, and a user dashboard for managing transactions and statistics. The project aims to provide a seamless and secure environment for travel booking exchanges.
+TROKANDA is a B2C travel marketplace where users can buy and resell unused travel bookings like flights, hotel nights, and activities. The platform uses two taglines based on theme: in dark mode "Ta réservation mérite mieux que la poubelle. Ne le gâche pas, Trok-le !" and in light mode "Parce que payer pour rien, c'est du gâchis. Libère ta réservation !" and employs a business model that includes a 20% platform commission, a 5% buyer fee, and a 5% seller fee on transactions. Key capabilities include user authentication, listing creation with document uploads, search and filtering functionalities, secure Stripe-powered payments with escrow, internal messaging, and a user dashboard for managing transactions and statistics. The project aims to provide a seamless and secure environment for travel booking exchanges.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
