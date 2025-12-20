@@ -21,6 +21,7 @@ import {
   Plane, Building2, Compass, Upload, FileText, 
   ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X, CalendarIcon, MapPin, Users, Clock
 } from "lucide-react";
+import { LocationAutocomplete } from "@/components/LocationAutocomplete";
 
 type ListingType = "flight" | "hotel" | "activity" | null;
 
@@ -380,28 +381,24 @@ export function CreateListingForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="departureCity">Ville de départ</Label>
-          <div className="relative mt-2">
-            <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+          <div className="mt-2">
+            <LocationAutocomplete
               id="departureCity"
               placeholder="Ex: Paris"
               value={formData.flightDetails.departureCity}
-              onChange={(e) => updateFlightDetails({ departureCity: e.target.value })}
-              className="pl-10"
+              onChange={(value) => updateFlightDetails({ departureCity: value })}
               data-testid="input-departure-city"
             />
           </div>
         </div>
         <div>
           <Label htmlFor="arrivalCity">Ville d'arrivée</Label>
-          <div className="relative mt-2">
-            <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+          <div className="mt-2">
+            <LocationAutocomplete
               id="arrivalCity"
               placeholder="Ex: Tokyo"
               value={formData.flightDetails.arrivalCity}
-              onChange={(e) => updateFlightDetails({ arrivalCity: e.target.value })}
-              className="pl-10"
+              onChange={(value) => updateFlightDetails({ arrivalCity: value })}
               data-testid="input-arrival-city"
             />
           </div>
@@ -536,14 +533,12 @@ export function CreateListingForm() {
 
       <div>
         <Label htmlFor="hotelLocation">Localisation</Label>
-        <div className="relative mt-2">
-          <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <div className="mt-2">
+          <LocationAutocomplete
             id="hotelLocation"
             placeholder="Ex: Paris, France"
             value={formData.hotelDetails.location}
-            onChange={(e) => updateHotelDetails({ location: e.target.value })}
-            className="pl-10"
+            onChange={(value) => updateHotelDetails({ location: value })}
             data-testid="input-hotel-location"
           />
         </div>
@@ -674,14 +669,12 @@ export function CreateListingForm() {
 
       <div>
         <Label htmlFor="activityLocation">Lieu</Label>
-        <div className="relative mt-2">
-          <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <div className="mt-2">
+          <LocationAutocomplete
             id="activityLocation"
             placeholder="Ex: Paris, France"
             value={formData.activityDetails.location}
-            onChange={(e) => updateActivityDetails({ location: e.target.value })}
-            className="pl-10"
+            onChange={(value) => updateActivityDetails({ location: value })}
             data-testid="input-activity-location"
           />
         </div>
