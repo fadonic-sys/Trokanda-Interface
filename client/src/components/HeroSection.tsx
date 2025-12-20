@@ -63,7 +63,7 @@ export function HeroSection() {
               <>
                 Ta réservation mérite mieux que la poubelle.
                 <br />
-                <span className="text-accent">Ne le gâche pas, Trok-le !</span>
+                <span className="text-accent">Ne la gâche pas, Trok-la !</span>
               </>
             ) : (
               <>
