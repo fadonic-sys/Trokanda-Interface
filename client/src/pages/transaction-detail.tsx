@@ -32,6 +32,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useState, useRef } from "react";
 import { TransactionChecklist } from "@/components/TransactionChecklist";
+import ReviewForm from "@/components/ReviewForm";
 import {
   Dialog,
   DialogContent,
@@ -412,6 +413,15 @@ export default function TransactionDetailPage() {
             </CardContent>
           </Card>
         </div>
+
+        {transaction.status === "completed" && (
+          <ReviewForm 
+            transactionId={transaction.id} 
+            onSuccess={() => {
+              queryClient.invalidateQueries({ queryKey: ["/api/transactions", id] });
+            }}
+          />
+        )}
 
         {transaction.status === "disputed" && transaction.dispute && (
           <Card className="border-destructive">
