@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CGUModal } from "@/components/CGUModal";
 import { PrivacyModal } from "@/components/PrivacyModal";
 import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
-import logoImage from "@assets/Gemini_Generated_Image_40sh4h40sh4h40sh_1766240706079.png";
+import logoImage from "@assets/ChatGPT_Image_20_déc._2025_à_15_38_34_1766241542336.png";
 
 export function Footer() {
   const mainLinks = [

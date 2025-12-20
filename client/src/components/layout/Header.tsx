@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import logoImage from "@assets/Gemini_Generated_Image_40sh4h40sh4h40sh_1766240706079.png";
+import logoImage from "@assets/ChatGPT_Image_20_déc._2025_à_15_38_34_1766241542336.png";
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
