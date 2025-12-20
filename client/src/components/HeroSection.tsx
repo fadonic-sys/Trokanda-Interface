@@ -74,8 +74,7 @@ export function HeroSection() {
             )}
           </h1>
           <p className="mx-auto mb-6 sm:mb-10 max-w-2xl text-sm sm:text-body-lg text-white/90 px-2">
-            Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés. 
-            Ou trouvez des offres exceptionnelles jusqu'à -70%.
+            Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés ou trouvez des offres exceptionnelles jusqu'à -70%.
           </p>
         </div>
 
