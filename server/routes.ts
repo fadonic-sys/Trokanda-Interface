@@ -1810,6 +1810,28 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Get archived listings
+  app.get("/api/admin/archives", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const archivedListings = await storage.getArchivedListings();
+
+      const enrichedListings = await Promise.all(
+        archivedListings.map(async (listing) => {
+          const seller = await storage.getUser(listing.sellerId);
+          return {
+            ...listing,
+            seller: seller ? { id: seller.id, name: seller.name, email: seller.email } : null,
+          };
+        })
+      );
+
+      res.json(enrichedListings);
+    } catch (error) {
+      console.error("Error fetching archived listings:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   // Admin: Approve a listing
   app.post("/api/admin/listings/:id/approve", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
@@ -1886,6 +1908,74 @@ export async function registerRoutes(
       res.json({ success: true, listing: updated });
     } catch (error) {
       console.error("Error rejecting listing:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Archive a listing (delete/remove from marketplace)
+  app.post("/api/admin/listings/:id/archive", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { reason } = req.body;
+
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      // Update listing status to archived
+      await storage.updateListingStatus(req.params.id, "archived");
+
+      // Notify the seller
+      await storage.createNotification({
+        userId: listing.sellerId,
+        type: "transaction_update",
+        title: "Annonce archivée",
+        message: reason 
+          ? `Votre annonce "${listing.title}" a été archivée par un administrateur. Raison: ${reason}`
+          : `Votre annonce "${listing.title}" a été archivée par un administrateur.`,
+        actionUrl: `/dashboard?tab=archived`,
+      });
+
+      await storage.createAdminAuditLog({
+        adminId: userId,
+        action: "listing_archived",
+        targetType: "listing",
+        targetId: req.params.id,
+        details: { listingTitle: listing.title, reason: reason || "Aucune raison fournie" },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, message: "Annonce archivée avec succès" });
+    } catch (error) {
+      console.error("Error archiving listing:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get archived listings
+  app.get("/api/admin/listings/archived", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const archivedListings = await storage.getArchivedListings();
+      
+      const listingsWithSeller = await Promise.all(
+        archivedListings.map(async (listing) => {
+          const seller = await storage.getUser(listing.sellerId);
+          return {
+            ...listing,
+            seller: seller ? { id: seller.id, name: seller.name, email: seller.email } : null,
+          };
+        })
+      );
+
+      res.json({
+        listings: listingsWithSeller,
+        pagination: { total: listingsWithSeller.length },
+      });
+    } catch (error) {
+      console.error("Error fetching archived listings:", error);
       res.status(500).json({ message: "Erreur serveur" });
     }
   });

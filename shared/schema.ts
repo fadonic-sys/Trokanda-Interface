@@ -111,7 +111,7 @@ export type ProfessionalStatus = z.infer<typeof professionalStatusSchema>;
 export const listingTypes = ["flight", "hotel", "activity"] as const;
 export type ListingType = (typeof listingTypes)[number];
 
-export const listingStatuses = ["active", "pending", "sold", "expired", "cancelled"] as const;
+export const listingStatuses = ["active", "pending", "sold", "expired", "cancelled", "archived"] as const;
 export type ListingStatus = (typeof listingStatuses)[number];
 
 // Moderation status for admin review workflow

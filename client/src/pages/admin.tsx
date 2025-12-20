@@ -115,6 +115,22 @@ interface PendingListing {
   documentsCount: number;
 }
 
+interface ArchivedListing {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  destination: string;
+  travelDate: string;
+  originalPrice: string;
+  sellingPrice: string;
+  status: string;
+  sellerId: string;
+  createdAt: string;
+  imageUrl?: string | null;
+  seller: { id: string; name: string; email: string } | null;
+}
+
 interface UserData {
   id: string;
   email: string;
@@ -218,6 +234,11 @@ export default function AdminDashboard() {
     pagination: { total: number };
   }>({
     queryKey: ["/api/admin/logs"],
+    enabled: !!currentUser?.isAdmin,
+  });
+
+  const { data: archivesData, isLoading: archivesLoading } = useQuery<ArchivedListing[]>({
+    queryKey: ["/api/admin/archives"],
     enabled: !!currentUser?.isAdmin,
   });
 
@@ -338,7 +359,7 @@ export default function AdminDashboard() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
           <TabsTrigger value="overview" className="gap-2" data-testid="tab-overview">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden sm:inline">Vue d'ensemble</span>
@@ -351,6 +372,10 @@ export default function AdminDashboard() {
                 {stats.listings.pending}
               </Badge>
             ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="archives" className="gap-2" data-testid="tab-archives">
+            <ClipboardList className="h-4 w-4" />
+            <span className="hidden sm:inline">Archives</span>
           </TabsTrigger>
           <TabsTrigger value="users" className="gap-2" data-testid="tab-users">
             <Users className="h-4 w-4" />
@@ -992,6 +1017,70 @@ export default function AdminDashboard() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="archives" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
+              <div>
+                <CardTitle>Annonces archivées</CardTitle>
+                <CardDescription>Annonces vendues ou archivées manuellement</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {archivesLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : !archivesData || archivesData.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Aucune annonce archivée
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {archivesData.map((listing) => (
+                    <div
+                      key={listing.id}
+                      className="flex items-start gap-4 p-4 border rounded-md"
+                      data-testid={`archive-listing-${listing.id}`}
+                    >
+                      {listing.imageUrl && (
+                        <img
+                          src={listing.imageUrl}
+                          alt={listing.title}
+                          className="w-20 h-20 object-cover rounded-md flex-shrink-0"
+                        />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2 flex-wrap">
+                          <div>
+                            <h4 className="font-medium">{listing.title}</h4>
+                            <p className="text-sm text-muted-foreground">{listing.destination}</p>
+                          </div>
+                          <Badge 
+                            variant={listing.status === "sold" ? "default" : "secondary"}
+                            data-testid={`badge-status-${listing.id}`}
+                          >
+                            {listing.status === "sold" ? "Vendue" : "Archivée"}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-3 mt-2 text-sm text-muted-foreground flex-wrap">
+                          <span>{listing.sellingPrice} EUR</span>
+                          <span>{listing.type}</span>
+                          {listing.seller && (
+                            <span className="flex items-center gap-1">
+                              <User className="h-3 w-3" />
+                              {listing.seller.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardContent>

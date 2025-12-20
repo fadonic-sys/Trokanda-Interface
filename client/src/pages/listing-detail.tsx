@@ -249,7 +249,7 @@ export default function ListingDetailPage() {
       window.location.href = "/api/login";
       return;
     }
-    navigate(`/dashboard?tab=messages&userId=${listing.sellerId}&listingId=${listing.id}`);
+    navigate(`/messagerie?userId=${listing.sellerId}&listingId=${listing.id}`);
   };
 
   return (

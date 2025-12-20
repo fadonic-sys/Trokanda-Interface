@@ -129,6 +129,7 @@ export interface IStorage {
   
   // Admin Listing Moderation
   getPendingListings(limit?: number, offset?: number): Promise<{ listings: Listing[]; total: number }>;
+  getArchivedListings(): Promise<Listing[]>;
   moderateListing(id: string, status: ModerationStatus, moderatedBy: string, reason?: string): Promise<Listing | undefined>;
   getAllUsers(filters?: { search?: string; isBanned?: boolean; page?: number; limit?: number }): Promise<{ users: User[]; total: number }>;
   banUser(userId: string, bannedBy: string, reason: string): Promise<User | undefined>;
@@ -1010,6 +1011,12 @@ export class DatabaseStorage implements IStorage {
       listings: pendingListings,
       total: Number(countResult[0]?.count || 0),
     };
+  }
+
+  async getArchivedListings(): Promise<Listing[]> {
+    return await db.select().from(listings)
+      .where(or(eq(listings.status, "archived"), eq(listings.status, "sold")))
+      .orderBy(desc(listings.createdAt));
   }
 
   async moderateListing(id: string, status: ModerationStatus, moderatedBy: string, reason?: string): Promise<Listing | undefined> {
