@@ -8,7 +8,7 @@ import defaultFlightImage from "@assets/stock_images/airplane_flying_in_b_5740bd
 import defaultActivityImage from "@assets/stock_images/adventure_travel_act_cd6a2bf5.jpg";
 
 export type ListingType = "flight" | "hotel" | "activity";
-export type ListingStatus = "active" | "pending" | "sold" | "expired" | "cancelled";
+export type ListingStatus = "active" | "pending" | "sold" | "expired" | "cancelled" | "archived";
 
 export interface Listing {
   id: string;
