@@ -1500,13 +1500,15 @@ export async function registerRoutes(
       }
 
       const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const isAdmin = user?.isAdmin === true;
       
-      // Check access: owner or buyer with transaction
+      // Check access: owner, buyer with transaction, or admin
       const transactions = await storage.getTransactionsByListing(req.params.id);
       const isBuyer = transactions.some(t => t.buyerId === userId);
       const isOwner = listing.sellerId === userId;
       
-      if (!isOwner && !isBuyer) {
+      if (!isOwner && !isBuyer && !isAdmin) {
         return res.status(403).json({ message: "Accès non autorisé" });
       }
 
@@ -1514,6 +1516,47 @@ export async function registerRoutes(
       res.json({ documents });
     } catch (error) {
       console.error("Error fetching documents:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Download a document
+  app.get("/api/documents/:id/download", isAuthenticated, async (req: any, res) => {
+    try {
+      const document = await storage.getListingDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ message: "Document non trouvé" });
+      }
+
+      const listing = await storage.getListing(document.listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      const isAdmin = user?.isAdmin === true;
+      
+      // Check access: owner, buyer with transaction, or admin
+      const transactions = await storage.getTransactionsByListing(document.listingId);
+      const isBuyer = transactions.some(t => t.buyerId === userId);
+      const isOwner = listing.sellerId === userId;
+      
+      if (!isOwner && !isBuyer && !isAdmin) {
+        return res.status(403).json({ message: "Accès non autorisé" });
+      }
+
+      // Security: prevent path traversal
+      const safePath = path.resolve(document.filePath);
+      if (!safePath.startsWith(path.resolve(uploadDir))) {
+        return res.status(403).json({ message: "Accès non autorisé" });
+      }
+
+      res.setHeader("Content-Disposition", `attachment; filename="${document.originalName}"`);
+      res.setHeader("Content-Type", document.mimeType || "application/octet-stream");
+      res.sendFile(safePath);
+    } catch (error) {
+      console.error("Error downloading document:", error);
       res.status(500).json({ message: "Erreur serveur" });
     }
   });

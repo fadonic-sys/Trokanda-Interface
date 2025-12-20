@@ -17,6 +17,11 @@ import {
   RefreshCw,
   User,
   Calendar,
+  Download,
+  Eye,
+  ChevronDown,
+  ChevronUp,
+  Image as ImageIcon,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,6 +39,17 @@ import {
 import { Label } from "@/components/ui/label";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+interface ListingDocument {
+  id: string;
+  listingId: string;
+  documentType: string;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  fileSize: string;
+  createdAt: string;
+}
 
 interface PendingListing {
   id: string;
@@ -72,12 +88,102 @@ const typeLabels: Record<string, string> = {
   activity: "Activité",
 };
 
+function DocumentViewer({ listingId }: { listingId: string }) {
+  const { data, isLoading } = useQuery<{ documents: ListingDocument[] }>({
+    queryKey: ["/api/listings", listingId, "documents"],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Chargement des documents...
+      </div>
+    );
+  }
+
+  const documents = data?.documents || [];
+
+  if (documents.length === 0) {
+    return (
+      <div className="p-3 text-sm text-muted-foreground">
+        Aucun document uploadé
+      </div>
+    );
+  }
+
+  const isImage = (mimeType: string) => mimeType?.startsWith("image/");
+
+  return (
+    <div className="p-4 space-y-3 bg-muted/30 rounded-lg">
+      <h5 className="text-sm font-medium">Documents justificatifs</h5>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {documents.map((doc) => (
+          <div
+            key={doc.id}
+            className="flex flex-col gap-2 p-3 rounded-md border bg-background"
+            data-testid={`document-${doc.id}`}
+          >
+            {isImage(doc.mimeType) ? (
+              <div className="relative aspect-video rounded overflow-hidden bg-muted">
+                <img
+                  src={`/api/documents/${doc.id}/download`}
+                  alt={doc.originalName}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = "none";
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex items-center justify-center aspect-video rounded bg-muted">
+                <FileText className="h-12 w-12 text-muted-foreground" />
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate" title={doc.originalName}>
+                {doc.originalName}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {(parseInt(doc.fileSize) / 1024).toFixed(1)} KB
+              </p>
+            </div>
+            <a
+              href={`/api/documents/${doc.id}/download`}
+              download={doc.originalName}
+              className="inline-flex"
+            >
+              <Button size="sm" variant="outline" data-testid={`button-download-doc-${doc.id}`}>
+                <Download className="h-3 w-3 mr-1" />
+                Télécharger
+              </Button>
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminListings() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [selectedListing, setSelectedListing] = useState<PendingListing | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [expandedListings, setExpandedListings] = useState<Set<string>>(new Set());
+
+  const toggleExpanded = (listingId: string) => {
+    setExpandedListings((prev) => {
+      const next = new Set(prev);
+      if (next.has(listingId)) {
+        next.delete(listingId);
+      } else {
+        next.add(listingId);
+      }
+      return next;
+    });
+  };
 
   const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
@@ -244,102 +350,112 @@ export default function AdminListings() {
             <div className="space-y-3">
               {filteredListings.map((listing) => {
                 const TypeIcon = typeIcons[listing.type] || FileText;
+                const isExpanded = expandedListings.has(listing.id);
                 return (
                   <div
                     key={listing.id}
-                    className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-lg border"
+                    className="rounded-lg border overflow-hidden"
                     data-testid={`listing-row-${listing.id}`}
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-2">
-                        <Badge variant="secondary" className="text-xs">
-                          <TypeIcon className="h-3 w-3 mr-1" />
-                          {typeLabels[listing.type] || listing.type}
-                        </Badge>
-                        <Badge variant="outline" className="text-xs">
-                          <Clock className="h-3 w-3 mr-1" />
-                          En attente
-                        </Badge>
-                        {listing.documentsCount > 0 && (
-                          <Badge variant="outline" className="text-xs">
-                            <FileText className="h-3 w-3 mr-1" />
-                            {listing.documentsCount} doc(s)
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <Badge variant="secondary" className="text-xs">
+                            <TypeIcon className="h-3 w-3 mr-1" />
+                            {typeLabels[listing.type] || listing.type}
                           </Badge>
+                          <Badge variant="outline" className="text-xs">
+                            <Clock className="h-3 w-3 mr-1" />
+                            En attente
+                          </Badge>
+                          {listing.documentsCount > 0 && (
+                            <Badge variant="outline" className="text-xs">
+                              <FileText className="h-3 w-3 mr-1" />
+                              {listing.documentsCount} doc(s)
+                            </Badge>
+                          )}
+                        </div>
+                        <h4 className="font-medium truncate">{listing.title}</h4>
+                        <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{listing.description}</p>
+                        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground flex-wrap">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {listing.destination}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            {new Date(listing.travelDate).toLocaleDateString("fr-FR")}
+                          </span>
+                          <span className="font-medium text-foreground">{listing.sellingPrice}€</span>
+                          <span className="text-muted-foreground/70 line-through">{listing.originalPrice}€</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                          <User className="h-3 w-3" />
+                          <span>{listing.seller?.name || "Vendeur inconnu"}</span>
+                          <span className="text-muted-foreground/70">
+                            {formatDistanceToNow(new Date(listing.createdAt), { addSuffix: true, locale: fr })}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        {listing.documentsCount > 0 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => toggleExpanded(listing.id)}
+                            data-testid={`button-toggle-docs-${listing.id}`}
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="h-4 w-4 mr-1" />
+                            ) : (
+                              <Eye className="h-4 w-4 mr-1" />
+                            )}
+                            {isExpanded ? "Masquer" : "Voir docs"}
+                          </Button>
                         )}
-                      </div>
-                      <h4 className="font-medium truncate">{listing.title}</h4>
-                      <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{listing.description}</p>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground flex-wrap">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3 w-3" />
-                          {listing.destination}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          {new Date(listing.travelDate).toLocaleDateString("fr-FR")}
-                        </span>
-                        <span className="font-medium text-foreground">{listing.sellingPrice}€</span>
-                        <span className="text-muted-foreground/70 line-through">{listing.originalPrice}€</span>
-                      </div>
-                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                        <User className="h-3 w-3" />
-                        <span>{listing.seller?.name || "Vendeur inconnu"}</span>
-                        <span className="text-muted-foreground/70">
-                          {formatDistanceToNow(new Date(listing.createdAt), { addSuffix: true, locale: fr })}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                      {listing.documentsCount > 0 && (
                         <Button
                           variant="outline"
                           size="sm"
                           asChild
-                          data-testid={`button-view-docs-${listing.id}`}
+                          data-testid={`button-view-${listing.id}`}
                         >
-                          <Link href={`/listing/${listing.id}?tab=documents`}>
-                            <FileText className="h-4 w-4 mr-1" />
-                            Voir docs
+                          <Link href={`/listing/${listing.id}`}>
+                            Voir
                           </Link>
                         </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        asChild
-                        data-testid={`button-view-${listing.id}`}
-                      >
-                        <Link href={`/listing/${listing.id}`}>
-                          Voir
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => approveMutation.mutate(listing.id)}
-                        disabled={approveMutation.isPending}
-                        data-testid={`button-approve-${listing.id}`}
-                      >
-                        {approveMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                        )}
-                        Approuver
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedListing(listing);
-                          setRejectModalOpen(true);
-                        }}
-                        data-testid={`button-reject-${listing.id}`}
-                      >
-                        <XCircle className="h-4 w-4 mr-1" />
-                        Rejeter
-                      </Button>
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => approveMutation.mutate(listing.id)}
+                          disabled={approveMutation.isPending}
+                          data-testid={`button-approve-${listing.id}`}
+                        >
+                          {approveMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CheckCircle className="h-4 w-4 mr-1" />
+                          )}
+                          Approuver
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedListing(listing);
+                            setRejectModalOpen(true);
+                          }}
+                          data-testid={`button-reject-${listing.id}`}
+                        >
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Rejeter
+                        </Button>
+                      </div>
                     </div>
+                    {isExpanded && listing.documentsCount > 0 && (
+                      <div className="border-t">
+                        <DocumentViewer listingId={listing.id} />
+                      </div>
+                    )}
                   </div>
                 );
               })}

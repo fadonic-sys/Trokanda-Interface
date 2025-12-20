@@ -307,19 +307,20 @@ export function CreateListingForm() {
       case 1:
         return formData.type !== null;
       case 2:
-        // Require document file for all listing types
+        // Require document file and image for all listing types
         const hasFile = !!formData.file;
+        const hasImage = !!formData.image;
         if (formData.type === "flight") {
           const { departureCity, arrivalCity, departureDate } = formData.flightDetails;
-          return departureCity && arrivalCity && departureDate && hasFile;
+          return departureCity && arrivalCity && departureDate && hasFile && hasImage;
         } else if (formData.type === "hotel") {
           const { hotelName, location, checkInDate, checkOutDate } = formData.hotelDetails;
-          return hotelName && location && checkInDate && checkOutDate && hasFile;
+          return hotelName && location && checkInDate && checkOutDate && hasFile && hasImage;
         } else if (formData.type === "activity") {
-          const { activityName, location, activityDate } = formData.activityDetails;
-          return activityName && location && activityDate && hasFile;
+          const { activityName, location, activityDate, activityTime } = formData.activityDetails;
+          return activityName && location && activityDate && activityTime && hasFile && hasImage;
         }
-        return formData.title && formData.destination && formData.date && hasFile;
+        return formData.title && formData.destination && formData.date && hasFile && hasImage;
       case 3:
         return formData.originalPrice && formData.sellingPrice && 
                parseFloat(formData.sellingPrice) > 0;
@@ -686,7 +687,7 @@ export function CreateListingForm() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
         <div>
           <Label>Date de l'activité</Label>
           <Popover>
@@ -717,7 +718,10 @@ export function CreateListingForm() {
           </Popover>
         </div>
         <div>
-          <Label htmlFor="activityTime">Heure (optionnel)</Label>
+          <Label htmlFor="activityTime" className="flex items-center gap-2">
+            Heure de l'activité
+            <Badge variant="destructive" className="text-xs">Obligatoire</Badge>
+          </Label>
           <div className="relative mt-2">
             <Clock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -729,6 +733,12 @@ export function CreateListingForm() {
               data-testid="input-activity-time"
             />
           </div>
+          {!formData.activityDetails.activityTime && (
+            <p className="mt-1 text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <AlertCircle className="h-4 w-4" />
+              L'heure est obligatoire pour les activités
+            </p>
+          )}
         </div>
       </div>
 
@@ -844,7 +854,10 @@ export function CreateListingForm() {
             </div>
 
             <div>
-              <Label>Photo de votre offre (optionnel)</Label>
+              <Label className="flex items-center gap-2">
+                Photo de votre offre
+                <Badge variant="destructive" className="text-xs">Obligatoire</Badge>
+              </Label>
               <p className="mt-1 text-sm text-muted-foreground">
                 Ajoutez une photo pour rendre votre annonce plus attractive
               </p>
@@ -899,6 +912,12 @@ export function CreateListingForm() {
                   </div>
                 )}
               </div>
+              {!formData.image && (
+                <p className="mt-2 text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4" />
+                  Une photo est obligatoire pour publier votre annonce
+                </p>
+              )}
             </div>
 
             <div>
