@@ -396,7 +396,7 @@ export default function TransactionDetailPage() {
                     <FileText className="h-5 w-5 text-primary" />
                     <span className="text-sm">Document de transfert</span>
                   </div>
-                  <a href={transaction.transferDocumentUrl} download>
+                  <a href={transaction.transferDocumentUrl} download target="_blank" rel="noopener noreferrer">
                     <Button variant="outline" size="sm" data-testid="button-download-document">
                       <Download className="h-4 w-4 mr-1" />
                       Télécharger

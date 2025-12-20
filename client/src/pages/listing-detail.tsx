@@ -386,7 +386,7 @@ export default function ListingDetailPage() {
                               {doc.status === "rejected" && "Rejeté"}
                             </Badge>
                             <a
-                              href={`/api/listings/${listingId}/documents/${doc.id}/download`}
+                              href={`/api/documents/${doc.id}/download`}
                               target="_blank"
                               rel="noopener noreferrer"
                             >

@@ -24,6 +24,7 @@ import AdminPage from "@/pages/admin";
 import ProfilePage from "@/pages/profile";
 import HowItWorksPage from "@/pages/how-it-works";
 import FAQPage from "@/pages/faq";
+import EditListingPage from "@/pages/edit-listing";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/login" component={LoginPage} />
       <Route path="/register" component={RegisterPage} />
       <Route path="/listing/:id" component={ListingDetailPage} />
+      <Route path="/listing/:id/edit" component={EditListingPage} />
       <Route path="/checkout/success" component={CheckoutSuccessPage} />
       <Route path="/checkout/:listingId" component={CheckoutPage} />
       <Route path="/transaction/:id" component={TransactionDetailPage} />

@@ -151,6 +151,8 @@ function DocumentViewer({ listingId }: { listingId: string }) {
             <a
               href={`/api/documents/${doc.id}/download`}
               download={doc.originalName}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex"
             >
               <Button size="sm" variant="outline" data-testid={`button-download-doc-${doc.id}`}>

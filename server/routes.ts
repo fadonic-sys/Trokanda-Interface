@@ -247,6 +247,40 @@ export async function registerRoutes(
     }
   });
 
+  // Resubmit a rejected listing for moderation
+  app.post("/api/listings/:id/resubmit", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+      
+      if (listing.sellerId !== userId) {
+        return res.status(403).json({ message: "Non autorisé" });
+      }
+      
+      if (listing.moderationStatus !== "rejected") {
+        return res.status(400).json({ message: "Seules les annonces rejetées peuvent être resoumises" });
+      }
+      
+      // Reset moderation status to pending_review for re-review
+      // Keep status as-is (cancelled) - admin will set to active upon approval
+      const updated = await storage.updateListing(req.params.id, {
+        moderationStatus: "pending_review",
+        rejectionReason: null,
+        moderatedBy: null,
+        moderatedAt: null,
+      } as any);
+      
+      res.json({ success: true, listing: updated });
+    } catch (error) {
+      console.error("Error resubmitting listing:", error);
+      res.status(500).json({ message: "Erreur lors de la resoumission" });
+    }
+  });
+
   app.get("/api/my-listings", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
