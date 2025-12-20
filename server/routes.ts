@@ -2648,6 +2648,29 @@ Si l'utilisateur n'a pas d'historique, recommande des annonces variées et popul
     }
   });
 
+  // User feedback endpoint (for rating popups after actions like listing creation)
+  app.post("/api/feedback", isAuthenticated, async (req: any, res) => {
+    try {
+      const { type, rating, comment, targetId, targetType } = req.body;
+      const userId = req.user.id;
+
+      if (!rating || rating < 1 || rating > 5) {
+        return res.status(400).json({ message: "Note invalide (1-5 requis)" });
+      }
+
+      // Log feedback for now - in production could store in dedicated table
+      console.log(`[Feedback] User ${userId} - Type: ${type}, Rating: ${rating}, Target: ${targetType}/${targetId}`);
+      
+      res.json({ 
+        success: true, 
+        message: "Merci pour votre avis !",
+      });
+    } catch (error) {
+      console.error("Error saving feedback:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   // Get reviews for a specific seller (used on listing pages)
   app.get("/api/sellers/:sellerId/reviews", async (req, res) => {
     try {
