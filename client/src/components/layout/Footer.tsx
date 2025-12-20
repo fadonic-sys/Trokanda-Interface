@@ -36,7 +36,7 @@ export function Footer() {
               <span className="font-serif text-lg font-bold tracking-tight text-primary">TROKANDA</span>
             </Link>
             <p className="mb-3 max-w-xs text-center text-xs text-muted-foreground md:text-left">
-              La marketplace qui donne une seconde vie à vos voyages.
+              La marketplace qui donne une seconde vie à vos réservations.
             </p>
             <div className="flex gap-1">
               {socialLinks.map((social) => (
