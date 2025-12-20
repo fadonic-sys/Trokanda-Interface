@@ -371,6 +371,30 @@ export async function registerRoutes(
       });
       
       const message = await storage.createMessage(validatedData);
+      
+      // Create notification for the receiver
+      try {
+        const sender = await storage.getUser(senderId);
+        const senderName = sender?.name || "Un utilisateur";
+        const listingId = validatedData.listingId;
+        
+        // Build action URL to messagerie with conversation params
+        let actionUrl = `/messagerie?userId=${senderId}`;
+        if (listingId) {
+          actionUrl += `&listingId=${listingId}`;
+        }
+        
+        await storage.createNotification({
+          userId: validatedData.receiverId,
+          type: "new_message",
+          title: "Nouveau message",
+          message: `${senderName} vous a envoyé un message`,
+          actionUrl,
+        });
+      } catch (notifError) {
+        console.error("Error creating message notification:", notifError);
+      }
+      
       res.status(201).json(message);
     } catch (error) {
       if (error instanceof z.ZodError) {

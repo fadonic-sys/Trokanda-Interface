@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus } from "lucide-react";
+import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import logoImage from "@assets/trokanda-logo.png";
 
@@ -95,9 +95,15 @@ export function Header() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/dashboard?tab=settings" className="flex items-center gap-2 cursor-pointer">
+                      <Link href="/profile" className="flex items-center gap-2 cursor-pointer">
                         <User className="h-4 w-4" />
                         Profil
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/messagerie" className="flex items-center gap-2 cursor-pointer">
+                        <MessageCircle className="h-4 w-4" />
+                        Messagerie
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
@@ -165,6 +171,12 @@ export function Header() {
                   <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
                     <LayoutDashboard className="mr-2 h-4 w-4" />
                     Tableau de bord
+                  </Button>
+                </Link>
+                <Link href="/messagerie">
+                  <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                    <MessageCircle className="mr-2 h-4 w-4" />
+                    Messagerie
                   </Button>
                 </Link>
                 <Link href="/sell">

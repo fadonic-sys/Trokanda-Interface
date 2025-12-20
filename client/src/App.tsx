@@ -22,6 +22,7 @@ import AdminUsersPage from "@/pages/admin-users";
 import AdminLogsPage from "@/pages/admin-logs";
 import AdminPage from "@/pages/admin";
 import ProfilePage from "@/pages/profile";
+import MessageriePage from "@/pages/messagerie";
 import HowItWorksPage from "@/pages/how-it-works";
 import FAQPage from "@/pages/faq";
 import EditListingPage from "@/pages/edit-listing";
@@ -50,6 +51,7 @@ function Router() {
       <Route path="/admin/users" component={AdminUsersPage} />
       <Route path="/admin/logs" component={AdminLogsPage} />
       <Route path="/profile" component={ProfilePage} />
+      <Route path="/messagerie" component={MessageriePage} />
       <Route path="/how-it-works" component={HowItWorksPage} />
       <Route path="/faq" component={FAQPage} />
       <Route path="/analytics" component={AnalyticsPage} />
