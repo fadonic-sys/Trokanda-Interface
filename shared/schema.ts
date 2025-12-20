@@ -487,3 +487,51 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
 
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+
+// User Activity Tracking for AI recommendations
+export const userActivityTypes = [
+  "listing_view",
+  "listing_favorite",
+  "listing_search",
+  "listing_purchase",
+  "listing_create"
+] as const;
+export type UserActivityType = (typeof userActivityTypes)[number];
+
+export const userActivities = pgTable("user_activities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  activityType: text("activity_type").notNull().$type<UserActivityType>(),
+  listingId: varchar("listing_id").references(() => listings.id),
+  listingType: text("listing_type").$type<ListingType>(),
+  destination: text("destination"),
+  searchQuery: text("search_query"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertUserActivitySchema = createInsertSchema(userActivities).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertUserActivity = z.infer<typeof insertUserActivitySchema>;
+export type UserActivity = typeof userActivities.$inferSelect;
+
+// AI Recommendations Cache
+export const aiRecommendations = pgTable("ai_recommendations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  listingIds: text("listing_ids").array().notNull(),
+  reasoning: text("reasoning"),
+  generatedAt: timestamp("generated_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export const insertAiRecommendationSchema = createInsertSchema(aiRecommendations).omit({
+  id: true,
+  generatedAt: true,
+});
+
+export type InsertAiRecommendation = z.infer<typeof insertAiRecommendationSchema>;
+export type AiRecommendation = typeof aiRecommendations.$inferSelect;

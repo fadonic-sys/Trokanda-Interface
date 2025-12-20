@@ -12,8 +12,10 @@ import {
   type Review, type InsertReview,
   type ReviewReport, type InsertReviewReport,
   type Notification, type InsertNotification,
+  type UserActivity, type InsertUserActivity,
+  type AiRecommendation, type InsertAiRecommendation,
   users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
-  listingDocuments, reviews, reviewReports, notifications,
+  listingDocuments, reviews, reviewReports, notifications, userActivities, aiRecommendations,
   type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus, type ModerationStatus
 } from "@shared/schema";
 import { db } from "./db";
@@ -134,6 +136,17 @@ export interface IStorage {
   createAdminAuditLog(log: InsertAdminAuditLog): Promise<AdminAuditLog>;
   getAdminAuditLogs(limit?: number, offset?: number): Promise<{ logs: AdminAuditLog[]; total: number }>;
   getAdminStats(): Promise<any>;
+  
+  // User Activity Tracking
+  trackUserActivity(activity: InsertUserActivity): Promise<UserActivity>;
+  getUserActivities(userId: string, limit?: number): Promise<UserActivity[]>;
+  getUserActivityStats(userId: string): Promise<any>;
+  
+  // AI Recommendations
+  getAiRecommendation(userId: string): Promise<AiRecommendation | undefined>;
+  saveAiRecommendation(recommendation: InsertAiRecommendation): Promise<AiRecommendation>;
+  getPopularDestinations(limit?: number): Promise<{ destination: string; count: number }[]>;
+  getPopularListingTypes(): Promise<{ type: string; count: number }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1204,6 +1217,103 @@ export class DatabaseStorage implements IStorage {
       })),
       recentTransactions: recentTransactionsWithDetails,
     };
+  }
+
+  // User Activity Tracking
+  async trackUserActivity(activity: InsertUserActivity): Promise<UserActivity> {
+    const [result] = await db.insert(userActivities).values(activity as any).returning();
+    return result;
+  }
+
+  async getUserActivities(userId: string, limit: number = 50): Promise<UserActivity[]> {
+    return db.select().from(userActivities)
+      .where(eq(userActivities.userId, userId))
+      .orderBy(desc(userActivities.createdAt))
+      .limit(limit);
+  }
+
+  async getUserActivityStats(userId: string): Promise<any> {
+    const activities = await db.select().from(userActivities)
+      .where(eq(userActivities.userId, userId));
+    
+    const viewsByType: Record<string, number> = {};
+    const viewsByDestination: Record<string, number> = {};
+    const searchQueries: string[] = [];
+    
+    for (const activity of activities) {
+      if (activity.activityType === "listing_view" || activity.activityType === "listing_favorite") {
+        if (activity.listingType) {
+          viewsByType[activity.listingType] = (viewsByType[activity.listingType] || 0) + 1;
+        }
+        if (activity.destination) {
+          viewsByDestination[activity.destination] = (viewsByDestination[activity.destination] || 0) + 1;
+        }
+      }
+      if (activity.activityType === "listing_search" && activity.searchQuery) {
+        searchQueries.push(activity.searchQuery);
+      }
+    }
+
+    const topTypes = Object.entries(viewsByType)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([type, count]) => ({ type, count }));
+
+    const topDestinations = Object.entries(viewsByDestination)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([destination, count]) => ({ destination, count }));
+
+    return {
+      totalActivities: activities.length,
+      topTypes,
+      topDestinations,
+      recentSearches: Array.from(new Set(searchQueries)).slice(0, 10),
+    };
+  }
+
+  // AI Recommendations
+  async getAiRecommendation(userId: string): Promise<AiRecommendation | undefined> {
+    const [result] = await db.select().from(aiRecommendations)
+      .where(and(
+        eq(aiRecommendations.userId, userId),
+        gte(aiRecommendations.expiresAt, new Date())
+      ))
+      .orderBy(desc(aiRecommendations.generatedAt))
+      .limit(1);
+    return result;
+  }
+
+  async saveAiRecommendation(recommendation: InsertAiRecommendation): Promise<AiRecommendation> {
+    const [result] = await db.insert(aiRecommendations).values(recommendation).returning();
+    return result;
+  }
+
+  async getPopularDestinations(limit: number = 10): Promise<{ destination: string; count: number }[]> {
+    const results = await db.select({
+      destination: listings.destination,
+      count: sql<number>`count(*)::int`
+    })
+    .from(listings)
+    .where(eq(listings.moderationStatus, "approved"))
+    .groupBy(listings.destination)
+    .orderBy(desc(sql`count(*)`))
+    .limit(limit);
+    
+    return results;
+  }
+
+  async getPopularListingTypes(): Promise<{ type: string; count: number }[]> {
+    const results = await db.select({
+      type: listings.type,
+      count: sql<number>`count(*)::int`
+    })
+    .from(listings)
+    .where(eq(listings.moderationStatus, "approved"))
+    .groupBy(listings.type)
+    .orderBy(desc(sql`count(*)`));
+    
+    return results;
   }
 }
 

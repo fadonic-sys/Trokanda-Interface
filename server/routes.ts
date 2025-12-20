@@ -2476,5 +2476,195 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // Analytics & AI Recommendations Routes
+  // ============================================
+
+  // Track user activity (listing views, searches, etc.)
+  app.post("/api/analytics/track", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { activityType, listingId, listingType, destination, searchQuery, metadata } = req.body;
+      
+      if (!activityType) {
+        return res.status(400).json({ message: "Type d'activité requis" });
+      }
+
+      await storage.trackUserActivity({
+        userId,
+        activityType,
+        listingId,
+        listingType,
+        destination,
+        searchQuery,
+        metadata,
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error tracking activity:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get user analytics stats
+  app.get("/api/analytics/stats", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const stats = await storage.getUserActivityStats(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error getting analytics stats:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get popular destinations
+  app.get("/api/analytics/popular-destinations", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const destinations = await storage.getPopularDestinations(limit);
+      res.json(destinations);
+    } catch (error) {
+      console.error("Error getting popular destinations:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get listing type distribution
+  app.get("/api/analytics/listing-types", async (req, res) => {
+    try {
+      const types = await storage.getPopularListingTypes();
+      res.json(types);
+    } catch (error) {
+      console.error("Error getting listing types:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get AI-powered recommendations
+  app.get("/api/recommendations", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Check for cached recommendations
+      const cached = await storage.getAiRecommendation(userId);
+      if (cached) {
+        const recommendedListings = await Promise.all(
+          cached.listingIds.map(id => storage.getListing(id))
+        );
+        return res.json({
+          listings: recommendedListings.filter(Boolean),
+          reasoning: cached.reasoning,
+          fromCache: true,
+        });
+      }
+
+      // Get user activity stats for AI context
+      const activityStats = await storage.getUserActivityStats(userId);
+      const allListings = await storage.getListings({ status: "active" as any });
+      
+      if (allListings.length === 0) {
+        return res.json({ listings: [], reasoning: "Aucune annonce disponible", fromCache: false });
+      }
+
+      // Generate AI recommendations
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const listingSummaries = allListings.slice(0, 50).map(l => ({
+        id: l.id,
+        type: l.type,
+        title: l.title,
+        destination: l.destination,
+        price: l.sellingPrice,
+      }));
+
+      const prompt = `Tu es un assistant de recommandation pour TROKANDA, une marketplace de revente de réservations de voyage.
+
+Basé sur le profil utilisateur suivant :
+- Types préférés : ${JSON.stringify(activityStats.topTypes)}
+- Destinations favorites : ${JSON.stringify(activityStats.topDestinations)}
+- Recherches récentes : ${JSON.stringify(activityStats.recentSearches)}
+
+Et les annonces disponibles :
+${JSON.stringify(listingSummaries, null, 2)}
+
+Recommande les 6 meilleures annonces pour cet utilisateur. Réponds en JSON avec le format :
+{
+  "recommendedIds": ["id1", "id2", ...],
+  "reasoning": "Explication courte en français de pourquoi ces annonces sont recommandées"
+}
+
+Si l'utilisateur n'a pas d'historique, recommande des annonces variées et populaires.`;
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+        max_tokens: 500,
+      });
+
+      const aiResponse = JSON.parse(completion.choices[0]?.message?.content || "{}");
+      const recommendedIds = aiResponse.recommendedIds || [];
+      const reasoning = aiResponse.reasoning || "Recommandations personnalisées basées sur vos préférences";
+
+      // Cache the recommendations for 1 hour
+      if (recommendedIds.length > 0) {
+        await storage.saveAiRecommendation({
+          userId,
+          listingIds: recommendedIds,
+          reasoning,
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        });
+      }
+
+      const recommendedListings = await Promise.all(
+        recommendedIds.map((id: string) => storage.getListing(id))
+      );
+
+      res.json({
+        listings: recommendedListings.filter(Boolean),
+        reasoning,
+        fromCache: false,
+      });
+    } catch (error) {
+      console.error("Error generating recommendations:", error);
+      // Fallback to popular listings if AI fails
+      try {
+        const fallbackListings = await storage.getListings({ status: "active" as any });
+        res.json({
+          listings: fallbackListings.slice(0, 6),
+          reasoning: "Annonces populaires",
+          fromCache: false,
+          fallback: true,
+        });
+      } catch {
+        res.status(500).json({ message: "Erreur serveur" });
+      }
+    }
+  });
+
+  // Advanced analytics for admin dashboard
+  app.get("/api/admin/analytics", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const popularDestinations = await storage.getPopularDestinations(10);
+      const listingTypes = await storage.getPopularListingTypes();
+      const adminStats = await storage.getAdminStats();
+
+      res.json({
+        popularDestinations,
+        listingTypes,
+        ...adminStats,
+      });
+    } catch (error) {
+      console.error("Error getting admin analytics:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   return httpServer;
 }

@@ -25,6 +25,7 @@ import ProfilePage from "@/pages/profile";
 import HowItWorksPage from "@/pages/how-it-works";
 import FAQPage from "@/pages/faq";
 import EditListingPage from "@/pages/edit-listing";
+import AnalyticsPage from "@/pages/analytics";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/profile" component={ProfilePage} />
       <Route path="/how-it-works" component={HowItWorksPage} />
       <Route path="/faq" component={FAQPage} />
+      <Route path="/analytics" component={AnalyticsPage} />
       <Route component={NotFound} />
     </Switch>
   );
