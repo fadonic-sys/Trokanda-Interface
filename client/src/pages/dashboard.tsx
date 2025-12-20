@@ -13,10 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Plane, MessageCircle, History, Settings, Heart, AlertCircle, CreditCard, Shield, Scale } from "lucide-react";
+import { Plus, Plane, MessageCircle, History, User as UserIcon, Heart, AlertCircle, Shield, Scale } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { SellerOnboarding } from "@/components/SellerOnboarding";
 import type { Listing, Transaction, User, Message } from "@shared/schema";
 import flightImage from "@assets/generated_images/airplane_window_sunset_view.png";
 import hotelImage from "@assets/generated_images/luxury_hotel_room_ocean.png";
@@ -53,7 +52,7 @@ export default function DashboardPage() {
     const userId = params.get("userId");
     const listingId = params.get("listingId");
     
-    const validTabs = ["listings", "transactions", "messages", "favorites", "settings"];
+    const validTabs = ["listings", "transactions", "messages", "favorites"];
     if (tab && validTabs.includes(tab)) {
       setActiveTab(tab);
     }
@@ -143,12 +142,20 @@ export default function DashboardPage() {
                 Bienvenue{user?.name ? `, ${user.name}` : ""} ! Gérez vos voyages et transactions
               </p>
             </div>
-            <Link href="/sell">
-              <Button className="gap-2" data-testid="button-new-listing">
-                <Plus className="h-5 w-5" />
-                Nouvelle annonce
-              </Button>
-            </Link>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Link href="/profile">
+                <Button variant="outline" className="gap-2" data-testid="button-profile">
+                  <UserIcon className="h-5 w-5" />
+                  Mon profil
+                </Button>
+              </Link>
+              <Link href="/sell">
+                <Button className="gap-2" data-testid="button-new-listing">
+                  <Plus className="h-5 w-5" />
+                  Nouvelle annonce
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <DashboardStats />
@@ -170,10 +177,6 @@ export default function DashboardPage() {
               <TabsTrigger value="favorites" className="gap-2" data-testid="tab-favorites">
                 <Heart className="h-4 w-4" />
                 Favoris
-              </TabsTrigger>
-              <TabsTrigger value="settings" className="gap-2" data-testid="tab-settings">
-                <Settings className="h-4 w-4" />
-                Paramètres
               </TabsTrigger>
             </TabsList>
 
@@ -369,85 +372,27 @@ export default function DashboardPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="settings" className="mt-6">
-              <div className="space-y-6">
-                <div>
-                  <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-                    <CreditCard className="h-5 w-5" />
-                    Paiements vendeur
-                  </h2>
-                  <SellerOnboarding />
-                </div>
-                
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Mon compte</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="flex items-center gap-4">
-                      <Avatar className="h-16 w-16">
-                        <AvatarImage src={user?.avatarUrl || undefined} />
-                        <AvatarFallback className="text-lg">{user?.name?.charAt(0) || "U"}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <h3 className="font-semibold">{user?.name || "Utilisateur"}</h3>
-                        <p className="text-sm text-muted-foreground">{user?.email}</p>
-                        <p className="text-xs text-muted-foreground">
-                          Membre depuis {user?.createdAt
-                            ? new Date(user.createdAt).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
-                            : "récemment"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">Téléphone :</span>
-                          <span className={user?.phone ? "" : "text-muted-foreground/60"}>{user?.phone || "Non renseigné"}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">Pays :</span>
-                          <span className={user?.country ? "" : "text-muted-foreground/60"}>{user?.country || "Non renseigné"}</span>
-                        </div>
-                      </div>
-                      <Link href="/profile">
-                        <Button variant="outline" className="gap-2" data-testid="button-edit-profile">
-                          <Settings className="h-4 w-4" />
-                          Modifier mon profil complet
-                        </Button>
-                      </Link>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <a href="/api/logout">
-                        <Button variant="outline">Se déconnecter</Button>
-                      </a>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {adminStatus?.isAdmin && (
-                  <Card className="border-primary/30">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Shield className="h-5 w-5 text-primary" />
-                        Administration
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <p className="text-sm text-muted-foreground">
-                        Accès aux outils d'administration de la plateforme.
-                      </p>
-                      <Link href="/admin/disputes">
-                        <Button className="gap-2" data-testid="button-admin-disputes">
-                          <Scale className="h-4 w-4" />
-                          Gestion des litiges
-                        </Button>
-                      </Link>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
-            </TabsContent>
+            {adminStatus?.isAdmin && (
+              <Card className="mt-6 border-primary/30">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Shield className="h-5 w-5 text-primary" />
+                    Administration
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Accès aux outils d'administration de la plateforme.
+                  </p>
+                  <Link href="/admin/disputes">
+                    <Button className="gap-2" data-testid="button-admin-disputes">
+                      <Scale className="h-4 w-4" />
+                      Gestion des litiges
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            )}
           </Tabs>
         </div>
       </main>

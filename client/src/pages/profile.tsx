@@ -17,7 +17,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { User, Building2, CreditCard, CheckCircle, XCircle, Loader2, Shield } from "lucide-react";
+import { SellerOnboarding } from "@/components/SellerOnboarding";
+import { User, Building2, CreditCard, CheckCircle, XCircle, Loader2, Shield, Wallet } from "lucide-react";
 
 const profileFormSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
@@ -179,7 +180,8 @@ export default function ProfilePage() {
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: z.infer<typeof profileFormSchema>) => {
-      return apiRequest("PATCH", "/api/user/profile", data);
+      const response = await apiRequest("PATCH", "/api/user/profile", data);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
@@ -192,7 +194,8 @@ export default function ProfilePage() {
 
   const updateBankDetailsMutation = useMutation({
     mutationFn: async (data: z.infer<typeof bankDetailsFormSchema>) => {
-      return apiRequest("POST", "/api/user/bank-details", data);
+      const response = await apiRequest("POST", "/api/user/bank-details", data);
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
@@ -206,7 +209,8 @@ export default function ProfilePage() {
 
   const updateProfessionalMutation = useMutation({
     mutationFn: async (data: z.infer<typeof professionalFormSchema>) => {
-      return apiRequest("PUT", "/api/user/professional-status", data);
+      const response = await apiRequest("PUT", "/api/user/professional-status", data);
+      return response.json();
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
@@ -225,7 +229,8 @@ export default function ProfilePage() {
   const verifyTvaMutation = useMutation({
     mutationFn: async (tvaNumber: string) => {
       setTvaVerifying(true);
-      return apiRequest("POST", "/api/user/verify-tva", { tvaNumber });
+      const response = await apiRequest("POST", "/api/user/verify-tva", { tvaNumber });
+      return response.json();
     },
     onSuccess: (data: any) => {
       setTvaVerifying(false);
@@ -284,10 +289,14 @@ export default function ProfilePage() {
           </div>
 
           <Tabs defaultValue="profile" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-3 gap-2">
+            <TabsList className="grid w-full grid-cols-4 gap-2">
               <TabsTrigger value="profile" className="flex items-center gap-2" data-testid="tab-profile">
                 <User className="h-4 w-4" />
                 <span className="hidden sm:inline">Profil</span>
+              </TabsTrigger>
+              <TabsTrigger value="seller" className="flex items-center gap-2" data-testid="tab-seller">
+                <Wallet className="h-4 w-4" />
+                <span className="hidden sm:inline">Vendeur</span>
               </TabsTrigger>
               <TabsTrigger value="bank" className="flex items-center gap-2" data-testid="tab-bank">
                 <CreditCard className="h-4 w-4" />
@@ -411,6 +420,23 @@ export default function ProfilePage() {
                       </Button>
                     </form>
                   </Form>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="seller">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Wallet className="h-5 w-5 text-primary" />
+                    Configuration vendeur
+                  </CardTitle>
+                  <CardDescription>
+                    Configurez votre compte vendeur pour recevoir des paiements
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <SellerOnboarding />
                 </CardContent>
               </Card>
             </TabsContent>
