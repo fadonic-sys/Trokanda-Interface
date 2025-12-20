@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -5,8 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, ArrowRight, MessageCircle, FileText } from "lucide-react";
 import { motion } from "framer-motion";
+import { RatingPopup } from "@/components/RatingPopup";
 
 export default function CheckoutSuccess() {
+  const [showRatingPopup, setShowRatingPopup] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowRatingPopup(true);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -71,6 +81,13 @@ export default function CheckoutSuccess() {
             </CardContent>
           </Card>
         </motion.div>
+
+        <RatingPopup
+          open={showRatingPopup}
+          onOpenChange={setShowRatingPopup}
+          type="purchase_completed"
+          targetType="transaction"
+        />
       </main>
       <Footer />
     </div>

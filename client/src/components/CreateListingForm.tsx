@@ -22,6 +22,7 @@ import {
   ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X, CalendarIcon, MapPin, Users, Clock
 } from "lucide-react";
 import { LocationAutocomplete } from "@/components/LocationAutocomplete";
+import { RatingPopup } from "@/components/RatingPopup";
 
 type ListingType = "flight" | "hotel" | "activity" | null;
 
@@ -113,6 +114,8 @@ export function CreateListingForm() {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const [step, setStep] = useState(1);
+  const [showRatingPopup, setShowRatingPopup] = useState(false);
+  const [createdListingId, setCreatedListingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>({
     type: null,
     title: "",
@@ -273,7 +276,8 @@ export function CreateListingForm() {
         title: "Annonce soumise pour validation",
         description: "Notre équipe va examiner votre justificatif. Vous serez notifié dès que votre annonce sera approuvée.",
       });
-      navigate(`/listing/${listing.id}`);
+      setCreatedListingId(listing.id);
+      setShowRatingPopup(true);
     },
     onError: (error: Error) => {
       toast({
@@ -1198,6 +1202,19 @@ export function CreateListingForm() {
           </Button>
         )}
       </div>
+
+      <RatingPopup
+        open={showRatingPopup}
+        onOpenChange={setShowRatingPopup}
+        type="listing_published"
+        targetId={createdListingId || undefined}
+        targetType="listing"
+        onComplete={() => {
+          if (createdListingId) {
+            navigate(`/listing/${createdListingId}`);
+          }
+        }}
+      />
     </div>
   );
 }

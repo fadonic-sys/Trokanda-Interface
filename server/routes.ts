@@ -2648,6 +2648,40 @@ Si l'utilisateur n'a pas d'historique, recommande des annonces variées et popul
     }
   });
 
+  // User feedback endpoint (for rating popups after actions)
+  app.post("/api/feedback", isAuthenticated, async (req: any, res) => {
+    try {
+      const { type, rating, comment, targetId, targetType } = req.body;
+      const userId = req.user.id;
+
+      if (!rating || rating < 1 || rating > 5) {
+        return res.status(400).json({ message: "Note invalide (1-5 requis)" });
+      }
+
+      // Log feedback (could be stored in database for analytics)
+      console.log(`[Feedback] User ${userId} - Type: ${type}, Rating: ${rating}, Target: ${targetType}/${targetId}`);
+      
+      // For now, just acknowledge the feedback
+      // In production, you could store this in a dedicated feedback table
+      res.json({ 
+        success: true, 
+        message: "Merci pour votre avis !",
+        feedback: {
+          userId,
+          type,
+          rating,
+          comment,
+          targetId,
+          targetType,
+          createdAt: new Date().toISOString(),
+        }
+      });
+    } catch (error) {
+      console.error("Error saving feedback:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   // Advanced analytics for admin dashboard
   app.get("/api/admin/analytics", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
     try {
