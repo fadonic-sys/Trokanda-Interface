@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Plane, Building2, Compass, MapPin, Calendar, Shield, MessageCircle, 
-  Heart, Share2, ChevronLeft, Check, CreditCard, AlertCircle, FileText
+  Heart, Share2, ChevronLeft, Check, CreditCard, AlertCircle, FileText, Star
 } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -67,6 +67,27 @@ interface DocumentsResponse {
   documents: ListingDocument[];
 }
 
+interface SellerReview {
+  id: string;
+  rating: string;
+  comment: string | null;
+  reply: string | null;
+  replyAt: string | null;
+  createdAt: string;
+  reviewerName: string;
+  reviewerAvatar: string | null;
+}
+
+interface SellerReviewsResponse {
+  reviews: SellerReview[];
+  total: number;
+  stats: {
+    averageRating: number;
+    totalReviews: number;
+    distribution: Record<string, number>;
+  };
+}
+
 export default function ListingDetailPage() {
   const [, params] = useRoute("/listing/:id");
   const [, navigate] = useLocation();
@@ -116,6 +137,17 @@ export default function ListingDetailPage() {
       return response.json();
     },
     enabled: !!listingId && isAuthenticated,
+  });
+
+  const sellerId = listing?.sellerId;
+  const { data: sellerReviewsData } = useQuery<SellerReviewsResponse>({
+    queryKey: ["/api/sellers", sellerId, "reviews"],
+    queryFn: async () => {
+      const response = await fetch(`/api/sellers/${sellerId}/reviews?limit=5`);
+      if (!response.ok) return { reviews: [], total: 0, stats: { averageRating: 0, totalReviews: 0, distribution: {} } };
+      return response.json();
+    },
+    enabled: !!sellerId,
   });
 
   const toggleFavoriteMutation = useMutation({
@@ -488,15 +520,85 @@ export default function ListingDetailPage() {
                           {listing.seller.name?.charAt(0) || "U"}
                         </AvatarFallback>
                       </Avatar>
-                      <div>
+                      <div className="flex-1">
                         <p className="font-semibold" data-testid="text-seller-name">
                           {listing.seller.name || "Vendeur"}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           Membre depuis {new Date(listing.seller.createdAt || Date.now()).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
                         </p>
+                        {sellerReviewsData && sellerReviewsData.stats.totalReviews > 0 && (
+                          <div className="mt-1 flex items-center gap-1">
+                            <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                            <span className="text-sm font-medium">
+                              {sellerReviewsData.stats.averageRating.toFixed(1)}
+                            </span>
+                            <span className="text-sm text-muted-foreground">
+                              ({sellerReviewsData.stats.totalReviews} avis)
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {sellerReviewsData && sellerReviewsData.reviews.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Star className="h-5 w-5 text-amber-400" />
+                      Avis sur le vendeur
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {sellerReviewsData.reviews.map((review) => (
+                      <div key={review.id} className="border-b pb-4 last:border-0 last:pb-0" data-testid={`review-${review.id}`}>
+                        <div className="mb-2 flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-8 w-8">
+                              <AvatarImage src={review.reviewerAvatar || undefined} />
+                              <AvatarFallback className="text-xs">
+                                {review.reviewerName?.charAt(0) || "U"}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="text-sm font-medium">{review.reviewerName}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(review.createdAt).toLocaleDateString("fr-FR")}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`h-3.5 w-3.5 ${
+                                  star <= parseInt(review.rating)
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "fill-muted text-muted-foreground/30"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        {review.comment && (
+                          <p className="text-sm text-muted-foreground">{review.comment}</p>
+                        )}
+                        {review.reply && (
+                          <div className="mt-2 rounded-md bg-muted/50 p-2">
+                            <p className="text-xs font-medium text-muted-foreground">Réponse du vendeur :</p>
+                            <p className="text-sm">{review.reply}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {sellerReviewsData.total > 5 && (
+                      <Button variant="ghost" size="sm" className="w-full">
+                        Voir tous les avis ({sellerReviewsData.total})
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               )}

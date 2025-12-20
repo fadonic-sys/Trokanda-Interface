@@ -2648,36 +2648,34 @@ Si l'utilisateur n'a pas d'historique, recommande des annonces variées et popul
     }
   });
 
-  // User feedback endpoint (for rating popups after actions)
-  app.post("/api/feedback", isAuthenticated, async (req: any, res) => {
+  // Get reviews for a specific seller (used on listing pages)
+  app.get("/api/sellers/:sellerId/reviews", async (req, res) => {
     try {
-      const { type, rating, comment, targetId, targetType } = req.body;
-      const userId = req.user.id;
+      const { sellerId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const offset = parseInt(req.query.offset as string) || 0;
 
-      if (!rating || rating < 1 || rating > 5) {
-        return res.status(400).json({ message: "Note invalide (1-5 requis)" });
-      }
-
-      // Log feedback (could be stored in database for analytics)
-      console.log(`[Feedback] User ${userId} - Type: ${type}, Rating: ${rating}, Target: ${targetType}/${targetId}`);
+      const result = await storage.getUserReviews(sellerId, limit, offset);
       
-      // For now, just acknowledge the feedback
-      // In production, you could store this in a dedicated feedback table
-      res.json({ 
-        success: true, 
-        message: "Merci pour votre avis !",
-        feedback: {
-          userId,
-          type,
-          rating,
-          comment,
-          targetId,
-          targetType,
-          createdAt: new Date().toISOString(),
-        }
+      // Get reviewer info for each review
+      const reviewsWithUsers = await Promise.all(
+        result.reviews.map(async (review) => {
+          const reviewer = await storage.getUser(review.reviewerId);
+          return {
+            ...review,
+            reviewerName: reviewer?.name || "Utilisateur",
+            reviewerAvatar: reviewer?.avatarUrl,
+          };
+        })
+      );
+
+      res.json({
+        reviews: reviewsWithUsers,
+        total: result.total,
+        stats: result.stats,
       });
     } catch (error) {
-      console.error("Error saving feedback:", error);
+      console.error("Error getting seller reviews:", error);
       res.status(500).json({ message: "Erreur serveur" });
     }
   });
