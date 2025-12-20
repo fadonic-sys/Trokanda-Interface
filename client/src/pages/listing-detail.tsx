@@ -1,6 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useActivityTracking } from "@/hooks/useActivityTracking";
 import { useRoute, useLocation } from "wouter";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -73,10 +72,7 @@ export default function ListingDetailPage() {
   const [, navigate] = useLocation();
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
-  const { trackActivity } = useActivityTracking();
-  
   const [isFavorite, setIsFavorite] = useState(false);
-  const [hasTrackedView, setHasTrackedView] = useState(false);
 
   const listingId = params?.id;
 
@@ -128,15 +124,6 @@ export default function ListingDetailPage() {
         await apiRequest("DELETE", `/api/favorites/${listingId}`);
       } else {
         await apiRequest("POST", `/api/favorites/${listingId}`);
-        // Track favorite action for analytics
-        if (listing) {
-          trackActivity({
-            activityType: "listing_favorite",
-            listingId: listing.id,
-            listingType: listing.type,
-            destination: listing.destination,
-          });
-        }
       }
     },
     onSuccess: () => {
@@ -149,19 +136,6 @@ export default function ListingDetailPage() {
   if (favoriteStatus && favoriteStatus.isFavorite !== isFavorite) {
     setIsFavorite(favoriteStatus.isFavorite);
   }
-
-  // Track listing view for analytics
-  useEffect(() => {
-    if (listing && !hasTrackedView) {
-      trackActivity({
-        activityType: "listing_view",
-        listingId: listing.id,
-        listingType: listing.type,
-        destination: listing.destination,
-      });
-      setHasTrackedView(true);
-    }
-  }, [listing, hasTrackedView, trackActivity]);
 
   if (isLoading) {
     return (
