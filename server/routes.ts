@@ -727,6 +727,18 @@ export async function registerRoutes(
       const documentUrl = `/api/transactions/${req.params.id}/document/${req.file.filename}`;
       const updated = await storage.updateTransactionDocument(req.params.id, documentUrl);
       
+      // Get listing details for notification
+      const listing = await storage.getListing(transaction.listingId);
+      
+      // Notify buyer that document has been uploaded
+      await storage.createNotification({
+        userId: transaction.buyerId,
+        type: "transaction_update",
+        title: "Document disponible",
+        message: `Le vendeur a envoyé les documents pour "${listing?.title || 'votre achat'}". Consultez-les dans les détails de la transaction.`,
+        actionUrl: `/transaction/${transaction.id}`,
+      });
+      
       res.json({ documentUrl, transaction: updated });
     } catch (error) {
       console.error("Error uploading document:", error);
@@ -873,6 +885,18 @@ export async function registerRoutes(
         notes: `Vendeur a déclaré avoir transféré la réservation${notes ? `: ${notes}` : ''}`,
       });
       
+      // Get listing details for notification
+      const listing = await storage.getListing(transaction.listingId);
+      
+      // Notify buyer that transfer has been declared
+      await storage.createNotification({
+        userId: transaction.buyerId,
+        type: "transaction_update",
+        title: "Transfert déclaré",
+        message: `Le vendeur a déclaré avoir transféré la réservation "${listing?.title || 'votre achat'}". Vérifiez les documents et confirmez la réception.`,
+        actionUrl: `/transaction/${transaction.id}`,
+      });
+      
       res.json({
         success: true,
         message: "Transfert déclaré avec succès",
@@ -951,6 +975,20 @@ export async function registerRoutes(
         toStatus: "completed",
         changedBy: null,
         notes: fundsReleased ? "Fonds libérés et versés au vendeur" : "Transaction finalisée (libération des fonds en attente)",
+      });
+      
+      // Get listing details for notification
+      const listing = await storage.getListing(transaction.listingId);
+      
+      // Notify seller that receipt has been confirmed and funds released
+      await storage.createNotification({
+        userId: transaction.sellerId,
+        type: "transaction_update",
+        title: fundsReleased ? "Paiement reçu !" : "Transaction terminée",
+        message: fundsReleased 
+          ? `L'acheteur a confirmé la réception de "${listing?.title || 'votre vente'}". Les fonds ont été versés sur votre compte.`
+          : `L'acheteur a confirmé la réception de "${listing?.title || 'votre vente'}". La transaction est terminée.`,
+        actionUrl: `/transaction/${transaction.id}`,
       });
       
       res.json({

@@ -31,6 +31,7 @@ import {
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useState, useRef } from "react";
+import { TransactionChecklist } from "@/components/TransactionChecklist";
 import {
   Dialog,
   DialogContent,
@@ -231,16 +232,6 @@ export default function TransactionDetailPage() {
   const sellerReceives = parseFloat(transaction.amount) - parseFloat(transaction.sellerFee) - parseFloat(transaction.platformFee);
   const buyerPaid = parseFloat(transaction.amount) + parseFloat(transaction.buyerFee);
 
-  const isPaymentComplete = ["escrowed", "transfer_declared", "receipt_confirmed", "validated", "completed"].includes(transaction.status);
-  const isTransferDeclared = ["transfer_declared", "receipt_confirmed", "validated", "completed"].includes(transaction.status);
-  const isReceiptConfirmed = ["receipt_confirmed", "completed"].includes(transaction.status);
-  
-  const workflowSteps = [
-    { id: 1, label: "Paiement", completed: isPaymentComplete },
-    { id: 2, label: "Déclaration transfert", completed: isTransferDeclared },
-    { id: 3, label: "Confirmation réception", completed: isReceiptConfirmed },
-    { id: 4, label: "Fonds libérés", completed: transaction.status === "completed" },
-  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -267,34 +258,37 @@ export default function TransactionDetailPage() {
           </span>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Progression de la transaction</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              {workflowSteps.map((step, index) => (
-                <div key={step.id} className="flex items-center flex-1">
-                  <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                      step.completed 
-                        ? "bg-primary text-primary-foreground" 
-                        : "bg-muted text-muted-foreground"
-                    }`}>
-                      {step.completed ? <CheckCircle2 className="h-4 w-4" /> : step.id}
-                    </div>
-                    <span className="text-xs mt-1 text-center">{step.label}</span>
-                  </div>
-                  {index < workflowSteps.length - 1 && (
-                    <div className={`flex-1 h-0.5 mx-2 ${
-                      workflowSteps[index + 1]?.completed ? "bg-primary" : "bg-muted"
-                    }`} />
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <TransactionChecklist
+          status={transaction.status}
+          isSeller={transaction.isSeller}
+          hasDocument={!!transaction.transferDocumentUrl}
+          onDeclareTransfer={() => declareTransferMutation.mutate(undefined)}
+          onConfirmReceipt={() => confirmReceiptMutation.mutate({})}
+          onUploadDocument={() => fileInputRef.current?.click()}
+          onDownloadDocument={() => {
+            if (transaction.transferDocumentUrl) {
+              window.open(transaction.transferDocumentUrl, '_blank');
+            }
+          }}
+          onContactOther={() => {
+            window.location.href = `/dashboard?tab=messages&userId=${transaction.isSeller ? transaction.buyerId : transaction.sellerId}`;
+          }}
+          onOpenDispute={() => setIsDisputeDialogOpen(true)}
+          declareTransferPending={declareTransferMutation.isPending}
+          confirmReceiptPending={confirmReceiptMutation.isPending}
+          uploadPending={uploadMutation.isPending}
+        />
+
+        {transaction.isSeller && (
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileSelect}
+            accept=".pdf,.jpg,.jpeg,.png"
+            className="hidden"
+            data-testid="input-document-upload"
+          />
+        )}
 
         <div className="grid md:grid-cols-2 gap-6">
           <Card>
@@ -415,30 +409,6 @@ export default function TransactionDetailPage() {
                 </div>
               )}
 
-              {transaction.isSeller && (transaction.status === "pending" || transaction.status === "escrowed") && (
-                <>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileSelect}
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    className="hidden"
-                    data-testid="input-document-upload"
-                  />
-                  <Button
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadMutation.isPending}
-                    className="w-full"
-                    data-testid="button-upload-document"
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    {uploadMutation.isPending ? "Envoi en cours..." : "Envoyer le document"}
-                  </Button>
-                  <p className="text-xs text-muted-foreground text-center">
-                    PDF, JPG ou PNG - Max 10 Mo
-                  </p>
-                </>
-              )}
             </CardContent>
           </Card>
         </div>
@@ -477,161 +447,56 @@ export default function TransactionDetailPage() {
           </Card>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Shield className="h-5 w-5 text-primary" />
-              Actions
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Seller action: Declare transfer when payment is escrowed */}
-            {transaction.isSeller && (transaction.status === "escrowed" || transaction.status === "pending") && (
-              <div className="space-y-3">
-                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                  <h4 className="font-medium text-primary mb-1">Action requise</h4>
-                  <p className="text-sm text-muted-foreground">
-                    Le paiement a été reçu et est en séquestre. Veuillez transférer la réservation à l'acheteur puis déclarer le transfert.
-                  </p>
-                </div>
-                <Button
-                  onClick={() => declareTransferMutation.mutate(undefined)}
-                  disabled={declareTransferMutation.isPending}
-                  className="w-full"
-                  data-testid="button-declare-transfer"
-                >
-                  <Package className="h-4 w-4 mr-2" />
-                  {declareTransferMutation.isPending ? "Déclaration..." : "Déclarer le transfert effectué"}
-                </Button>
+        <Dialog open={isDisputeDialogOpen} onOpenChange={setIsDisputeDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Ouvrir un litige</DialogTitle>
+              <DialogDescription>
+                Décrivez le problème rencontré. Notre équipe examinera votre demande.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Raison du litige</Label>
+                <Select value={disputeReason} onValueChange={setDisputeReason}>
+                  <SelectTrigger data-testid="select-dispute-reason">
+                    <SelectValue placeholder="Sélectionnez une raison" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {disputeReasons.map(reason => (
+                      <SelectItem key={reason.value} value={reason.value}>
+                        {reason.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            )}
-
-            {/* Legacy: Seller validate for old pending transactions */}
-            {transaction.isSeller && transaction.status === "validated" && (
-              <div className="text-center py-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <CheckCircle2 className="h-8 w-8 text-blue-500 mx-auto mb-2" />
-                <p className="font-medium text-blue-700 dark:text-blue-400">En attente de confirmation</p>
-                <p className="text-sm text-muted-foreground">
-                  L'acheteur doit confirmer la réception de la réservation.
-                </p>
+              <div className="space-y-2">
+                <Label>Description (optionnel)</Label>
+                <Textarea
+                  value={disputeDescription}
+                  onChange={(e) => setDisputeDescription(e.target.value)}
+                  placeholder="Donnez plus de détails sur le problème..."
+                  rows={4}
+                  data-testid="input-dispute-description"
+                />
               </div>
-            )}
-
-            {/* Seller waiting for buyer confirmation after transfer declared */}
-            {transaction.isSeller && transaction.status === "transfer_declared" && (
-              <div className="text-center py-4 bg-teal-50 dark:bg-teal-900/20 rounded-lg">
-                <Package className="h-8 w-8 text-teal-500 mx-auto mb-2" />
-                <p className="font-medium text-teal-700 dark:text-teal-400">Transfert déclaré</p>
-                <p className="text-sm text-muted-foreground">
-                  En attente de confirmation de réception par l'acheteur. Les fonds seront libérés automatiquement.
-                </p>
-              </div>
-            )}
-
-            {/* Buyer action: Confirm receipt when transfer is declared */}
-            {!transaction.isSeller && (transaction.status === "transfer_declared" || transaction.status === "validated") && (
-              <div className="space-y-3">
-                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                  <h4 className="font-medium text-primary mb-1">Action requise</h4>
-                  <p className="text-sm text-muted-foreground">
-                    Le vendeur a déclaré avoir effectué le transfert. Vérifiez que vous avez bien reçu la réservation puis confirmez.
-                  </p>
-                </div>
-                <Button
-                  onClick={() => confirmReceiptMutation.mutate({})}
-                  disabled={confirmReceiptMutation.isPending}
-                  className="w-full"
-                  data-testid="button-confirm-receipt"
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  {confirmReceiptMutation.isPending ? "Confirmation..." : "Confirmer la réception"}
-                </Button>
-              </div>
-            )}
-
-            {/* Buyer waiting state when payment is escrowed */}
-            {!transaction.isSeller && transaction.status === "escrowed" && (
-              <div className="text-center py-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <Shield className="h-8 w-8 text-blue-500 mx-auto mb-2" />
-                <p className="font-medium text-blue-700 dark:text-blue-400">Paiement sécurisé</p>
-                <p className="text-sm text-muted-foreground">
-                  Votre paiement est en séquestre. Le vendeur va transférer la réservation.
-                </p>
-              </div>
-            )}
-
-            {transaction.status === "completed" && (
-              <div className="text-center py-4">
-                <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto mb-2" />
-                <p className="font-medium text-green-700 dark:text-green-400">Transaction terminée</p>
-                <p className="text-sm text-muted-foreground">
-                  {transaction.isSeller 
-                    ? "Les fonds ont été versés sur votre compte." 
-                    : "Merci pour votre achat !"}
-                </p>
-              </div>
-            )}
-
-            {transaction.status !== "completed" && transaction.status !== "refunded" && transaction.status !== "disputed" && (
-              <Dialog open={isDisputeDialogOpen} onOpenChange={setIsDisputeDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" className="w-full" data-testid="button-open-dispute">
-                    <AlertTriangle className="h-4 w-4 mr-2" />
-                    Signaler un problème
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Ouvrir un litige</DialogTitle>
-                    <DialogDescription>
-                      Décrivez le problème rencontré. Notre équipe examinera votre demande.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Raison du litige</Label>
-                      <Select value={disputeReason} onValueChange={setDisputeReason}>
-                        <SelectTrigger data-testid="select-dispute-reason">
-                          <SelectValue placeholder="Sélectionnez une raison" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {disputeReasons.map(reason => (
-                            <SelectItem key={reason.value} value={reason.value}>
-                              {reason.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Description (optionnel)</Label>
-                      <Textarea
-                        value={disputeDescription}
-                        onChange={(e) => setDisputeDescription(e.target.value)}
-                        placeholder="Donnez plus de détails sur le problème..."
-                        rows={4}
-                        data-testid="input-dispute-description"
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsDisputeDialogOpen(false)}>
-                      Annuler
-                    </Button>
-                    <Button 
-                      onClick={handleCreateDispute} 
-                      disabled={disputeMutation.isPending}
-                      variant="destructive"
-                      data-testid="button-submit-dispute"
-                    >
-                      {disputeMutation.isPending ? "Envoi..." : "Soumettre le litige"}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDisputeDialogOpen(false)}>
+                Annuler
+              </Button>
+              <Button 
+                onClick={handleCreateDispute} 
+                disabled={disputeMutation.isPending}
+                variant="destructive"
+                data-testid="button-submit-dispute"
+              >
+                {disputeMutation.isPending ? "Envoi..." : "Soumettre le litige"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
