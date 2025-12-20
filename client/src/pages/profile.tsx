@@ -179,7 +179,7 @@ export default function ProfilePage() {
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: z.infer<typeof profileFormSchema>) => {
-      return apiRequest("/api/user/profile", { method: "PATCH", body: JSON.stringify(data) });
+      return apiRequest("PATCH", "/api/user/profile", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
@@ -192,7 +192,7 @@ export default function ProfilePage() {
 
   const updateBankDetailsMutation = useMutation({
     mutationFn: async (data: z.infer<typeof bankDetailsFormSchema>) => {
-      return apiRequest("/api/user/bank-details", { method: "POST", body: JSON.stringify(data) });
+      return apiRequest("POST", "/api/user/bank-details", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
@@ -206,7 +206,7 @@ export default function ProfilePage() {
 
   const updateProfessionalMutation = useMutation({
     mutationFn: async (data: z.infer<typeof professionalFormSchema>) => {
-      return apiRequest("/api/user/professional-status", { method: "PUT", body: JSON.stringify(data) });
+      return apiRequest("PUT", "/api/user/professional-status", data);
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/user/profile"] });
@@ -225,7 +225,7 @@ export default function ProfilePage() {
   const verifyTvaMutation = useMutation({
     mutationFn: async (tvaNumber: string) => {
       setTvaVerifying(true);
-      return apiRequest("/api/user/verify-tva", { method: "POST", body: JSON.stringify({ tvaNumber }) });
+      return apiRequest("POST", "/api/user/verify-tva", { tvaNumber });
     },
     onSuccess: (data: any) => {
       setTvaVerifying(false);
