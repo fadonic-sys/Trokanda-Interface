@@ -59,7 +59,9 @@ export function HeroSection() {
       <div className="relative z-10 flex min-h-[90vh] flex-col items-center justify-center px-4 text-center text-white">
         <div className="animate-fade-in">
           <h1 className="mb-6 font-serif text-display-lg font-bold leading-tight tracking-tight text-balance sm:text-display-xl">
-            Ton voyage ne se perd jamais
+            Ta réservation mérite mieux que la poubelle.
+            <br />
+            <span className="text-accent">Ne le gâche pas, Trok-le !</span>
           </h1>
           <p className="mx-auto mb-10 max-w-2xl text-body-lg text-white/90">
             Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés. 
