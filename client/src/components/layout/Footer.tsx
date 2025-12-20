@@ -1,9 +1,10 @@
 import { Link } from "wouter";
-import { Plane, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
+import { Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CGUModal } from "@/components/CGUModal";
 import { PrivacyModal } from "@/components/PrivacyModal";
 import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
+import logoImage from "@assets/Gemini_Generated_Image_40sh4h40sh4h40sh_1766240706079.png";
 
 export function Footer() {
   const mainLinks = [
@@ -27,10 +28,12 @@ export function Footer() {
         <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <div className="flex flex-col items-center md:items-start">
             <Link href="/" className="mb-3 flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
-                <Plane className="h-4 w-4 text-primary-foreground" />
-              </div>
-              <span className="font-serif text-lg font-bold tracking-tight text-foreground">TROKANDA</span>
+              <img 
+                src={logoImage} 
+                alt="TROKANDA" 
+                className="h-10 w-10 object-contain"
+              />
+              <span className="font-serif text-lg font-bold tracking-tight text-primary">TROKANDA</span>
             </Link>
             <p className="mb-3 max-w-xs text-center text-xs text-muted-foreground md:text-left">
               La marketplace qui donne une seconde vie à vos voyages.

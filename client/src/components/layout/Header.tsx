@@ -11,8 +11,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Menu, X, Plane, LogIn, User, LayoutDashboard, LogOut, Plus } from "lucide-react";
+import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import logoImage from "@assets/Gemini_Generated_Image_40sh4h40sh4h40sh_1766240706079.png";
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -28,11 +29,13 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur-xl supports-[backdrop-filter]:bg-background/80">
       <div className="container-page flex h-14 items-center justify-between gap-4 sm:h-16">
-        <Link href="/" className="flex items-center gap-2.5" data-testid="link-logo">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary shadow-sm sm:h-9 sm:w-9">
-            <Plane className="h-4 w-4 text-primary-foreground sm:h-5 sm:w-5" />
-          </div>
-          <span className="font-serif text-lg font-bold tracking-tight sm:text-xl">TROKANDA</span>
+        <Link href="/" className="flex items-center gap-2" data-testid="link-logo">
+          <img 
+            src={logoImage} 
+            alt="TROKANDA" 
+            className="h-9 w-9 sm:h-10 sm:w-10 object-contain"
+          />
+          <span className="font-serif text-lg font-bold tracking-tight text-primary sm:text-xl">TROKANDA</span>
         </Link>
 
         <nav className="hidden items-center gap-0.5 lg:flex">
@@ -72,7 +75,7 @@ export function Header() {
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="relative" data-testid="button-user-menu">
                       <Avatar className="h-8 w-8">
-                        <AvatarImage src={user?.profileImageUrl || undefined} alt={user?.name || "User"} />
+                        <AvatarImage src={user?.avatarUrl || undefined} alt={user?.name || "User"} />
                         <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
                           {user?.name?.charAt(0)?.toUpperCase() || "U"}
                         </AvatarFallback>
