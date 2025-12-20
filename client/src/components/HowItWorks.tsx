@@ -37,28 +37,19 @@ const steps = [
 
 function MobileStepper() {
   return (
-    <div className="flex flex-col gap-0 lg:hidden">
+    <div className="grid grid-cols-4 gap-2 lg:hidden">
       {steps.map((step, index) => (
-        <div key={index} className="relative flex items-start gap-3">
-          <div className="flex flex-col items-center">
-            <div
-              className={`${step.color} ${step.ringColor} flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white shadow-sm ring-4`}
-            >
-              <step.icon className="h-5 w-5" />
-            </div>
-            {index < steps.length - 1 && (
-              <div className="h-8 w-0.5 bg-gradient-to-b from-border to-transparent" />
-            )}
+        <div key={index} className="flex flex-col items-center text-center">
+          <div
+            className={`${step.color} ${step.ringColor} flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-2 mb-2`}
+          >
+            <step.icon className="h-5 w-5" />
           </div>
-          <div className="flex-1 pb-6">
-            <div className="flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground">
-                {index + 1}
-              </span>
-              <h3 className="text-sm font-semibold text-foreground">{step.title}</h3>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{step.shortDesc}</p>
-          </div>
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground mb-1">
+            {index + 1}
+          </span>
+          <h3 className="text-xs font-semibold text-foreground leading-tight">{step.title}</h3>
+          <p className="mt-0.5 text-[10px] text-muted-foreground leading-tight hidden xs:block">{step.shortDesc}</p>
         </div>
       ))}
     </div>
@@ -102,13 +93,13 @@ function DesktopTimeline() {
 
 export function HowItWorks() {
   return (
-    <section className="section-alt" data-testid="section-how-it-works">
+    <section className="py-4 sm:py-10 md:py-14 lg:py-16 bg-muted/40" data-testid="section-how-it-works">
       <div className="container-page">
-        <div className="section-header text-center">
-          <h2 className="section-title">
+        <div className="mb-3 sm:mb-8 lg:mb-10 text-center">
+          <h2 className="font-serif text-lg font-bold sm:text-display-sm md:text-display-md text-balance">
             Comment ça marche ?
           </h2>
-          <p className="section-subtitle mx-auto text-center">
+          <p className="mt-1 sm:mt-3 text-xs sm:text-body-md text-muted-foreground max-w-2xl mx-auto">
             <span className="hidden sm:inline">Vendez ou achetez en 4 étapes simples</span>
             <span className="sm:hidden">4 étapes simples</span>
           </p>
