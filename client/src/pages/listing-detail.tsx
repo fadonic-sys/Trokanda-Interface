@@ -324,7 +324,7 @@ export default function ListingDetailPage() {
                   <Button
                     size="icon"
                     variant="secondary"
-                    className="bg-white/90 backdrop-blur-sm"
+                    className="bg-background/90 backdrop-blur-sm border border-border"
                     onClick={() => isAuthenticated && toggleFavoriteMutation.mutate()}
                     data-testid="button-favorite"
                   >
@@ -333,7 +333,7 @@ export default function ListingDetailPage() {
                   <Button
                     size="icon"
                     variant="secondary"
-                    className="bg-white/90 backdrop-blur-sm"
+                    className="bg-background/90 backdrop-blur-sm border border-border"
                     onClick={() => navigator.share?.({ title: listing.title, url: window.location.href })}
                     data-testid="button-share"
                   >
