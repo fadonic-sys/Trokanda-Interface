@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CGUModal } from "@/components/CGUModal";
 import { PrivacyModal } from "@/components/PrivacyModal";
 import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
+import { MentionsLegalesModal } from "@/components/MentionsLegalesModal";
 import logoImage from "@assets/trokanda-logo.png";
 
 export function Footer() {
@@ -83,6 +84,7 @@ export function Footer() {
           </p>
           <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <CGUModal />
+            <MentionsLegalesModal />
             <PrivacyModal />
             <PaymentsSecurityModal />
           </nav>
