@@ -2,23 +2,27 @@ import { storage } from './storage';
 import { getUncachableStripeClient } from './stripeClient';
 
 // Commission structure for TROKANDA marketplace
-// 20% platform fee + 5% seller fee + 5% buyer fee = 30% total
+// Buyer pays: listing price + 5%
+// Seller receives: listing price - 20%
+// Platform keeps: 25% of listing price (20% from seller + 5% from buyer)
 export const COMMISSION = {
-  PLATFORM_FEE_PERCENT: 20,
-  SELLER_FEE_PERCENT: 5,
-  BUYER_FEE_PERCENT: 5,
+  PLATFORM_SELLER_FEE_PERCENT: 20, // Platform takes 20% from seller
+  BUYER_FEE_PERCENT: 5,            // Buyer pays extra 5%
 };
 
 export function calculateFees(sellingPrice: number) {
-  const platformFee = (sellingPrice * COMMISSION.PLATFORM_FEE_PERCENT) / 100;
-  const sellerFee = (sellingPrice * COMMISSION.SELLER_FEE_PERCENT) / 100;
+  // Platform takes 20% from seller
+  const platformFee = (sellingPrice * COMMISSION.PLATFORM_SELLER_FEE_PERCENT) / 100;
+  // Buyer pays an additional 5%
   const buyerFee = (sellingPrice * COMMISSION.BUYER_FEE_PERCENT) / 100;
+  // Seller fee is 0 (the 20% is the platform fee, not a separate seller fee)
+  const sellerFee = 0;
   
-  // Total amount buyer pays = selling price + buyer fee
+  // Total amount buyer pays = selling price + buyer fee (5%)
   const totalBuyerAmount = sellingPrice + buyerFee;
   
-  // Amount seller receives = selling price - seller fee - platform fee
-  const sellerReceives = sellingPrice - sellerFee - platformFee;
+  // Amount seller receives = selling price - 20% platform commission
+  const sellerReceives = sellingPrice - platformFee;
   
   return {
     sellingPrice,
@@ -115,7 +119,8 @@ export class StripeService {
     
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
     
-    if (paymentIntent.status !== 'succeeded') {
+    // For manual capture (escrow), valid statuses are 'requires_capture' or 'succeeded'
+    if (paymentIntent.status !== 'succeeded' && paymentIntent.status !== 'requires_capture') {
       return { success: false, status: paymentIntent.status };
     }
 
@@ -141,7 +146,7 @@ export class StripeService {
     return { success: true, transaction };
   }
 
-  // Handle successful payment webhook
+  // Handle successful payment webhook (works for both captured and requires_capture status)
   async handlePaymentSucceeded(paymentIntent: any) {
     const { listingId, buyerId, sellerId, sellingPrice, platformFee, sellerFee, buyerFee, sellerAmount, transferGroup } = paymentIntent.metadata;
 
@@ -149,6 +154,10 @@ export class StripeService {
       console.log('Payment intent missing marketplace metadata, skipping');
       return;
     }
+    
+    // For manual capture mode, the webhook fires when payment is authorized (requires_capture)
+    // We create the transaction at this point, actual capture happens when buyer confirms receipt
+    console.log(`[webhook] Processing payment intent ${paymentIntent.id}, status: ${paymentIntent.status}`);
 
     // Check if transaction already exists
     const existingTransactions = await storage.getTransactionsByListing(listingId);
@@ -403,11 +412,13 @@ export class StripeService {
     // Application fee = platform commission (20%) + buyer fee (5%)
     const applicationFeeAmount = Math.round((fees.platformFee + fees.buyerFee) * 100);
 
-    // Create payment intent with destination charge
+    // Create payment intent with destination charge and MANUAL CAPTURE for escrow
+    // This authorizes the payment but doesn't capture until we call capturePaymentIntent
     const paymentIntent = await stripe.paymentIntents.create({
       amount: Math.round(fees.totalBuyerAmount * 100), // Convert to cents
       currency: 'eur',
       customer: customer.id,
+      capture_method: 'manual', // ESCROW: Authorize but don't capture immediately
       application_fee_amount: applicationFeeAmount,
       transfer_data: {
         destination: seller.stripeAccountId,
@@ -437,7 +448,54 @@ export class StripeService {
     };
   }
 
-  // Create a refund for dispute resolution
+  // Capture an authorized payment intent (for escrow release)
+  // Called when buyer confirms receipt of the reservation
+  async capturePaymentIntent(paymentIntentId: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    
+    if (paymentIntent.status !== 'requires_capture') {
+      throw new Error(`Cannot capture payment: status is ${paymentIntent.status}, expected requires_capture`);
+    }
+    
+    // Capture the full amount
+    const capturedIntent = await stripe.paymentIntents.capture(paymentIntentId);
+    
+    console.log(`[Stripe] Captured payment ${paymentIntentId}, status: ${capturedIntent.status}`);
+    
+    return {
+      success: true,
+      paymentIntent: capturedIntent,
+      status: capturedIntent.status,
+    };
+  }
+
+  // Cancel an authorized payment intent (for refunds/disputes before capture)
+  async cancelPaymentIntent(paymentIntentId: string, reason?: string) {
+    const stripe = await getUncachableStripeClient();
+    
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    
+    // Can only cancel if not yet captured
+    if (paymentIntent.status === 'requires_capture') {
+      const canceledIntent = await stripe.paymentIntents.cancel(paymentIntentId, {
+        cancellation_reason: 'requested_by_customer',
+      });
+      
+      console.log(`[Stripe] Canceled payment ${paymentIntentId}, status: ${canceledIntent.status}`);
+      
+      return {
+        success: true,
+        paymentIntent: canceledIntent,
+        status: canceledIntent.status,
+      };
+    }
+    
+    throw new Error(`Cannot cancel payment: status is ${paymentIntent.status}`);
+  }
+
+  // Create a refund for dispute resolution (after capture)
   async createRefund(paymentIntentId: string, amountCents: number, reason?: string) {
     const stripe = await getUncachableStripeClient();
     
@@ -458,6 +516,18 @@ export class StripeService {
   async getRefund(refundId: string) {
     const stripe = await getUncachableStripeClient();
     return await stripe.refunds.retrieve(refundId);
+  }
+
+  // Get payment intent status
+  async getPaymentIntentStatus(paymentIntentId: string) {
+    const stripe = await getUncachableStripeClient();
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    return {
+      id: paymentIntent.id,
+      status: paymentIntent.status,
+      amount: paymentIntent.amount,
+      captureMethod: paymentIntent.capture_method,
+    };
   }
 }
 

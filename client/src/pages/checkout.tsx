@@ -102,12 +102,14 @@ function CheckoutForm({
     if (error) {
       setErrorMessage(error.message || "Une erreur est survenue lors du paiement");
       setIsProcessing(false);
-    } else if (paymentIntent && paymentIntent.status === "succeeded") {
+    } else if (paymentIntent && (paymentIntent.status === "succeeded" || paymentIntent.status === "requires_capture")) {
+      // For manual capture (escrow), status will be "requires_capture" after confirmation
+      // For automatic capture, status will be "succeeded"
       try {
         await confirmPaymentMutation.mutateAsync(paymentIntentId);
         toast({
-          title: "Paiement réussi",
-          description: "Votre achat a été confirmé !",
+          title: "Paiement autorisé",
+          description: "Votre achat a été confirmé ! Les fonds seront libérés après validation du transfert.",
         });
         onSuccess();
       } catch (confirmError: any) {
@@ -115,7 +117,7 @@ function CheckoutForm({
         setIsProcessing(false);
         toast({
           title: "Erreur de confirmation",
-          description: "Le paiement a été effectué mais la confirmation a échoué. Veuillez contacter le support.",
+          description: "Le paiement a été autorisé mais la confirmation a échoué. Veuillez contacter le support.",
           variant: "destructive",
         });
       }

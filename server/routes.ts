@@ -1006,18 +1006,23 @@ export async function registerRoutes(
         notes: `Acheteur a confirmé la réception de la réservation${rating ? ` (Note: ${rating}/5)` : ''}`,
       });
       
-      // Release funds and complete transaction
+      // Capture payment and release funds to seller
       let fundsReleased = false;
       if (transaction.stripePaymentIntentId) {
         try {
+          // First, capture the payment (for manual capture/escrow mode)
+          const captureResult = await stripeService.capturePaymentIntent(transaction.stripePaymentIntentId);
+          console.log(`Payment captured for transaction ${transaction.id}:`, captureResult.status);
+          
+          // Then release/track the escrow funds to seller
           await stripeService.releaseEscrowFunds(transaction.id);
           fundsReleased = true;
           console.log(`Escrow funds released for transaction ${transaction.id}`);
-        } catch (escrowError: any) {
-          console.error("Error releasing escrow funds:", escrowError);
+        } catch (paymentError: any) {
+          console.error("Error capturing payment or releasing escrow:", paymentError);
           // Record the error but continue
           await storage.updateTransaction(transaction.id, {
-            releaseError: escrowError.message,
+            releaseError: paymentError.message,
           } as any);
         }
       }
