@@ -72,7 +72,8 @@ export class StripeService {
     });
   }
 
-  // Create a payment intent for a listing purchase
+  // Create a payment intent for a listing purchase (non-Connect version)
+  // Note: For marketplace, use createConnectPaymentIntent instead
   async createPaymentIntent(listingId: string, buyerId: string) {
     const stripe = await getUncachableStripeClient();
     
@@ -86,12 +87,16 @@ export class StripeService {
     
     // Get or create customer
     const customer = await this.getOrCreateCustomer(buyerId);
+    
+    // Generate unique transfer group for tracking
+    const transferGroup = `TROKANDA_${listingId}_${Date.now()}`;
 
-    // Create payment intent
+    // Create payment intent with MANUAL CAPTURE for escrow
     const paymentIntent = await stripe.paymentIntents.create({
       amount: Math.round(fees.totalBuyerAmount * 100), // Convert to cents
       currency: 'eur',
       customer: customer.id,
+      capture_method: 'manual', // ESCROW: Authorize but don't capture immediately
       metadata: {
         listingId,
         buyerId,
@@ -100,6 +105,8 @@ export class StripeService {
         platformFee: fees.platformFee.toString(),
         sellerFee: fees.sellerFee.toString(),
         buyerFee: fees.buyerFee.toString(),
+        sellerAmount: fees.sellerReceives.toFixed(2),
+        transferGroup,
       },
       automatic_payment_methods: {
         enabled: true,
@@ -110,6 +117,7 @@ export class StripeService {
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
       fees,
+      transferGroup,
     };
   }
 
@@ -126,6 +134,12 @@ export class StripeService {
 
     const { listingId, buyerId, sellerId, sellingPrice, platformFee, sellerFee, buyerFee, sellerAmount, transferGroup } = paymentIntent.metadata;
 
+    // Calculate seller amount if not in metadata (for backward compatibility)
+    const price = parseFloat(sellingPrice || '0');
+    const platFee = parseFloat(platformFee || '0');
+    const sellFee = parseFloat(sellerFee || '0');
+    const calculatedSellerAmount = sellerAmount || (price - platFee - sellFee).toFixed(2);
+
     // Create transaction record
     const transaction = await storage.createTransaction({
       listingId,
@@ -135,7 +149,7 @@ export class StripeService {
       platformFee,
       sellerFee,
       buyerFee,
-      sellerAmount: sellerAmount || (parseFloat(sellingPrice) - parseFloat(platformFee) - parseFloat(sellerFee)).toFixed(2),
+      sellerAmount: calculatedSellerAmount,
       stripePaymentIntentId: paymentIntentId,
       stripeTransferGroup: transferGroup || null,
     });
@@ -168,6 +182,12 @@ export class StripeService {
       return;
     }
 
+    // Calculate seller amount if not in metadata (for backward compatibility)
+    const price = parseFloat(sellingPrice || '0');
+    const platFee = parseFloat(platformFee || '0');
+    const sellFee = parseFloat(sellerFee || '0');
+    const calculatedSellerAmount = sellerAmount || (price - platFee - sellFee).toFixed(2);
+
     // Create transaction record
     const transaction = await storage.createTransaction({
       listingId,
@@ -177,7 +197,7 @@ export class StripeService {
       platformFee,
       sellerFee,
       buyerFee,
-      sellerAmount: sellerAmount || (parseFloat(sellingPrice) - parseFloat(platformFee) - parseFloat(sellerFee)).toFixed(2),
+      sellerAmount: calculatedSellerAmount,
       stripePaymentIntentId: paymentIntent.id,
       stripeTransferGroup: transferGroup || null,
     });

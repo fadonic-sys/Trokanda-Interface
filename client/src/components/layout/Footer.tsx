@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
+import { Facebook, Twitter, Instagram, Linkedin, CreditCard, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CGUModal } from "@/components/CGUModal";
 import { PrivacyModal } from "@/components/PrivacyModal";
@@ -7,6 +7,7 @@ import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
 import { MentionsLegalesModal } from "@/components/MentionsLegalesModal";
 import { CGVModal } from "@/components/CGVModal";
 import { TrustpilotModal } from "@/components/TrustpilotModal";
+import { SiVisa, SiMastercard, SiApplepay, SiGooglepay, SiStripe } from "react-icons/si";
 import logoImage from "@assets/trokanda-logo.png";
 
 export function Footer() {
@@ -72,10 +73,27 @@ export function Footer() {
             ))}
           </nav>
 
-          <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground md:justify-end">
-            <span>Paiement sécurisé</span>
-            <div className="rounded border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground">
-              Stripe
+          <div className="flex flex-col items-center gap-2 md:items-end">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Shield className="h-3.5 w-3.5" />
+              <span>Paiement 100% sécurisé</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center justify-center rounded border border-border bg-white px-2 py-1" title="Visa">
+                <SiVisa className="h-5 w-8 text-[#1A1F71]" />
+              </div>
+              <div className="flex items-center justify-center rounded border border-border bg-white px-2 py-1" title="Mastercard">
+                <SiMastercard className="h-5 w-5 text-[#EB001B]" />
+              </div>
+              <div className="flex items-center justify-center rounded border border-border bg-white px-2 py-1" title="Apple Pay">
+                <SiApplepay className="h-5 w-8 text-black" />
+              </div>
+              <div className="flex items-center justify-center rounded border border-border bg-white px-2 py-1" title="Google Pay">
+                <SiGooglepay className="h-5 w-8 text-[#4285F4]" />
+              </div>
+              <div className="flex items-center justify-center rounded border border-border bg-white px-2 py-1" title="Stripe">
+                <SiStripe className="h-4 w-8 text-[#635BFF]" />
+              </div>
             </div>
           </div>
         </div>
