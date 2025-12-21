@@ -16,6 +16,39 @@ import desertCampNight from '@assets/generated_images/desert_camp_starry_night.p
 import italianVillaNight from '@assets/generated_images/italian_villa_night_terrace.png';
 import yachtMoonlitNight from '@assets/generated_images/luxury_yacht_moonlit_night.png';
 
+import santoriniDay from '@assets/generated_images/santorini_caldera_sunny_day.png';
+import santoriniNight from '@assets/generated_images/santorini_caldera_night.png';
+import swissAlpsDay from '@assets/generated_images/swiss_alps_chalet_daytime.png';
+import swissAlpsNight from '@assets/generated_images/swiss_alps_chalet_night.png';
+import baliDay from '@assets/generated_images/bali_rice_terraces_daylight.png';
+import baliNight from '@assets/generated_images/bali_resort_pool_night.png';
+import safariLodgeDay from '@assets/generated_images/african_safari_lodge_sunset.png';
+import safariCampNight from '@assets/generated_images/african_safari_camp_night.png';
+import maldivesDay from '@assets/generated_images/maldives_resort_aerial_day.png';
+import maldivesNight from '@assets/generated_images/maldives_villa_night.png';
+import tokyoDay from '@assets/generated_images/tokyo_shibuya_daytime.png';
+import tokyoNight from '@assets/generated_images/tokyo_neon_night.png';
+import cruiseDay from '@assets/generated_images/cruise_ship_deck_sunny.png';
+import cruiseNight from '@assets/generated_images/cruise_ship_night_deck.png';
+import amalfiDay from '@assets/generated_images/amalfi_coast_sunny_day.png';
+import amalfiNight from '@assets/generated_images/amalfi_coast_night.png';
+import machuPicchuDay from '@assets/generated_images/machu_picchu_sunny_morning.png';
+import machuPicchuNight from '@assets/generated_images/machu_picchu_starry_night.png';
+import dubaiDay from '@assets/generated_images/dubai_marina_daytime.png';
+import dubaiNight from '@assets/generated_images/dubai_skyline_night.png';
+import provenceDay from '@assets/generated_images/provence_lavender_fields_day.png';
+import provenceNight from '@assets/generated_images/provence_village_night.png';
+import boraBoraDay from '@assets/generated_images/bora_bora_spa_resort_day.png';
+import boraBoraNight from '@assets/generated_images/bora_bora_bungalow_night.png';
+import cappadociaDay from '@assets/generated_images/cappadocia_balloons_sunrise.png';
+import cappadociaNight from '@assets/generated_images/cappadocia_cave_hotel_night.png';
+import barrierReefDay from '@assets/generated_images/great_barrier_reef_day.png';
+import barrierReefNight from '@assets/generated_images/great_barrier_reef_night.png';
+import costaRicaDay from '@assets/generated_images/costa_rica_treehouse_day.png';
+import costaRicaNight from '@assets/generated_images/costa_rica_treehouse_night.png';
+import norwegianFjordsDay from '@assets/generated_images/norwegian_fjords_day.png';
+import norwegianFjordsNight from '@assets/generated_images/norwegian_fjords_aurora_night.png';
+
 export interface ThemeImagePair {
   day: string;
   night: string;
@@ -71,6 +104,102 @@ export const themeImages: ThemeImagePair[] = [
     night: yachtMoonlitNight,
     alt: 'Luxury yacht experience',
     category: 'activity',
+  },
+  {
+    day: santoriniDay,
+    night: santoriniNight,
+    alt: 'Santorini Greece',
+    category: 'hero',
+  },
+  {
+    day: swissAlpsDay,
+    night: swissAlpsNight,
+    alt: 'Swiss Alps chalet',
+    category: 'destination',
+  },
+  {
+    day: baliDay,
+    night: baliNight,
+    alt: 'Bali Indonesia',
+    category: 'destination',
+  },
+  {
+    day: safariLodgeDay,
+    night: safariCampNight,
+    alt: 'African safari',
+    category: 'activity',
+  },
+  {
+    day: maldivesDay,
+    night: maldivesNight,
+    alt: 'Maldives paradise',
+    category: 'hero',
+  },
+  {
+    day: tokyoDay,
+    night: tokyoNight,
+    alt: 'Tokyo Japan',
+    category: 'destination',
+  },
+  {
+    day: cruiseDay,
+    night: cruiseNight,
+    alt: 'Luxury cruise',
+    category: 'activity',
+  },
+  {
+    day: amalfiDay,
+    night: amalfiNight,
+    alt: 'Amalfi Coast Italy',
+    category: 'hero',
+  },
+  {
+    day: machuPicchuDay,
+    night: machuPicchuNight,
+    alt: 'Machu Picchu Peru',
+    category: 'activity',
+  },
+  {
+    day: dubaiDay,
+    night: dubaiNight,
+    alt: 'Dubai UAE',
+    category: 'destination',
+  },
+  {
+    day: provenceDay,
+    night: provenceNight,
+    alt: 'Provence France',
+    category: 'hero',
+  },
+  {
+    day: boraBoraDay,
+    night: boraBoraNight,
+    alt: 'Bora Bora Polynesia',
+    category: 'hotel',
+  },
+  {
+    day: cappadociaDay,
+    night: cappadociaNight,
+    alt: 'Cappadocia Turkey',
+    category: 'hero',
+  },
+  {
+    day: barrierReefDay,
+    night: barrierReefNight,
+    alt: 'Great Barrier Reef Australia',
+    category: 'activity',
+  },
+  {
+    day: costaRicaDay,
+    night: costaRicaNight,
+    alt: 'Costa Rica rainforest',
+    category: 'hotel',
+  },
+  {
+    day: norwegianFjordsDay,
+    night: norwegianFjordsNight,
+    alt: 'Norwegian fjords',
+    category: 'hero',
   },
 ];
 
