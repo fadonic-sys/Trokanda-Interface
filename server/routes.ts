@@ -2228,6 +2228,40 @@ export async function registerRoutes(
     }
   });
 
+  // Get all platform reviews (for Trustpilot-style display)
+  app.get("/api/platform-reviews", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const result = await storage.getAllPlatformReviews(limit, offset);
+
+      // Enrich reviews with reviewer and reviewee info
+      const enrichedReviews = await Promise.all(
+        result.reviews.map(async (review) => {
+          const reviewer = await storage.getUser(review.reviewerId);
+          const reviewee = await storage.getUser(review.revieweeId);
+          const transaction = await storage.getTransaction(review.transactionId);
+          const listing = transaction ? await storage.getListing(transaction.listingId) : null;
+          return {
+            ...review,
+            reviewer: reviewer ? { id: reviewer.id, name: reviewer.name, avatarUrl: reviewer.avatarUrl } : null,
+            reviewee: reviewee ? { id: reviewee.id, name: reviewee.name, avatarUrl: reviewee.avatarUrl } : null,
+            listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination, type: listing.type } : null,
+          };
+        })
+      );
+
+      res.json({
+        reviews: enrichedReviews,
+        total: result.total,
+        stats: result.stats,
+      });
+    } catch (error) {
+      console.error("Error fetching platform reviews:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   // Reply to a review
   app.post("/api/reviews/:id/reply", isAuthenticated, async (req: any, res) => {
     try {

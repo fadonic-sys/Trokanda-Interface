@@ -6,6 +6,7 @@ import { PrivacyModal } from "@/components/PrivacyModal";
 import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
 import { MentionsLegalesModal } from "@/components/MentionsLegalesModal";
 import { CGVModal } from "@/components/CGVModal";
+import { TrustpilotModal } from "@/components/TrustpilotModal";
 import logoImage from "@assets/trokanda-logo.png";
 
 export function Footer() {
@@ -89,6 +90,7 @@ export function Footer() {
             <MentionsLegalesModal />
             <PrivacyModal />
             <PaymentsSecurityModal />
+            <TrustpilotModal />
           </nav>
         </div>
       </div>

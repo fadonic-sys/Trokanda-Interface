@@ -109,6 +109,7 @@ export interface IStorage {
   getReview(id: string): Promise<Review | undefined>;
   getReviewByTransaction(transactionId: string, reviewerId: string): Promise<Review | undefined>;
   getUserReviews(userId: string, limit?: number, offset?: number): Promise<{ reviews: Review[]; total: number; stats: any }>;
+  getAllPlatformReviews(limit?: number, offset?: number): Promise<{ reviews: Review[]; total: number; stats: any }>;
   createReview(review: InsertReview): Promise<Review>;
   replyToReview(id: string, reply: string): Promise<Review | undefined>;
   canUserReview(transactionId: string, userId: string): Promise<{ canReview: boolean; reason?: string }>;
@@ -829,6 +830,34 @@ export class DatabaseStorage implements IStorage {
 
     return {
       reviews: userReviews,
+      total: allReviews.length,
+      stats: {
+        averageRating: parseFloat(avgRating.toFixed(2)),
+        totalReviews: allReviews.length,
+        ratingBreakdown: ratingCounts,
+      },
+    };
+  }
+
+  async getAllPlatformReviews(limit = 50, offset = 0): Promise<{ reviews: Review[]; total: number; stats: any }> {
+    const allReviews = await db.select().from(reviews)
+      .orderBy(desc(reviews.createdAt));
+    
+    const paginatedReviews = allReviews.slice(offset, offset + limit);
+    
+    // Calculate stats
+    const ratings = allReviews.map(r => parseInt(r.rating) || 0);
+    const avgRating = ratings.length > 0 
+      ? ratings.reduce((a, b) => a + b, 0) / ratings.length 
+      : 0;
+    
+    const ratingCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    ratings.forEach(r => {
+      if (r >= 1 && r <= 5) ratingCounts[r as keyof typeof ratingCounts]++;
+    });
+
+    return {
+      reviews: paginatedReviews,
       total: allReviews.length,
       stats: {
         averageRating: parseFloat(avgRating.toFixed(2)),

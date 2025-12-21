@@ -40,6 +40,9 @@ export default function ReviewForm({ transactionId, onSuccess }: ReviewFormProps
       });
       queryClient.invalidateQueries({ queryKey: ["/api/transactions", transactionId] });
       queryClient.invalidateQueries({ queryKey: ["/api/transactions", transactionId, "can-review"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/platform-reviews"] });
       onSuccess?.();
     },
     onError: (error: Error) => {

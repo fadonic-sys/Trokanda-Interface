@@ -74,6 +74,8 @@ export function RatingPopup({
     onSuccess: () => {
       setSubmitted(true);
       queryClient.invalidateQueries({ queryKey: ["/api/reviews"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/platform-reviews"] });
       setTimeout(() => {
         onOpenChange(false);
         onComplete?.();
