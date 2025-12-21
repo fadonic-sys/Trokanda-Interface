@@ -344,7 +344,11 @@ export function HeroSection() {
                   />
                 </div>
               </PopoverTrigger>
-              <PopoverContent className="w-[300px] p-0" align="start">
+              <PopoverContent 
+                className="w-[300px] p-0" 
+                align="start"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+              >
                 <Command>
                   <CommandList>
                     <CommandEmpty>Aucune destination trouvée</CommandEmpty>
