@@ -5,6 +5,7 @@ import { createServer } from "http";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
+import { startAutoArchiveService } from './autoArchiveService';
 
 const app = express();
 const httpServer = createServer(app);
@@ -165,6 +166,8 @@ async function initStripe() {
     },
     () => {
       log(`serving on port ${port}`);
+      
+      startAutoArchiveService(60);
     },
   );
 })();

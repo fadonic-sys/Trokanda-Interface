@@ -1,0 +1,21 @@
+Il faudrait une logique pour que à chaque fois les dates d’une annonce est dépassée qu’elle soit automatiquement archivée comme on avait défini, puisque cela suppose que l’annonce n’a pas trouvé preneur. Ensuite, crée une une logique d’envoie de message automatique dès que l’annonce d’un utilisateur est archivé du style : Bonjour [Prénom],
+Nous vous informons que votre annonce "[Titre de l’annonce]" a atteint sa date d’expiration et a été automatiquement archivée dans notre système.
+Vos annonces archivées restent accessibles dans votre espace personnel pour consultation.
+C’est également une excellente occasion de poster de nouvelles annonces pour continuer à partager vos opportunités avec votre entourage et la communauté Trokanda.
+Nous vous remercions pour votre confiance et restons à votre disposition pour toute question ou assistance.
+À très bientôt sur Trokanda !
+L’équipe Trokanda. En utilisant un des objets suivants : “Cette belle opportunité a tiré sa révérence… mais d’autres arrivent !”
+“Zut… personne n’a profité de votre annonce cette fois-ci !”
+“La star du jour s’est retirée… prêtes pour la prochaine scène ?”
+“Votre annonce a fait son tour… il est temps de briller avec la suivante !”
+“Elle a été rapide, cette annonce… mais ne vous inquiétez pas, d’autres arrivent !”
+“Pas de clics cette fois-ci… mais le show continue !”
+“Votre annonce a pris sa pause… de nouvelles aventures vous attendent !”
+“Elle est partie, mais l’opportunité frappe toujours à la porte !”
+“Personne n’a cliqué… mais rien n’empêche de retenter l’expérience !”
+“Le rideau est tombé sur cette annonce… à vous de jouer pour la prochaine !”
+“Cette annonce a fermé ses portes… prêtes pour la suivante ?”
+“Un petit moment sans succès… mais de grandes chances arrivent bientôt !”
+“Le temps de votre annonce est écoulé… mais vos nouvelles idées n’attendent que vous !”
+“Pas de fans cette fois… mais le prochain show sera à vous !”
+“Votre annonce s’est reposée… il est temps de remettre le couvert !”. Tu feras en sorte qu’un même utilisateur ne reçoive pas le même intitulé d’objet à chaque fois 

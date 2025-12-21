@@ -464,7 +464,8 @@ export const notificationTypes = [
   "document_rejected",
   "new_review",
   "transaction_update",
-  "dispute_update"
+  "dispute_update",
+  "listing_archived"
 ] as const;
 export type NotificationType = (typeof notificationTypes)[number];
 
