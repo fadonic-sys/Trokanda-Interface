@@ -49,6 +49,23 @@ import costaRicaNight from '@assets/generated_images/costa_rica_treehouse_night.
 import norwegianFjordsDay from '@assets/generated_images/norwegian_fjords_day.png';
 import norwegianFjordsNight from '@assets/generated_images/norwegian_fjords_aurora_night.png';
 
+import scubaDivingDay from '@assets/generated_images/scuba_diving_tropical_day.png';
+import scubaDivingNight from '@assets/generated_images/night_diving_bioluminescent.png';
+import skiingDay from '@assets/generated_images/alpine_skiing_sunny_day.png';
+import skiingNight from '@assets/generated_images/night_skiing_illuminated.png';
+import golfDay from '@assets/generated_images/golf_course_ocean_view.png';
+import golfNight from '@assets/generated_images/rooftop_dinner_city_night.png';
+import wineTastingDay from '@assets/generated_images/wine_tasting_vineyard_day.png';
+import wineTastingNight from '@assets/generated_images/wine_cellar_candlelit_night.png';
+import helicopterDay from '@assets/generated_images/helicopter_grand_canyon_day.png';
+import helicopterNight from '@assets/generated_images/helicopter_vegas_night.png';
+import surfingDay from '@assets/generated_images/surfing_tropical_beach_day.png';
+import surfingNight from '@assets/generated_images/beach_bonfire_tropical_night.png';
+import kayakingDay from '@assets/generated_images/kayaking_fjord_sunny_day.png';
+import kayakingNight from '@assets/generated_images/kayaking_bioluminescent_night.png';
+import horsebackDay from '@assets/generated_images/horseback_patagonia_day.png';
+import horsebackNight from '@assets/generated_images/stargazing_desert_camp_night.png';
+
 export interface ThemeImagePair {
   day: string;
   night: string;
@@ -200,6 +217,54 @@ export const themeImages: ThemeImagePair[] = [
     night: norwegianFjordsNight,
     alt: 'Norwegian fjords',
     category: 'hero',
+  },
+  {
+    day: scubaDivingDay,
+    night: scubaDivingNight,
+    alt: 'Scuba diving adventure',
+    category: 'activity',
+  },
+  {
+    day: skiingDay,
+    night: skiingNight,
+    alt: 'Alpine skiing',
+    category: 'activity',
+  },
+  {
+    day: golfDay,
+    night: golfNight,
+    alt: 'Luxury golf',
+    category: 'activity',
+  },
+  {
+    day: wineTastingDay,
+    night: wineTastingNight,
+    alt: 'Wine tasting experience',
+    category: 'activity',
+  },
+  {
+    day: helicopterDay,
+    night: helicopterNight,
+    alt: 'Helicopter tour',
+    category: 'activity',
+  },
+  {
+    day: surfingDay,
+    night: surfingNight,
+    alt: 'Surfing adventure',
+    category: 'activity',
+  },
+  {
+    day: kayakingDay,
+    night: kayakingNight,
+    alt: 'Kayaking experience',
+    category: 'activity',
+  },
+  {
+    day: horsebackDay,
+    night: horsebackNight,
+    alt: 'Horseback riding adventure',
+    category: 'activity',
   },
 ];
 
