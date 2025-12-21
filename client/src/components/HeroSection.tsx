@@ -1,18 +1,68 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Search, MapPin, Calendar, Plane, Building2, Compass, Shield, Zap, BadgePercent } from "lucide-react";
+import { Search, MapPin, Calendar as CalendarIcon, Plane, Building2, Compass, Shield, Zap, BadgePercent, X } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import { themeImages } from "@/lib/themeImages";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
+
+const popularDestinations = [
+  "Paris, France",
+  "Londres, Royaume-Uni",
+  "New York, États-Unis",
+  "Barcelone, Espagne",
+  "Rome, Italie",
+  "Amsterdam, Pays-Bas",
+  "Berlin, Allemagne",
+  "Tokyo, Japon",
+  "Dubaï, Émirats arabes unis",
+  "Marrakech, Maroc",
+  "Lisbonne, Portugal",
+  "Athènes, Grèce",
+  "Bénin",
+  "Sénégal",
+  "Côte d'Ivoire",
+  "Tunisie",
+  "Égypte",
+  "Thaïlande",
+  "Bali, Indonésie",
+  "Miami, États-Unis",
+];
 
 export function HeroSection() {
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [destinationOpen, setDestinationOpen] = useState(false);
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const { theme } = useTheme();
   const isDark = theme === "dark";
+
+  const { data: listings } = useQuery<any[]>({
+    queryKey: ["/api/listings"],
+  });
+
+  const allDestinations = useMemo(() => {
+    const listingDestinations = listings?.map((l) => l.destination) || [];
+    const combined = Array.from(new Set([...popularDestinations, ...listingDestinations]));
+    return combined.sort((a, b) => a.localeCompare(b, "fr"));
+  }, [listings]);
+
+  const filteredDestinations = useMemo(() => {
+    if (!searchQuery.trim()) return allDestinations.slice(0, 10);
+    const query = searchQuery.toLowerCase();
+    return allDestinations
+      .filter((dest) => dest.toLowerCase().includes(query))
+      .slice(0, 10);
+  }, [searchQuery, allDestinations]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -31,12 +81,25 @@ export function HeroSection() {
     { id: "activity", label: "Activités", icon: Compass },
   ];
 
+  const formattedDateRange = useMemo(() => {
+    if (!dateRange?.from) return "";
+    if (!dateRange.to) return format(dateRange.from, "d MMM yyyy", { locale: fr });
+    return `${format(dateRange.from, "d MMM", { locale: fr })} - ${format(dateRange.to, "d MMM yyyy", { locale: fr })}`;
+  }, [dateRange]);
+
   const handleSearch = () => {
     const params = new URLSearchParams();
     if (searchQuery) params.set("destination", searchQuery);
     if (selectedType) params.set("type", selectedType);
+    if (dateRange?.from) params.set("dateFrom", format(dateRange.from, "yyyy-MM-dd"));
+    if (dateRange?.to) params.set("dateTo", format(dateRange.to, "yyyy-MM-dd"));
     const queryString = params.toString();
     navigate(`/search${queryString ? `?${queryString}` : ""}`);
+  };
+
+  const handleSelectDestination = (destination: string) => {
+    setSearchQuery(destination);
+    setDestinationOpen(false);
   };
 
   return (
@@ -100,26 +163,93 @@ export function HeroSection() {
           </div>
 
           <div className="glass flex flex-col gap-2 sm:gap-3 rounded-lg sm:rounded-xl p-3 sm:p-4 shadow-2xl sm:flex-row">
-            <div className="relative flex-1">
-              <MapPin className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Où voulez-vous aller ?"
-                className="input-premium h-10 sm:h-12 pl-9 sm:pl-10 text-sm"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                data-testid="input-destination"
-              />
-            </div>
-            <div className="relative flex-1">
-              <Calendar className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Dates de voyage"
-                className="input-premium h-10 sm:h-12 pl-9 sm:pl-10 text-sm"
-                data-testid="input-dates"
-              />
-            </div>
+            <Popover open={destinationOpen} onOpenChange={setDestinationOpen}>
+              <PopoverTrigger asChild>
+                <div className="relative flex-1 cursor-pointer">
+                  <MapPin className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground z-10" />
+                  <input
+                    type="text"
+                    placeholder="Où voulez-vous aller ?"
+                    className="w-full h-10 sm:h-12 pl-9 sm:pl-10 pr-3 text-sm rounded-md border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (!destinationOpen) setDestinationOpen(true);
+                    }}
+                    onFocus={() => setDestinationOpen(true)}
+                    data-testid="input-destination"
+                  />
+                </div>
+              </PopoverTrigger>
+              <PopoverContent className="w-[300px] p-0" align="start">
+                <Command>
+                  <CommandList>
+                    <CommandEmpty>Aucune destination trouvée</CommandEmpty>
+                    <CommandGroup heading="Destinations populaires">
+                      {filteredDestinations.map((destination) => (
+                        <CommandItem
+                          key={destination}
+                          value={destination}
+                          onSelect={() => handleSelectDestination(destination)}
+                          className="cursor-pointer"
+                          data-testid={`destination-option-${destination.replace(/[^a-zA-Z0-9]/g, "-")}`}
+                        >
+                          <MapPin className="mr-2 h-4 w-4 text-muted-foreground" />
+                          {destination}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="relative flex-1 h-10 sm:h-12 pl-9 sm:pl-10 pr-8 text-sm rounded-md border border-input bg-background text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
+                  data-testid="input-dates"
+                >
+                  <CalendarIcon className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground" />
+                  <span className={formattedDateRange ? "text-foreground" : "text-muted-foreground"}>
+                    {formattedDateRange || "Dates de voyage"}
+                  </span>
+                  {dateRange?.from && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDateRange(undefined);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-muted rounded"
+                      data-testid="button-clear-dates"
+                    >
+                      <X className="h-4 w-4 text-muted-foreground" />
+                    </button>
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  initialFocus
+                  mode="range"
+                  defaultMonth={dateRange?.from}
+                  selected={dateRange}
+                  onSelect={(range) => {
+                    setDateRange(range);
+                    if (range?.from && range?.to) {
+                      setCalendarOpen(false);
+                    }
+                  }}
+                  numberOfMonths={2}
+                  locale={fr}
+                  disabled={(date) => date < new Date()}
+                  data-testid="calendar-date-range"
+                />
+              </PopoverContent>
+            </Popover>
+
             <Button
               className="h-10 sm:h-12 gap-2 px-6 sm:px-8"
               onClick={handleSearch}
