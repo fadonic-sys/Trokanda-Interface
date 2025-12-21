@@ -48,7 +48,6 @@ const trustFeatures = [
 
 function MobileTrust() {
   const priorityFeatures = trustFeatures.filter(f => f.priority);
-  const otherFeatures = trustFeatures.filter(f => !f.priority);
   
   return (
     <div className="lg:hidden">
@@ -65,18 +64,6 @@ function MobileTrust() {
               <p className="text-xs font-medium text-card-foreground truncate">{feature.title}</p>
               <p className="text-[10px] text-muted-foreground">{feature.shortDesc}</p>
             </div>
-          </div>
-        ))}
-      </div>
-      
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {otherFeatures.map((feature, index) => (
-          <div 
-            key={index}
-            className="flex flex-col items-center gap-1.5 rounded-md bg-muted/50 p-2.5 text-center"
-          >
-            <feature.icon className="h-4 w-4 text-muted-foreground" />
-            <p className="text-[10px] font-medium text-muted-foreground leading-tight">{feature.shortDesc}</p>
           </div>
         ))}
       </div>
