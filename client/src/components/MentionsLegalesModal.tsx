@@ -48,7 +48,7 @@ export function MentionsLegalesModal({ trigger, variant = "link" }: MentionsLega
                 Mentions Légales
               </DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">
-                Informations légales de la plateforme TROKANDA
+                Version pré-juridique - plateforme en phase de lancement
               </p>
             </div>
           </div>
@@ -58,109 +58,126 @@ export function MentionsLegalesModal({ trigger, variant = "link" }: MentionsLega
           <div className="space-y-6 text-sm text-foreground">
             <section>
               <h3 className="font-semibold text-base mb-2 text-foreground">1. Éditeur du site</h3>
-              <div className="text-muted-foreground leading-relaxed space-y-1">
-                <p><strong>Raison sociale :</strong> [Nom de la société]</p>
-                <p><strong>Forme juridique :</strong> [SAS, SARL, etc.]</p>
-                <p><strong>Capital social :</strong> [Montant] euros</p>
-                <p><strong>Siège social :</strong> [Adresse complète]</p>
-                <p><strong>RCS :</strong> [Ville] B [Numéro]</p>
-                <p><strong>SIRET :</strong> [Numéro SIRET]</p>
-                <p><strong>TVA intracommunautaire :</strong> FR [Numéro]</p>
-                <p><strong>Directeur de la publication :</strong> [Nom du dirigeant]</p>
-              </div>
-            </section>
-
-            <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">2. Contact</h3>
-              <div className="text-muted-foreground leading-relaxed space-y-1">
-                <p><strong>Email :</strong> contact@trokanda.com</p>
-                <p><strong>Téléphone :</strong> [Numéro de téléphone]</p>
-                <p><strong>Adresse postale :</strong> [Adresse]</p>
-              </div>
-            </section>
-
-            <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">3. Hébergement</h3>
-              <div className="text-muted-foreground leading-relaxed space-y-1">
-                <p><strong>Hébergeur :</strong> [Nom de l'hébergeur]</p>
-                <p><strong>Adresse :</strong> [Adresse de l'hébergeur]</p>
-                <p><strong>Téléphone :</strong> [Numéro]</p>
-              </div>
-            </section>
-
-            <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">4. Activité commerciale</h3>
-              <p className="text-muted-foreground leading-relaxed">
-                TROKANDA est une plateforme de marketplace permettant la revente de réservations de voyage 
-                (vols, hôtels, activités) entre particuliers. La plateforme agit en tant qu'intermédiaire 
-                et perçoit une commission sur chaque transaction réalisée.
+              <p className="text-muted-foreground leading-relaxed mb-3">
+                Le site Trakanda est édité par une structure en cours de constitution.
               </p>
-              <div className="text-muted-foreground leading-relaxed space-y-1 mt-2">
-                <p><strong>Code APE/NAF :</strong> [Code]</p>
-                <p><strong>Activité principale :</strong> Intermédiaire du commerce en ligne</p>
+              <div className="text-muted-foreground leading-relaxed space-y-1">
+                <p><strong>Dénomination commerciale :</strong> Trakanda</p>
+                <p><strong>Statut :</strong> Projet de plateforme numérique - société en cours de création</p>
+                <p><strong>Forme juridique envisagée :</strong> Société par Actions Simplifiée (SAS)</p>
+                <p><strong>Siège social envisagé :</strong> Paris, France</p>
+                <p><strong>Capital social envisagé :</strong> 50 000 euros</p>
+                <p><strong>Immatriculation :</strong> en cours auprès du Registre du Commerce et des Sociétés</p>
               </div>
             </section>
 
             <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">5. Commission et frais</h3>
-              <p className="text-muted-foreground leading-relaxed">
-                TROKANDA applique les frais suivants sur chaque transaction :
+              <h3 className="font-semibold text-base mb-2 text-foreground">2. Direction de la publication</h3>
+              <div className="text-muted-foreground leading-relaxed space-y-1">
+                <p><strong>Directeur de la publication :</strong> Adonice</p>
+                <p className="mt-2">
+                  Le directeur de la publication est responsable du contenu éditorial du site, 
+                  dans les limites prévues par la législation en vigueur.
+                </p>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="font-semibold text-base mb-2 text-foreground">3. Objet du site</h3>
+              <p className="text-muted-foreground leading-relaxed mb-2">
+                La plateforme Trakanda a pour objet :
               </p>
-              <ul className="list-disc list-inside text-muted-foreground mt-2 space-y-1">
-                <li>Commission plateforme : 20% du montant de la transaction</li>
-                <li>Frais acheteur : 5% du montant de la transaction</li>
-                <li>Frais vendeur : 5% du montant de la transaction</li>
+              <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+                <li>la mise en relation de particuliers, professionnels et entreprises</li>
+                <li>la publication d'annonces liées à l'échange, au troc, à l'hébergement, aux services ou à des expériences</li>
+                <li>la facilitation d'accords entre utilisateurs, avec ou sans contrepartie financière</li>
               </ul>
-            </section>
-
-            <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">6. Propriété intellectuelle</h3>
-              <p className="text-muted-foreground leading-relaxed">
-                L'ensemble du contenu du site TROKANDA (textes, images, logos, marques, graphismes, 
-                logiciels) est protégé par le droit de la propriété intellectuelle. Toute reproduction, 
-                représentation, modification ou exploitation non autorisée de tout ou partie du site 
-                est interdite et peut donner lieu à des poursuites.
+              <p className="text-muted-foreground leading-relaxed mt-3">
+                Trakanda agit en qualité d'intermédiaire technique, et n'est pas partie aux contrats 
+                conclus entre les utilisateurs.
               </p>
             </section>
 
             <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">7. Responsabilité</h3>
+              <h3 className="font-semibold text-base mb-2 text-foreground">4. Accès au service</h3>
               <p className="text-muted-foreground leading-relaxed">
-                TROKANDA s'efforce d'assurer au mieux l'exactitude et la mise à jour des informations 
-                diffusées sur ce site. Toutefois, TROKANDA ne peut garantir l'exactitude, la précision 
-                ou l'exhaustivité des informations mises à disposition sur ce site. En conséquence, 
-                TROKANDA décline toute responsabilité pour toute imprécision, inexactitude ou omission 
-                portant sur des informations disponibles sur ce site.
+                L'accès à certaines fonctionnalités du site nécessite la création d'un compte utilisateur.
+              </p>
+              <p className="text-muted-foreground leading-relaxed mt-2">
+                L'utilisateur s'engage à fournir des informations exactes et à jour.
+              </p>
+              <p className="text-muted-foreground leading-relaxed mt-2">
+                Trakanda se réserve le droit de suspendre ou supprimer tout compte en cas de non-respect 
+                des conditions d'utilisation ou de comportement contraire à l'esprit de la plateforme.
               </p>
             </section>
 
             <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">8. Médiation</h3>
-              <p className="text-muted-foreground leading-relaxed">
-                Conformément aux dispositions du Code de la consommation concernant le règlement amiable 
-                des litiges, le consommateur a le droit de recourir gratuitement au service de médiation 
-                proposé par TROKANDA. En cas de litige, vous pouvez contacter :
+              <h3 className="font-semibold text-base mb-2 text-foreground">5. Responsabilité</h3>
+              <p className="text-muted-foreground leading-relaxed mb-2">
+                Trakanda ne saurait être tenue responsable :
               </p>
-              <div className="text-muted-foreground leading-relaxed space-y-1 mt-2">
-                <p><strong>Médiateur :</strong> [Nom du médiateur ou organisme]</p>
-                <p><strong>Site web :</strong> [URL du médiateur]</p>
-              </div>
+              <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+                <li>des contenus publiés par les utilisateurs</li>
+                <li>de l'exactitude des annonces</li>
+                <li>de la bonne exécution des échanges ou accords conclus entre utilisateurs</li>
+              </ul>
+              <p className="text-muted-foreground leading-relaxed mt-3">
+                Chaque utilisateur demeure seul responsable de ses engagements, déclarations et 
+                obligations légales, fiscales ou sociales.
+              </p>
+            </section>
+
+            <section>
+              <h3 className="font-semibold text-base mb-2 text-foreground">6. Données personnelles</h3>
+              <p className="text-muted-foreground leading-relaxed mb-2">
+                Les données personnelles collectées sur la plateforme sont utilisées exclusivement pour :
+              </p>
+              <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+                <li>le fonctionnement du service</li>
+                <li>la gestion des comptes utilisateurs</li>
+                <li>la communication liée à l'utilisation de la plateforme</li>
+              </ul>
+              <p className="text-muted-foreground leading-relaxed mt-3">
+                Elles ne sont ni vendues ni cédées à des tiers.
+              </p>
+              <p className="text-muted-foreground leading-relaxed mt-2">
+                Conformément à la réglementation applicable, l'utilisateur dispose d'un droit d'accès, 
+                de rectification et de suppression de ses données, en adressant une demande via la page de contact.
+              </p>
+            </section>
+
+            <section>
+              <h3 className="font-semibold text-base mb-2 text-foreground">7. Cookies</h3>
+              <p className="text-muted-foreground leading-relaxed">
+                Le site Trakanda peut utiliser des cookies ou technologies similaires à des fins de fonctionnement, 
+                de mesure d'audience et d'amélioration de l'expérience utilisateur.
+              </p>
+              <p className="text-muted-foreground leading-relaxed mt-2">
+                L'utilisateur peut configurer son navigateur pour refuser les cookies.
+              </p>
+            </section>
+
+            <section>
+              <h3 className="font-semibold text-base mb-2 text-foreground">8. Propriété intellectuelle</h3>
+              <p className="text-muted-foreground leading-relaxed">
+                L'ensemble des éléments présents sur le site Trakanda (structure, textes, logos, interfaces, 
+                fonctionnalités) est protégé par le droit de la propriété intellectuelle.
+              </p>
+              <p className="text-muted-foreground leading-relaxed mt-2">
+                Toute reproduction, représentation ou exploitation, totale ou partielle, sans autorisation 
+                préalable, est strictement interdite.
+              </p>
             </section>
 
             <section>
               <h3 className="font-semibold text-base mb-2 text-foreground">9. Droit applicable</h3>
               <p className="text-muted-foreground leading-relaxed">
-                Les présentes mentions légales sont régies par le droit français. En cas de litige 
-                et à défaut d'accord amiable, le litige sera porté devant les tribunaux français 
-                conformément aux règles de compétence en vigueur.
+                Les présentes mentions légales sont régies par le droit français.
               </p>
-            </section>
-
-            <section>
-              <h3 className="font-semibold text-base mb-2 text-foreground">10. Mise à jour</h3>
-              <p className="text-muted-foreground leading-relaxed">
-                Les présentes mentions légales peuvent être modifiées à tout moment. Nous vous invitons 
-                à les consulter régulièrement. Dernière mise à jour : {new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' })}.
+              <p className="text-muted-foreground leading-relaxed mt-2">
+                En cas de litige, et à défaut de résolution amiable, les juridictions françaises 
+                seront seules compétentes.
               </p>
             </section>
           </div>
