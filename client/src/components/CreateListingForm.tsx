@@ -19,8 +19,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { 
   Plane, Building2, Compass, Upload, FileText, 
-  ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X, CalendarIcon, MapPin, Users, Clock
+  ArrowRight, ArrowLeft, Check, Sparkles, Info, AlertCircle, Loader2, ImagePlus, X, CalendarIcon, MapPin, Users, Clock, ChevronsUpDown
 } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { LocationAutocomplete } from "@/components/LocationAutocomplete";
 import { RatingPopup } from "@/components/RatingPopup";
 
@@ -54,6 +55,12 @@ interface ActivityDetails {
   participants: string;
 }
 
+interface ImageFile {
+  file: File;
+  preview: string;
+  id: string;
+}
+
 interface FormData {
   type: ListingType;
   title: string;
@@ -65,6 +72,7 @@ interface FormData {
   file: File | null;
   image: File | null;
   imagePreview: string | null;
+  images: ImageFile[];
   flightDetails: FlightDetails;
   hotelDetails: HotelDetails;
   activityDetails: ActivityDetails;
@@ -101,6 +109,40 @@ const flightClasses = [
   { value: "first", label: "Première Classe" },
 ];
 
+const airlines = [
+  "Air France", "Air Canada", "Air China", "Air India", "Air New Zealand",
+  "Alaska Airlines", "Alitalia", "All Nippon Airways (ANA)", "American Airlines",
+  "Asiana Airlines", "Austrian Airlines", "Avianca", "British Airways",
+  "Brussels Airlines", "Cathay Pacific", "China Airlines", "China Eastern",
+  "China Southern", "Copa Airlines", "Delta Air Lines", "EgyptAir",
+  "El Al Israel Airlines", "Emirates", "Ethiopian Airlines", "Etihad Airways",
+  "EVA Air", "Finnair", "Garuda Indonesia", "Gulf Air", "Hainan Airlines",
+  "Hawaiian Airlines", "Iberia", "Icelandair", "IndiGo", "Japan Airlines (JAL)",
+  "JetBlue Airways", "Kenya Airways", "KLM Royal Dutch Airlines", "Korean Air",
+  "LATAM Airlines", "LOT Polish Airlines", "Lufthansa", "Malaysia Airlines",
+  "Middle East Airlines", "Norwegian Air", "Oman Air", "Pakistan International Airlines",
+  "Philippine Airlines", "Qantas", "Qatar Airways", "Royal Air Maroc",
+  "Royal Brunei Airlines", "Royal Jordanian", "Ryanair", "SAS Scandinavian Airlines",
+  "Saudia", "Singapore Airlines", "South African Airways", "Southwest Airlines",
+  "SpiceJet", "Spirit Airlines", "Sri Lankan Airlines", "Swiss International Air Lines",
+  "TAP Air Portugal", "Thai Airways", "Transavia", "TUI Airways", "Turkish Airlines",
+  "Ukraine International Airlines", "United Airlines", "Vietnam Airlines",
+  "Virgin Atlantic", "Vueling", "WestJet", "Wizz Air", "Xiamen Airlines"
+];
+
+const activityDurations = [
+  { value: "half-day", label: "Demi-journée" },
+  { value: "full-day", label: "Journée complète" },
+  { value: "1h", label: "1 heure" },
+  { value: "2h", label: "2 heures" },
+  { value: "3h", label: "3 heures" },
+  { value: "4h", label: "4 heures" },
+  { value: "5h", label: "5 heures" },
+  { value: "6h", label: "6 heures" },
+  { value: "8h", label: "8 heures" },
+  { value: "other", label: "Autre" },
+];
+
 const roomTypes = [
   { value: "single", label: "Chambre Simple" },
   { value: "double", label: "Chambre Double" },
@@ -116,6 +158,9 @@ export function CreateListingForm() {
   const [step, setStep] = useState(1);
   const [showRatingPopup, setShowRatingPopup] = useState(false);
   const [createdListingId, setCreatedListingId] = useState<string | null>(null);
+  const [airlineOpen, setAirlineOpen] = useState(false);
+  const [airlineSearch, setAirlineSearch] = useState("");
+  const [customDuration, setCustomDuration] = useState("");
   const [formData, setFormData] = useState<FormData>({
     type: null,
     title: "",
@@ -127,6 +172,7 @@ export function CreateListingForm() {
     file: null,
     image: null,
     imagePreview: null,
+    images: [],
     flightDetails: {
       departureCity: "",
       arrivalCity: "",
@@ -218,25 +264,30 @@ export function CreateListingForm() {
         throw new Error("Un justificatif de réservation est obligatoire");
       }
       
-      let imageUrl: string | undefined;
-      
-      if (data.image) {
-        const imageFormData = new window.FormData();
-        imageFormData.append("image", data.image);
-        
-        const uploadResponse = await fetch("/api/upload/image", {
-          method: "POST",
-          body: imageFormData,
-          credentials: "include",
-        });
-        
-        if (!uploadResponse.ok) {
-          throw new Error("Échec de l'upload de l'image");
-        }
-        
-        const uploadResult = await uploadResponse.json();
-        imageUrl = uploadResult.imageUrl;
+      // Require at least one image
+      if (data.images.length === 0) {
+        throw new Error("Au moins une photo est obligatoire");
       }
+      
+      // Upload the first image as the main image
+      let imageUrl: string | undefined;
+      const firstImage = data.images[0];
+      
+      const imageFormData = new window.FormData();
+      imageFormData.append("image", firstImage.file);
+      
+      const uploadResponse = await fetch("/api/upload/image", {
+        method: "POST",
+        body: imageFormData,
+        credentials: "include",
+      });
+      
+      if (!uploadResponse.ok) {
+        throw new Error("Échec de l'upload de l'image");
+      }
+      
+      const uploadResult = await uploadResponse.json();
+      imageUrl = uploadResult.imageUrl;
       
       const response = await apiRequest("POST", "/api/listings", {
         type: data.type,
@@ -312,20 +363,20 @@ export function CreateListingForm() {
       case 1:
         return formData.type !== null;
       case 2:
-        // Require document file and image for all listing types
+        // Require document file and at least one image for all listing types
         const hasFile = !!formData.file;
-        const hasImage = !!formData.image;
+        const hasImages = formData.images.length > 0;
         if (formData.type === "flight") {
           const { departureCity, arrivalCity, departureDate } = formData.flightDetails;
-          return departureCity && arrivalCity && departureDate && hasFile && hasImage;
+          return departureCity && arrivalCity && departureDate && hasFile && hasImages;
         } else if (formData.type === "hotel") {
           const { hotelName, location, checkInDate, checkOutDate } = formData.hotelDetails;
-          return hotelName && location && checkInDate && checkOutDate && hasFile && hasImage;
+          return hotelName && location && checkInDate && checkOutDate && hasFile && hasImages;
         } else if (formData.type === "activity") {
           const { activityName, location, activityDate, activityTime } = formData.activityDetails;
-          return activityName && location && activityDate && activityTime && hasFile && hasImage;
+          return activityName && location && activityDate && activityTime && hasFile && hasImages;
         }
-        return formData.title && formData.destination && formData.date && hasFile && hasImage;
+        return formData.title && formData.destination && formData.date && hasFile && hasImages;
       case 3:
         return formData.originalPrice && formData.sellingPrice && 
                parseFloat(formData.sellingPrice) > 0;
@@ -475,15 +526,57 @@ export function CreateListingForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="airline">Compagnie aérienne</Label>
-          <Input
-            id="airline"
-            placeholder="Ex: Air France"
-            value={formData.flightDetails.airline}
-            onChange={(e) => updateFlightDetails({ airline: e.target.value })}
-            className="mt-2"
-            data-testid="input-airline"
-          />
+          <Label>Compagnie aérienne</Label>
+          <Popover open={airlineOpen} onOpenChange={setAirlineOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                role="combobox"
+                aria-expanded={airlineOpen}
+                className="mt-2 w-full justify-between font-normal"
+                data-testid="select-airline"
+              >
+                {formData.flightDetails.airline || "Sélectionner une compagnie"}
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[300px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+              <Command>
+                <CommandInput 
+                  placeholder="Rechercher une compagnie..." 
+                  value={airlineSearch}
+                  onValueChange={setAirlineSearch}
+                />
+                <CommandList>
+                  <CommandEmpty>Aucune compagnie trouvée</CommandEmpty>
+                  <CommandGroup>
+                    {airlines
+                      .filter(a => a.toLowerCase().includes(airlineSearch.toLowerCase()))
+                      .map((airline) => (
+                        <CommandItem
+                          key={airline}
+                          value={airline}
+                          onSelect={() => {
+                            updateFlightDetails({ airline });
+                            setAirlineOpen(false);
+                            setAirlineSearch("");
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              formData.flightDetails.airline === airline ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          {airline}
+                        </CommandItem>
+                      ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         </div>
         <div>
           <Label>Classe</Label>
@@ -741,15 +834,44 @@ export function CreateListingForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="duration">Durée</Label>
-          <Input
-            id="duration"
-            placeholder="Ex: 2 heures, Journée complète..."
-            value={formData.activityDetails.duration}
-            onChange={(e) => updateActivityDetails({ duration: e.target.value })}
-            className="mt-2"
-            data-testid="input-duration"
-          />
+          <Label>Durée</Label>
+          <Select 
+            value={activityDurations.some(d => d.value === formData.activityDetails.duration) ? formData.activityDetails.duration : (customDuration ? "other" : formData.activityDetails.duration)} 
+            onValueChange={(value) => {
+              if (value === "other") {
+                setCustomDuration("");
+                updateActivityDetails({ duration: "other" });
+              } else {
+                setCustomDuration("");
+                updateActivityDetails({ duration: value });
+              }
+            }}
+          >
+            <SelectTrigger className="mt-2" data-testid="select-duration">
+              <SelectValue placeholder="Sélectionner une durée" />
+            </SelectTrigger>
+            <SelectContent>
+              {activityDurations.map((d) => (
+                <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {(formData.activityDetails.duration === "other" || (customDuration && !activityDurations.some(d => d.value === formData.activityDetails.duration))) && (
+            <div className="mt-2">
+              <Input
+                placeholder="Ex: 2h30, 5 heures, etc."
+                value={customDuration || (formData.activityDetails.duration !== "other" ? formData.activityDetails.duration : "")}
+                onChange={(e) => {
+                  setCustomDuration(e.target.value);
+                  updateActivityDetails({ duration: e.target.value || "other" });
+                }}
+                data-testid="input-custom-duration"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Précisez la durée totale de l'activité
+              </p>
+            </div>
+          )}
         </div>
         <div>
           <Label htmlFor="participants">Nombre de participants</Label>
@@ -852,67 +974,94 @@ export function CreateListingForm() {
 
             <div>
               <Label className="flex items-center gap-2">
-                Photo de votre offre
+                Photos de votre offre
                 <Badge variant="destructive" className="text-xs">Obligatoire</Badge>
               </Label>
               <p className="mt-1 text-sm text-muted-foreground">
-                Ajoutez une photo pour rendre votre annonce plus attractive
+                Ajoutez jusqu'à 5 photos pour rendre votre annonce plus attractive (la première sera l'image principale)
               </p>
-              <div className="relative mt-2">
-                {formData.imagePreview ? (
-                  <div className="relative overflow-hidden rounded-lg">
-                    <img
-                      src={formData.imagePreview}
-                      alt="Aperçu"
-                      className="h-48 w-full object-cover"
-                    />
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="absolute right-2 top-2"
-                      onClick={() => {
-                        updateForm({ image: null, imagePreview: null });
-                      }}
-                      data-testid="button-remove-image"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="relative flex h-48 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors hover:border-primary/50">
-                    <div className="text-center">
-                      <ImagePlus className="mx-auto h-10 w-10 text-muted-foreground" />
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        Cliquez ou glissez une image
-                      </p>
-                      <p className="text-xs text-muted-foreground">JPG, PNG ou WebP (max 5MB)</p>
+              
+              {formData.images.length > 0 && (
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {formData.images.map((img, index) => (
+                    <div key={img.id} className="relative overflow-hidden rounded-lg aspect-[4/3]">
+                      <img
+                        src={img.preview}
+                        alt={`Photo ${index + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      {index === 0 && (
+                        <Badge className="absolute left-2 top-2 text-xs">Principale</Badge>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="secondary"
+                        className="absolute right-2 top-2 h-7 w-7"
+                        onClick={() => {
+                          updateForm({ 
+                            images: formData.images.filter(i => i.id !== img.id)
+                          });
+                        }}
+                        data-testid={`button-remove-image-${index}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
                     </div>
-                    <input
-                      type="file"
-                      className="absolute inset-0 cursor-pointer opacity-0"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const reader = new FileReader();
-                          reader.onload = (ev) => {
-                            updateForm({ 
-                              image: file, 
-                              imagePreview: ev.target?.result as string 
-                            });
-                          };
-                          reader.readAsDataURL(file);
-                        }
-                      }}
-                      data-testid="input-listing-image"
-                    />
+                  ))}
+                </div>
+              )}
+              
+              {formData.images.length < 5 && (
+                <div className="relative mt-3 flex h-32 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors hover:border-primary/50">
+                  <div className="text-center">
+                    <ImagePlus className="mx-auto h-8 w-8 text-muted-foreground" />
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {formData.images.length === 0 ? "Ajouter des photos" : "Ajouter une autre photo"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">JPG, PNG ou WebP (max 5MB)</p>
                   </div>
-                )}
-              </div>
-              {!formData.image && (
+                  <input
+                    type="file"
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      const remainingSlots = 5 - formData.images.length;
+                      const filesToAdd = files.slice(0, remainingSlots);
+                      
+                      filesToAdd.forEach(file => {
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                          const newImage: ImageFile = {
+                            file,
+                            preview: ev.target?.result as string,
+                            id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+                          };
+                          setFormData(prev => ({
+                            ...prev,
+                            images: [...prev.images, newImage]
+                          }));
+                        };
+                        reader.readAsDataURL(file);
+                      });
+                      e.target.value = "";
+                    }}
+                    data-testid="input-listing-images"
+                  />
+                </div>
+              )}
+              
+              {formData.images.length === 0 && (
                 <p className="mt-2 text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1">
                   <AlertCircle className="h-4 w-4" />
-                  Une photo est obligatoire pour publier votre annonce
+                  Au moins une photo est obligatoire pour publier votre annonce
+                </p>
+              )}
+              
+              {formData.images.length > 0 && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {formData.images.length}/5 photo{formData.images.length > 1 ? "s" : ""} ajoutée{formData.images.length > 1 ? "s" : ""}
                 </p>
               )}
             </div>

@@ -75,8 +75,8 @@ export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
         <Button
           size="icon"
           variant="ghost"
-          className={`absolute right-3 top-3 rounded-full bg-white/20 backdrop-blur-sm transition-colors min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 ${
-            isFavorite ? "text-red-500" : "text-white"
+          className={`absolute right-3 top-3 rounded-full bg-background/80 dark:bg-background/60 backdrop-blur-sm transition-colors min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 border border-border/50 ${
+            isFavorite ? "text-red-500" : "text-foreground"
           }`}
           onClick={(e) => {
             e.stopPropagation();
