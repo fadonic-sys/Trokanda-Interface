@@ -665,6 +665,7 @@ export async function registerRoutes(
   });
 
   // Create payment intent with Stripe Connect (for listings with verified sellers)
+  // Falls back to non-Connect payment if seller hasn't onboarded
   app.post("/api/checkout/create-connect-payment-intent", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -674,10 +675,34 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Listing ID is required" });
       }
 
-      const result = await stripeService.createConnectPaymentIntent(listingId, userId);
-      res.json(result);
+      // First, check if seller has Stripe Connect
+      const listing = await storage.getListing(listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      const seller = await storage.getUser(listing.sellerId);
+      
+      // Try Connect payment if seller has onboarded, otherwise use standard payment
+      if (seller?.stripeAccountId) {
+        try {
+          const accountStatus = await stripeService.checkAccountStatus(seller.stripeAccountId);
+          if (accountStatus.isComplete) {
+            // Seller is fully onboarded - use Connect
+            const result = await stripeService.createConnectPaymentIntent(listingId, userId);
+            return res.json({ ...result, useConnect: true });
+          }
+        } catch (connectError) {
+          console.log("Connect account check failed, falling back to standard payment");
+        }
+      }
+      
+      // Fallback: Use standard payment intent (platform holds funds)
+      console.log(`Seller ${listing.sellerId} not onboarded - using standard payment for listing ${listingId}`);
+      const result = await stripeService.createPaymentIntent(listingId, userId);
+      res.json({ ...result, useConnect: false });
     } catch (error: any) {
-      console.error("Error creating Connect payment intent:", error);
+      console.error("Error creating payment intent:", error);
       res.status(400).json({ message: error.message || "Failed to create payment" });
     }
   });
