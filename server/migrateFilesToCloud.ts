@@ -2,8 +2,8 @@ import { Storage, File } from "@google-cloud/storage";
 import fs from "fs";
 import path from "path";
 import { db } from "./db";
-import { listings } from "@shared/schema";
-import { eq, like, or, isNull } from "drizzle-orm";
+import { listings, listingDocuments } from "@shared/schema";
+import { eq, like, or, isNull, not } from "drizzle-orm";
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 const ACL_POLICY_METADATA_KEY = "custom:aclPolicy";
@@ -230,9 +230,79 @@ async function migrateLocalFilesToCloud() {
   await setAclForExistingCloudFiles();
 }
 
+async function migrateListingDocumentsToCloud() {
+  console.log("\nMigrating listing documents to cloud storage...");
+  
+  // Find all listing documents with local file paths
+  const localDocs = await db.select().from(listingDocuments).where(
+    not(like(listingDocuments.filePath, "/objects/%"))
+  );
+  
+  console.log(`Found ${localDocs.length} listing documents with local file paths`);
+  
+  let migratedCount = 0;
+  let errorCount = 0;
+  
+  for (const doc of localDocs) {
+    if (!doc.filePath || doc.filePath.startsWith("/objects/")) {
+      continue;
+    }
+    
+    // Check if file exists locally
+    const localPath = doc.filePath;
+    if (!fs.existsSync(localPath)) {
+      console.log(`  File not found locally: ${localPath}, skipping...`);
+      continue;
+    }
+    
+    try {
+      console.log(`Migrating document: ${doc.originalName}`);
+      
+      const fileBuffer = fs.readFileSync(localPath);
+      const contentType = doc.mimeType || "application/octet-stream";
+      
+      const uploadURL = await getPresignedUploadURL();
+      
+      const uploadResponse = await fetch(uploadURL, {
+        method: "PUT",
+        body: fileBuffer,
+        headers: { "Content-Type": contentType },
+      });
+      
+      if (!uploadResponse.ok) {
+        throw new Error(`Upload failed: ${uploadResponse.status}`);
+      }
+      
+      const objectPath = normalizeObjectPath(uploadURL);
+      // objectPath is already normalized to /objects/uploads/uuid
+      const cloudFilePath = objectPath;
+      
+      // Update database with cloud path
+      await db.update(listingDocuments)
+        .set({ 
+          filePath: cloudFilePath,
+          filename: path.basename(objectPath)
+        })
+        .where(eq(listingDocuments.id, doc.id));
+      
+      console.log(`  Migrated ${doc.originalName} -> ${cloudFilePath}`);
+      migratedCount++;
+      
+    } catch (error) {
+      console.error(`  Error migrating ${doc.originalName}:`, error);
+      errorCount++;
+    }
+  }
+  
+  console.log(`\nDocument migration complete:`);
+  console.log(`  Migrated: ${migratedCount}`);
+  console.log(`  Errors: ${errorCount}`);
+}
+
 async function main() {
   await migrateLocalFilesToCloud();
-  // Also run ACL update for already migrated files
+  await migrateListingDocumentsToCloud();
+  // Set ACL for all cloud files
   await setAclForExistingCloudFiles();
 }
 

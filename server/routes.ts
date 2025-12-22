@@ -778,7 +778,7 @@ export async function registerRoutes(
     }
   });
 
-  // Document upload for transaction
+  // Document upload for transaction - uses cloud storage
   app.post("/api/transactions/:id/upload-document", isAuthenticated, upload.single("document"), async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -796,7 +796,27 @@ export async function registerRoutes(
         return res.status(400).json({ message: "No file uploaded" });
       }
       
-      const documentUrl = `/api/transactions/${req.params.id}/document/${req.file.filename}`;
+      // Upload to cloud storage
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      
+      const response = await fetch(uploadURL, {
+        method: 'PUT',
+        body: req.file.buffer,
+        headers: {
+          'Content-Type': req.file.mimetype,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to upload document to cloud storage');
+      }
+      
+      // Set ACL policy - transaction documents are private
+      await objectStorageService.trySetObjectEntityAclPolicy(objectPath, { owner: userId, visibility: "private" });
+      
+      // Store the cloud path for download (objectPath already normalized to /objects/...)
+      const documentUrl = objectPath;
       const updated = await storage.updateTransactionDocument(req.params.id, documentUrl);
       
       // Get listing details for notification
@@ -818,7 +838,7 @@ export async function registerRoutes(
     }
   });
 
-  // Download transaction document
+  // Download transaction document - supports cloud storage and legacy local
   app.get("/api/transactions/:id/document/:filename", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -832,6 +852,19 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Not authorized" });
       }
       
+      // Check if transaction has a transferDocumentUrl in cloud storage format
+      if (transaction.transferDocumentUrl?.startsWith("/objects/")) {
+        try {
+          const objectFile = await objectStorageService.getObjectEntityFile(transaction.transferDocumentUrl);
+          await objectStorageService.downloadObject(objectFile, res);
+          return;
+        } catch (cloudError) {
+          console.error("Error reading from cloud storage:", cloudError);
+          return res.status(404).json({ message: "Document not found in cloud storage" });
+        }
+      }
+      
+      // Legacy local file fallback
       const filePath = path.join(uploadDir, req.params.filename);
       
       if (!fs.existsSync(filePath)) {
@@ -1623,22 +1656,36 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Accès non autorisé" });
       }
 
-      // Security: prevent path traversal
-      const safePath = path.resolve(document.filePath);
-      if (!safePath.startsWith(path.resolve(uploadDir))) {
-        return res.status(403).json({ message: "Accès non autorisé" });
-      }
+      // Check if document is stored in cloud storage or locally
+      if (document.filePath.startsWith("/objects/")) {
+        // Cloud storage - use object storage service to get the file
+        try {
+          const objectFile = await objectStorageService.getObjectEntityFile(document.filePath);
+          res.setHeader("Content-Disposition", `attachment; filename="${document.originalName}"`);
+          await objectStorageService.downloadObject(objectFile, res);
+          return;
+        } catch (cloudError) {
+          console.error("Error reading from cloud storage:", cloudError);
+          return res.status(404).json({ message: "Document non trouvé dans le stockage cloud" });
+        }
+      } else {
+        // Legacy local storage - security: prevent path traversal
+        const safePath = path.resolve(document.filePath);
+        if (!safePath.startsWith(path.resolve(uploadDir))) {
+          return res.status(403).json({ message: "Accès non autorisé" });
+        }
 
-      res.setHeader("Content-Disposition", `attachment; filename="${document.originalName}"`);
-      res.setHeader("Content-Type", document.mimeType || "application/octet-stream");
-      res.sendFile(safePath);
+        res.setHeader("Content-Disposition", `attachment; filename="${document.originalName}"`);
+        res.setHeader("Content-Type", document.mimeType || "application/octet-stream");
+        res.sendFile(safePath);
+      }
     } catch (error) {
       console.error("Error downloading document:", error);
       res.status(500).json({ message: "Erreur serveur" });
     }
   });
 
-  // Upload document for a listing
+  // Upload document for a listing - uses cloud storage
   app.post("/api/listings/:id/documents", isAuthenticated, upload.single("document"), async (req: any, res) => {
     try {
       const listing = await storage.getListing(req.params.id);
@@ -1655,12 +1702,34 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Aucun fichier uploadé" });
       }
 
+      // Upload to cloud storage
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      
+      const response = await fetch(uploadURL, {
+        method: 'PUT',
+        body: req.file.buffer,
+        headers: {
+          'Content-Type': req.file.mimetype,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to upload document to cloud storage');
+      }
+      
+      // Set ACL policy - documents are private by default, accessible via our API
+      await objectStorageService.trySetObjectEntityAclPolicy(objectPath, { owner: userId, visibility: "private" });
+      
+      // Generate cloud storage path for download (objectPath already normalized to /objects/...)
+      const cloudFilePath = objectPath;
+
       const document = await storage.createListingDocument({
         listingId: req.params.id,
         documentType: req.body.document_type || "reservation_confirmation",
-        filename: req.file.filename,
+        filename: path.basename(objectPath),
         originalName: req.file.originalname,
-        filePath: req.file.path,
+        filePath: cloudFilePath,
         fileSize: req.file.size.toString(),
         mimeType: req.file.mimetype,
         description: req.body.description,
