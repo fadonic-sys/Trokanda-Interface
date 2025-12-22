@@ -1198,13 +1198,13 @@ export function CreateListingForm() {
                           <span>{parseFloat(formData.sellingPrice).toLocaleString("fr-FR")} €</span>
                         </div>
                         <div className="flex justify-between">
-                          <span>Frais vendeur (5%)</span>
-                          <span>-{(parseFloat(formData.sellingPrice) * 0.05).toFixed(2)} €</span>
+                          <span>Commission plateforme (20%)</span>
+                          <span>-{(parseFloat(formData.sellingPrice) * 0.20).toFixed(2)} €</span>
                         </div>
                         <div className="flex justify-between border-t pt-1 font-medium text-foreground">
                           <span>Vous recevez</span>
                           <span className="text-primary">
-                            {(parseFloat(formData.sellingPrice) * 0.95).toFixed(2)} €
+                            {(parseFloat(formData.sellingPrice) * 0.80).toFixed(2)} €
                           </span>
                         </div>
                       </div>

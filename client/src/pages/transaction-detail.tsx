@@ -328,18 +328,18 @@ export default function TransactionDetailPage() {
                 <span className="text-muted-foreground">Prix de vente</span>
                 <span>{parseFloat(transaction.amount).toFixed(2)} EUR</span>
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Frais acheteur (5%)</span>
-                <span>{parseFloat(transaction.buyerFee).toFixed(2)} EUR</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Frais vendeur (5%)</span>
-                <span>{parseFloat(transaction.sellerFee).toFixed(2)} EUR</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Commission plateforme (20%)</span>
-                <span>{parseFloat(transaction.platformFee).toFixed(2)} EUR</span>
-              </div>
+              {!transaction.isSeller && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Frais de service (5%)</span>
+                  <span>{parseFloat(transaction.buyerFee).toFixed(2)} EUR</span>
+                </div>
+              )}
+              {transaction.isSeller && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Commission plateforme (20%)</span>
+                  <span>-{parseFloat(transaction.platformFee).toFixed(2)} EUR</span>
+                </div>
+              )}
               <Separator />
               <div className="flex justify-between font-semibold">
                 <span>{transaction.isSeller ? "Vous recevez" : "Vous avez payé"}</span>
