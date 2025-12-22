@@ -22,6 +22,7 @@ import {
   UserCheck,
   Mail,
   Shield,
+  ShieldCheck,
   Globe,
   Scale,
   AlertTriangle,
@@ -35,6 +36,7 @@ import {
   Receipt,
   ArrowUpRight,
   ArrowDownRight,
+  ExternalLink,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -440,6 +442,21 @@ export default function AdminDashboard() {
                 <p className="text-xs text-muted-foreground">À résoudre</p>
               </CardContent>
             </Card>
+
+            <Link href="/admin/kyc">
+              <Card className="cursor-pointer hover-elevate h-full">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                  <CardTitle className="text-sm font-medium">Vérification KYC</CardTitle>
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Gérer les demandes</span>
+                    <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
