@@ -20,6 +20,7 @@ import AdminDisputesPage from "@/pages/admin-disputes";
 import AdminListingsPage from "@/pages/admin-listings";
 import AdminUsersPage from "@/pages/admin-users";
 import AdminLogsPage from "@/pages/admin-logs";
+import AdminKycPage from "@/pages/admin-kyc";
 import AdminPage from "@/pages/admin";
 import ProfilePage from "@/pages/profile";
 import MessageriePage from "@/pages/messagerie";
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/admin/listings" component={AdminListingsPage} />
       <Route path="/admin/users" component={AdminUsersPage} />
       <Route path="/admin/logs" component={AdminLogsPage} />
+      <Route path="/admin/kyc" component={AdminKycPage} />
       <Route path="/profile" component={ProfilePage} />
       <Route path="/messagerie" component={MessageriePage} />
       <Route path="/how-it-works" component={HowItWorksPage} />
