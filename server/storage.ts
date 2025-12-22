@@ -1004,8 +1004,9 @@ export class DatabaseStorage implements IStorage {
         const listing = conv.listingId ? await this.getListing(conv.listingId) : null;
         return {
           ...conv,
-          otherUser: otherUser ? { id: otherUser.id, name: otherUser.name, avatarUrl: otherUser.avatarUrl } : null,
-          listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination } : null,
+          // Return as 'user' for frontend compatibility
+          user: otherUser ? { id: otherUser.id, name: otherUser.name, avatarUrl: otherUser.avatarUrl } : null,
+          listing: listing ? { id: listing.id, title: listing.title, destination: listing.destination, type: listing.type } : null,
         };
       })
     );
