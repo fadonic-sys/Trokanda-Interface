@@ -335,10 +335,16 @@ export default function TransactionDetailPage() {
                 </div>
               )}
               {transaction.isSeller && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Commission plateforme (20%)</span>
-                  <span>-{parseFloat(transaction.platformFee).toFixed(2)} EUR</span>
-                </div>
+                <>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Commission plateforme (20%)</span>
+                    <span>-{parseFloat(transaction.platformFee).toFixed(2)} EUR</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Frais vendeur (5%)</span>
+                    <span>-{parseFloat(transaction.sellerFee).toFixed(2)} EUR</span>
+                  </div>
+                </>
               )}
               <Separator />
               <div className="flex justify-between font-semibold">

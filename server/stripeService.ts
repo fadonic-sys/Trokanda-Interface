@@ -3,26 +3,28 @@ import { getUncachableStripeClient } from './stripeClient';
 
 // Commission structure for TROKANDA marketplace
 // Buyer pays: listing price + 5%
-// Seller receives: listing price - 20%
-// Platform keeps: 25% of listing price (20% from seller + 5% from buyer)
+// Seller pays: 20% platform commission + 5% seller fee = 25% total
+// Seller receives: listing price - 25% = 75%
+// Platform keeps: 30% total (20% + 5% from seller + 5% from buyer)
 export const COMMISSION = {
-  PLATFORM_SELLER_FEE_PERCENT: 20, // Platform takes 20% from seller
-  BUYER_FEE_PERCENT: 5,            // Buyer pays extra 5%
+  PLATFORM_FEE_PERCENT: 20,  // Platform takes 20% from seller
+  SELLER_FEE_PERCENT: 5,     // Additional 5% seller fee
+  BUYER_FEE_PERCENT: 5,      // Buyer pays extra 5%
 };
 
 export function calculateFees(sellingPrice: number) {
   // Platform takes 20% from seller
-  const platformFee = (sellingPrice * COMMISSION.PLATFORM_SELLER_FEE_PERCENT) / 100;
+  const platformFee = (sellingPrice * COMMISSION.PLATFORM_FEE_PERCENT) / 100;
+  // Seller pays additional 5%
+  const sellerFee = (sellingPrice * COMMISSION.SELLER_FEE_PERCENT) / 100;
   // Buyer pays an additional 5%
   const buyerFee = (sellingPrice * COMMISSION.BUYER_FEE_PERCENT) / 100;
-  // Seller fee is 0 (the 20% is the platform fee, not a separate seller fee)
-  const sellerFee = 0;
   
   // Total amount buyer pays = selling price + buyer fee (5%)
   const totalBuyerAmount = sellingPrice + buyerFee;
   
-  // Amount seller receives = selling price - 20% platform commission
-  const sellerReceives = sellingPrice - platformFee;
+  // Amount seller receives = selling price - 20% platform - 5% seller fee = 75%
+  const sellerReceives = sellingPrice - platformFee - sellerFee;
   
   return {
     sellingPrice,
