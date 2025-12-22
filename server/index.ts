@@ -37,9 +37,13 @@ async function initStripe() {
 
   try {
     log('Initializing Stripe schema...', 'stripe');
-    await runMigrations({ 
-      databaseUrl,
-    });
+    // Use a timeout wrapper to prevent blocking
+    const migrationPromise = runMigrations({ databaseUrl });
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('Migration timeout')), 5000)
+    );
+    
+    await Promise.race([migrationPromise, timeoutPromise]);
     log('Stripe schema ready', 'stripe');
 
     const stripeSync = await getStripeSync();
@@ -166,7 +170,10 @@ async function initStripe() {
     () => {
       log(`serving on port ${port}`);
       
-      startAutoArchiveService(60);
+      // Delay auto-archive service start to allow database to settle
+      setTimeout(() => {
+        startAutoArchiveService(60);
+      }, 30000); // Start after 30 seconds
     },
   );
 })();
