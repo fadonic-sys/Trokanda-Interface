@@ -20,7 +20,6 @@ import AdminDisputesPage from "@/pages/admin-disputes";
 import AdminListingsPage from "@/pages/admin-listings";
 import AdminUsersPage from "@/pages/admin-users";
 import AdminLogsPage from "@/pages/admin-logs";
-import AdminKycPage from "@/pages/admin-kyc";
 import AdminPage from "@/pages/admin";
 import ProfilePage from "@/pages/profile";
 import MessageriePage from "@/pages/messagerie";
@@ -28,7 +27,6 @@ import HowItWorksPage from "@/pages/how-it-works";
 import FAQPage from "@/pages/faq";
 import EditListingPage from "@/pages/edit-listing";
 import AnalyticsPage from "@/pages/analytics";
-import KycVerificationPage from "@/pages/kyc-verification";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -52,13 +50,11 @@ function Router() {
       <Route path="/admin/listings" component={AdminListingsPage} />
       <Route path="/admin/users" component={AdminUsersPage} />
       <Route path="/admin/logs" component={AdminLogsPage} />
-      <Route path="/admin/kyc" component={AdminKycPage} />
       <Route path="/profile" component={ProfilePage} />
       <Route path="/messagerie" component={MessageriePage} />
       <Route path="/how-it-works" component={HowItWorksPage} />
       <Route path="/faq" component={FAQPage} />
       <Route path="/analytics" component={AnalyticsPage} />
-      <Route path="/settings/kyc" component={KycVerificationPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -16,7 +16,6 @@ import {
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Listing, User } from "@shared/schema";
 import flightImage from "@assets/generated_images/airplane_window_sunset_view.png";
@@ -526,9 +525,6 @@ export default function ListingDetailPage() {
                           <p className="font-semibold" data-testid="text-seller-name">
                             {listing.seller.name || "Vendeur"}
                           </p>
-                          {listing.seller.kycStatus === "verified" && (
-                            <VerifiedBadge size="sm" />
-                          )}
                         </div>
                         <p className="text-sm text-muted-foreground">
                           Membre depuis {new Date(listing.seller.createdAt || Date.now()).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}

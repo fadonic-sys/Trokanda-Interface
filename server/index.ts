@@ -39,7 +39,6 @@ async function initStripe() {
     log('Initializing Stripe schema...', 'stripe');
     await runMigrations({ 
       databaseUrl,
-      schema: 'stripe'
     });
     log('Stripe schema ready', 'stripe');
 
