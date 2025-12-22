@@ -856,11 +856,27 @@ export async function registerRoutes(
       if (transaction.transferDocumentUrl?.startsWith("/objects/")) {
         try {
           const objectFile = await objectStorageService.getObjectEntityFile(transaction.transferDocumentUrl);
+          
+          // Verify ACL access at object level
+          const canAccess = await objectStorageService.canAccessObjectEntity({
+            userId,
+            objectFile,
+          });
+          if (!canAccess) {
+            return res.status(403).json({ message: "Access denied to this document" });
+          }
+          
+          if (res.writableEnded) {
+            return;
+          }
           await objectStorageService.downloadObject(objectFile, res);
           return;
-        } catch (cloudError) {
+        } catch (cloudError: any) {
+          if (cloudError?.name === "ObjectNotFoundError") {
+            return res.status(404).json({ message: "Document not found" });
+          }
           console.error("Error reading from cloud storage:", cloudError);
-          return res.status(404).json({ message: "Document not found in cloud storage" });
+          return res.status(500).json({ message: "Error accessing document" });
         }
       }
       
@@ -1661,12 +1677,28 @@ export async function registerRoutes(
         // Cloud storage - use object storage service to get the file
         try {
           const objectFile = await objectStorageService.getObjectEntityFile(document.filePath);
+          
+          // Verify ACL access at object level
+          const canAccess = await objectStorageService.canAccessObjectEntity({
+            userId,
+            objectFile,
+          });
+          if (!canAccess) {
+            return res.status(403).json({ message: "Accès refusé à ce document" });
+          }
+          
+          if (res.writableEnded) {
+            return;
+          }
           res.setHeader("Content-Disposition", `attachment; filename="${document.originalName}"`);
           await objectStorageService.downloadObject(objectFile, res);
           return;
-        } catch (cloudError) {
+        } catch (cloudError: any) {
+          if (cloudError?.name === "ObjectNotFoundError") {
+            return res.status(404).json({ message: "Document non trouvé" });
+          }
           console.error("Error reading from cloud storage:", cloudError);
-          return res.status(404).json({ message: "Document non trouvé dans le stockage cloud" });
+          return res.status(500).json({ message: "Erreur d'accès au document" });
         }
       } else {
         // Legacy local storage - security: prevent path traversal

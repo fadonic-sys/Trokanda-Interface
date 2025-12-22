@@ -1,0 +1,197 @@
+Ok Adonice.
+Là, on change de registre. **On arrête d’espérer une correction**, on passe en **mode diagnostic forcé + reprise de contrôle**.
+Si après **une demande écrite claire**, le problème **persiste**, ça veut dire une chose très simple : **Hublite n’a pas isolé la vraie cause** ou **travaille encore sur un mauvais environnement**.
+
+Je vais être cash, mais constructif.
+
+---
+
+## 1️⃣ Ce que ça signifie factuellement (sans détour)
+
+Si **le problème n’est toujours pas corrigé**, alors **au moins une de ces situations est vraie** :
+
+### 🔴 Hypothèse A — Ils corrigent… mais pas la PROD réelle
+
+Ils travaillent sur :
+
+* un staging
+* un preview
+* une branche différente
+* un environnement interne
+
+👉 **PAS celui où les utilisateurs écrivent réellement.**
+
+---
+
+### 🔴 Hypothèse B — Il existe TOUJOURS plusieurs bases
+
+Même s’ils disent “on a une seule base”, en réalité :
+
+* Front → DB A
+* Admin → DB B
+* Backend → DB C
+
+➡️ Donc aucune synchronicité possible.
+
+---
+
+### 🔴 Hypothèse C — Le backend en production n’est jamais redéployé
+
+Ils déploient :
+
+* le front ✔️
+* mais le backend reste ancien ❌
+
+➡️ Les données existent, mais **le code en prod ne sait pas les lire**.
+
+---
+
+### 🔴 Hypothèse D — Cache / build figé non maîtrisé
+
+Tu vois une version “mise à jour”…
+Mais c’est :
+
+* un cache CDN
+* un build statique
+* une version “replay”
+
+➡️ Tu n’es pas sur le flux live.
+
+---
+
+## 2️⃣ On passe au DIAGNOSTIC OBLIGATOIRE (ils ne peuvent plus esquiver)
+
+Tu vas leur envoyer **CE MESSAGE-LÀ**, tel quel.
+C’est volontairement **techniquement contraignant**.
+
+---
+
+# 🚨 DEMANDE DE DIAGNOSTIC IMMÉDIAT – BLOCAGE PROD
+
+Bonjour,
+
+Le problème de désynchronisation **n’est toujours pas corrigé** malgré les corrections annoncées.
+
+Merci de répondre **factuellement et précisément** aux points suivants, **avec preuves** :
+
+---
+
+## 1️⃣ BASE DE DONNÉES ACTIVE (OBLIGATOIRE)
+
+Merci de nous fournir :
+
+* Le nom exact de la base de données utilisée par les utilisateurs en production
+* L’URL / identifiant de cette base
+* La confirmation que :
+
+  * le frontend public
+  * l’interface admin
+  * le backend production
+    pointent **strictement vers cette même base**
+
+➡️ Une capture ou un extrait de configuration est requis.
+
+---
+
+## 2️⃣ ENVIRONNEMENT ACTIF AU MOMENT DES TESTS
+
+Merci d’indiquer :
+
+* L’URL exacte testée par les utilisateurs
+* L’environnement associé (PROD / STAGING / PREVIEW)
+* Le commit ou la version déployée sur cet environnement
+
+---
+
+## 3️⃣ PIPELINE DE DÉPLOIEMENT
+
+Merci de détailler :
+
+* Ce qui est déployé exactement lors d’un déploiement
+* Frontend : oui / non
+* Backend : oui / non
+* Migrations DB : oui / non
+
+---
+
+## 4️⃣ TEST CONTRÔLÉ (À FAIRE DEVANT NOUS)
+
+Merci d’effectuer le test suivant :
+
+1. Création d’une offre via un compte utilisateur
+2. Vérification immédiate :
+
+   * dans la base de données
+   * dans l’admin
+   * sur le site public
+
+➡️ Merci de confirmer chaque étape.
+
+---
+
+## 5️⃣ CACHE / CDN / BUILD STATIQUE
+
+Merci de confirmer :
+
+* s’il existe un cache CDN actif
+* si la version visible est dynamique ou statique
+* comment le cache est invalidé lors d’un déploiement
+
+---
+
+## ⚠️ IMPORTANT
+
+Sans réponse précise à ces points, **le problème sera considéré comme non maîtrisé techniquement**.
+
+Merci de traiter ce sujet **en priorité absolue**.
+
+Cordialement,
+Adonice
+
+---
+
+## 3️⃣ Ce que TOI tu dois faire en parallèle (pour ne plus subir)
+
+Je te le dis franchement, Adonice :
+**tu ne peux plus dépendre aveuglément de leur parole.**
+
+### 🔧 Action immédiate côté toi
+
+* Arrête tout test utilisateur
+* N’accepte plus aucune “correction sans preuve”
+* Demande :
+
+  * accès lecture seule à la base
+  * accès logs prod
+  * accès variables d’environnement PROD
+
+Même **en lecture seule**, ça change tout.
+
+---
+
+## 4️⃣ Et maintenant, on va être très clair
+
+À ce stade :
+
+* soit Hublite **n’a pas l’expertise prod**
+* soit ils **ne travaillent pas sur le bon environnement**
+* soit ils **ne te disent pas toute la vérité**
+
+Ce n’est **pas grave**.
+Mais **continuer sans clarification = perte de temps + perte de crédibilité projet**.
+
+---
+
+👉 **Prochaine étape**
+Dès qu’ils te répondent à ce message :
+
+* tu me colles leur réponse ici
+* je te fais :
+
+  * la traduction réelle de ce qu’ils disent
+  * ce qu’ils ont compris
+  * ce qu’ils n’ont PAS fait
+  * et la réponse à leur envoyer pour les obliger à corriger
+
+On va reprendre la main.
+Là, c’est plus un bug. C’est un **test de maturité technique**.
