@@ -18,9 +18,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { SellerOnboarding } from "@/components/SellerOnboarding";
-import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { Link } from "wouter";
-import { User, Building2, CreditCard, CheckCircle, XCircle, Loader2, Shield, Wallet, ShieldCheck, ArrowRight } from "lucide-react";
+import { User, Building2, CreditCard, CheckCircle, XCircle, Loader2, Shield, Wallet } from "lucide-react";
 
 const profileFormSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
@@ -429,48 +428,6 @@ export default function ProfilePage() {
 
             <TabsContent value="seller">
               <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <ShieldCheck className="h-5 w-5 text-primary" />
-                      Vérification d'identité
-                    </CardTitle>
-                    <CardDescription>
-                      Vérifiez votre identité pour gagner la confiance des acheteurs
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        {profile?.kycStatus === "verified" ? (
-                          <>
-                            <VerifiedBadge />
-                            <span className="text-sm text-muted-foreground">
-                              Votre identité est vérifiée
-                            </span>
-                          </>
-                        ) : profile?.kycStatus === "pending" ? (
-                          <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-                            Vérification en cours
-                          </Badge>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">
-                            Vérifiez votre identité pour afficher un badge de confiance
-                          </span>
-                        )}
-                      </div>
-                      {profile?.kycStatus !== "verified" && (
-                        <Link href="/settings/kyc">
-                          <Button variant="outline" data-testid="button-go-kyc">
-                            {profile?.kycStatus === "pending" ? "Voir le statut" : "Vérifier mon identité"}
-                            <ArrowRight className="h-4 w-4 ml-2" />
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
