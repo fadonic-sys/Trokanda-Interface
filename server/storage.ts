@@ -14,8 +14,9 @@ import {
   type Notification, type InsertNotification,
   type UserActivity, type InsertUserActivity,
   type AiRecommendation, type InsertAiRecommendation,
+  type KycDocument, type InsertKycDocument, type KycStatus,
   users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
-  listingDocuments, reviews, reviewReports, notifications, userActivities, aiRecommendations,
+  listingDocuments, reviews, reviewReports, notifications, userActivities, aiRecommendations, kycDocuments,
   type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus, type ModerationStatus
 } from "@shared/schema";
 import { db } from "./db";
@@ -149,6 +150,13 @@ export interface IStorage {
   saveAiRecommendation(recommendation: InsertAiRecommendation): Promise<AiRecommendation>;
   getPopularDestinations(limit?: number): Promise<{ destination: string; count: number }[]>;
   getPopularListingTypes(): Promise<{ type: string; count: number }[]>;
+  
+  // KYC Document Management
+  createKycDocument(doc: InsertKycDocument): Promise<KycDocument>;
+  getKycDocumentsByUser(userId: string): Promise<KycDocument[]>;
+  deleteKycDocument(id: string): Promise<boolean>;
+  updateUserKycStatus(userId: string, status: KycStatus, verifiedBy?: string, rejectionReason?: string): Promise<User | undefined>;
+  getUsersPendingKyc(): Promise<User[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1351,6 +1359,58 @@ export class DatabaseStorage implements IStorage {
     .orderBy(desc(sql`count(*)`));
     
     return results;
+  }
+
+  // KYC Document Management
+  async createKycDocument(doc: InsertKycDocument): Promise<KycDocument> {
+    const [kycDoc] = await db.insert(kycDocuments).values(doc).returning();
+    return kycDoc;
+  }
+
+  async getKycDocumentsByUser(userId: string): Promise<KycDocument[]> {
+    return await db.select().from(kycDocuments)
+      .where(eq(kycDocuments.userId, userId))
+      .orderBy(desc(kycDocuments.uploadedAt));
+  }
+
+  async deleteKycDocument(id: string): Promise<boolean> {
+    const result = await db.delete(kycDocuments).where(eq(kycDocuments.id, id));
+    return true;
+  }
+
+  async updateUserKycStatus(userId: string, status: KycStatus, verifiedBy?: string, rejectionReason?: string): Promise<User | undefined> {
+    const updateData: any = {
+      kycStatus: status,
+      updatedAt: new Date(),
+    };
+
+    if (status === "pending") {
+      updateData.kycSubmittedAt = new Date();
+    } else if (status === "verified") {
+      updateData.kycVerifiedAt = new Date();
+      updateData.kycVerifiedBy = verifiedBy;
+      updateData.kycRejectionReason = null;
+    } else if (status === "rejected") {
+      updateData.kycRejectionReason = rejectionReason;
+      updateData.kycVerifiedBy = verifiedBy;
+    } else if (status === "not_started") {
+      updateData.kycSubmittedAt = null;
+      updateData.kycVerifiedAt = null;
+      updateData.kycVerifiedBy = null;
+      updateData.kycRejectionReason = null;
+    }
+
+    const [user] = await db.update(users)
+      .set(updateData)
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async getUsersPendingKyc(): Promise<User[]> {
+    return await db.select().from(users)
+      .where(eq(users.kycStatus, "pending"))
+      .orderBy(asc(users.kycSubmittedAt));
   }
 }
 

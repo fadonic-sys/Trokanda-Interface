@@ -17,6 +17,10 @@ export const sessions = pgTable(
 export const userRoles = ["user", "moderator", "super_admin"] as const;
 export type UserRole = (typeof userRoles)[number];
 
+// KYC verification statuses
+export const kycStatuses = ["not_started", "pending", "verified", "rejected"] as const;
+export type KycStatus = (typeof kycStatuses)[number];
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").unique(),
@@ -33,6 +37,12 @@ export const users = pgTable("users", {
   bannedAt: timestamp("banned_at"),
   banReason: text("ban_reason"),
   bannedBy: varchar("banned_by"),
+  // KYC fields
+  kycStatus: text("kyc_status").$type<KycStatus>().default("not_started"),
+  kycSubmittedAt: timestamp("kyc_submitted_at"),
+  kycVerifiedAt: timestamp("kyc_verified_at"),
+  kycVerifiedBy: varchar("kyc_verified_by"),
+  kycRejectionReason: text("kyc_rejection_reason"),
   isProfessionalSeller: boolean("is_professional_seller").default(false),
   tvaNumber: text("tva_number"),
   tvaCountry: text("tva_country"),
@@ -536,3 +546,26 @@ export const insertAiRecommendationSchema = createInsertSchema(aiRecommendations
 
 export type InsertAiRecommendation = z.infer<typeof insertAiRecommendationSchema>;
 export type AiRecommendation = typeof aiRecommendations.$inferSelect;
+
+// KYC Document types
+export const kycDocumentTypes = ["id_front", "id_back", "selfie_with_id", "proof_of_address"] as const;
+export type KycDocumentType = (typeof kycDocumentTypes)[number];
+
+export const kycDocuments = pgTable("kyc_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  documentType: text("document_type").notNull().$type<KycDocumentType>(),
+  fileUrl: text("file_url").notNull(),
+  fileName: text("file_name").notNull(),
+  fileSize: text("file_size"),
+  mimeType: text("mime_type"),
+  uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+});
+
+export const insertKycDocumentSchema = createInsertSchema(kycDocuments).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+export type InsertKycDocument = z.infer<typeof insertKycDocumentSchema>;
+export type KycDocument = typeof kycDocuments.$inferSelect;
