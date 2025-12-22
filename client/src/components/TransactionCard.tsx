@@ -15,7 +15,9 @@ interface Transaction {
   price: number;
   date: string;
   isSeller: boolean;
+  listingId?: string;
   otherParty: {
+    id?: string;
     name: string;
     avatar?: string;
   };

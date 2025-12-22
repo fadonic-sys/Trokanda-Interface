@@ -298,9 +298,21 @@ export default function DashboardPage() {
                         price: parseFloat(transaction.amount),
                         date: transaction.listing?.travelDate || "",
                         isSeller: true,
-                        otherParty: { name: transaction.otherUser?.name || "Acheteur" },
+                        listingId: transaction.listingId,
+                        otherParty: { 
+                          id: transaction.otherUser?.id,
+                          name: transaction.otherUser?.name || "Acheteur" 
+                        },
                       }}
                       onViewDetails={(id) => navigate(`/transaction/${id}`)}
+                      onMessage={() => {
+                        if (transaction.otherUser?.id) {
+                          const params = new URLSearchParams();
+                          params.set("userId", transaction.otherUser.id);
+                          if (transaction.listingId) params.set("listingId", transaction.listingId);
+                          navigate(`/messagerie?${params.toString()}`);
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -338,9 +350,21 @@ export default function DashboardPage() {
                         price: parseFloat(transaction.amount),
                         date: transaction.listing?.travelDate || "",
                         isSeller: false,
-                        otherParty: { name: transaction.otherUser?.name || "Vendeur" },
+                        listingId: transaction.listingId,
+                        otherParty: { 
+                          id: transaction.otherUser?.id,
+                          name: transaction.otherUser?.name || "Vendeur" 
+                        },
                       }}
                       onViewDetails={(id) => navigate(`/transaction/${id}`)}
+                      onMessage={() => {
+                        if (transaction.otherUser?.id) {
+                          const params = new URLSearchParams();
+                          params.set("userId", transaction.otherUser.id);
+                          if (transaction.listingId) params.set("listingId", transaction.listingId);
+                          navigate(`/messagerie?${params.toString()}`);
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -383,9 +407,21 @@ export default function DashboardPage() {
                               price: parseFloat(transaction.amount),
                               date: transaction.listing?.travelDate || "",
                               isSeller: false,
-                              otherParty: { name: transaction.otherUser?.name || "Vendeur" },
+                              listingId: transaction.listingId,
+                              otherParty: { 
+                                id: transaction.otherUser?.id,
+                                name: transaction.otherUser?.name || "Vendeur" 
+                              },
                             }}
                             onViewDetails={(id) => navigate(`/transaction/${id}`)}
+                            onMessage={() => {
+                              if (transaction.otherUser?.id) {
+                                const params = new URLSearchParams();
+                                params.set("userId", transaction.otherUser.id);
+                                if (transaction.listingId) params.set("listingId", transaction.listingId);
+                                navigate(`/messagerie?${params.toString()}`);
+                              }
+                            }}
                           />
                         ))}
                       </div>
@@ -411,9 +447,21 @@ export default function DashboardPage() {
                               price: parseFloat(transaction.amount),
                               date: transaction.listing?.travelDate || "",
                               isSeller: true,
-                              otherParty: { name: transaction.otherUser?.name || "Acheteur" },
+                              listingId: transaction.listingId,
+                              otherParty: { 
+                                id: transaction.otherUser?.id,
+                                name: transaction.otherUser?.name || "Acheteur" 
+                              },
                             }}
                             onViewDetails={(id) => navigate(`/transaction/${id}`)}
+                            onMessage={() => {
+                              if (transaction.otherUser?.id) {
+                                const params = new URLSearchParams();
+                                params.set("userId", transaction.otherUser.id);
+                                if (transaction.listingId) params.set("listingId", transaction.listingId);
+                                navigate(`/messagerie?${params.toString()}`);
+                              }
+                            }}
                           />
                         ))}
                       </div>
