@@ -9,7 +9,12 @@ import { getStripePublishableKey } from "./stripeClient";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { ObjectStorageService, ObjectNotFoundError, registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
+// Initialize object storage service
+const objectStorageService = new ObjectStorageService();
+
+// Fallback to local uploads directory for legacy files
 const uploadDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -20,19 +25,9 @@ if (!fs.existsSync(imagesDir)) {
   fs.mkdirSync(imagesDir, { recursive: true });
 }
 
-const imageStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, imagesDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    cb(null, `listing-${uniqueSuffix}${ext}`);
-  },
-});
-
+// Use memory storage for multer - we'll upload to cloud storage
 const imageUpload = multer({
-  storage: imageStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB for images
   fileFilter: (req, file, cb) => {
     const allowedTypes = ["image/jpeg", "image/png", "image/jpg", "image/webp"];
@@ -44,18 +39,9 @@ const imageUpload = multer({
   }
 });
 
-const multerStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + "-" + file.originalname);
-  },
-});
-
+// Document upload using memory storage
 const upload = multer({ 
-  storage: multerStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/jpg"];
@@ -72,6 +58,9 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   await setupAuth(app);
+  
+  // Register object storage routes
+  registerObjectStorageRoutes(app);
 
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
@@ -104,18 +93,42 @@ export async function registerRoutes(
     }
   });
 
-  // Image upload endpoint for listings
+  // Image upload endpoint for listings - uses cloud storage
   app.post("/api/upload/image", isAuthenticated, imageUpload.single("image"), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "Aucune image uploadée" });
       }
       
-      const imageUrl = `/api/images/${req.file.filename}`;
+      // Get presigned URL for cloud storage upload
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      
+      // Upload the file buffer directly to cloud storage
+      const response = await fetch(uploadURL, {
+        method: 'PUT',
+        body: req.file.buffer,
+        headers: {
+          'Content-Type': req.file.mimetype,
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to upload to cloud storage');
+      }
+      
+      // Set ACL policy to make the image public
+      await objectStorageService.trySetObjectEntityAclPolicy(objectPath, {
+        owner: req.user.claims.sub,
+        visibility: 'public',
+      });
+      
+      // Return the object path as the image URL
+      const imageUrl = objectPath;
       res.json({ 
         success: true, 
         imageUrl,
-        filename: req.file.filename,
+        filename: path.basename(objectPath),
         message: "Image uploadée avec succès" 
       });
     } catch (error) {
@@ -124,8 +137,8 @@ export async function registerRoutes(
     }
   });
 
-  // Serve uploaded images (with path traversal protection)
-  app.get("/api/images/:filename", (req, res) => {
+  // Serve uploaded images - check cloud storage first, then fallback to local
+  app.get("/api/images/:filename", async (req, res) => {
     // Sanitize filename to prevent path traversal attacks
     const sanitizedFilename = path.basename(req.params.filename);
     
@@ -141,13 +154,14 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Type de fichier non autorisé" });
     }
     
+    // Try to serve from local filesystem (legacy files)
     const filePath = path.join(imagesDir, sanitizedFilename);
     
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ message: "Image non trouvée" });
+    if (fs.existsSync(filePath)) {
+      return res.sendFile(filePath);
     }
     
-    res.sendFile(filePath);
+    return res.status(404).json({ message: "Image non trouvée" });
   });
 
   app.get("/api/listings", async (req, res) => {

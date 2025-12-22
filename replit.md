@@ -25,9 +25,10 @@ Preferred communication style: Simple, everyday language.
 - **Session Management**: `express-session` with PostgreSQL store
 
 ### Data Storage
-- **Database**: PostgreSQL via Drizzle ORM
+- **Database**: PostgreSQL via Drizzle ORM (single database shared between dev and production)
 - **Schema**: Shared between client and server (`shared/schema.ts`)
 - **Key Entities**: `users`, `listings`, `transactions`, `messages`, `favorites`, `sessions`, `listing_documents`, `reviews`, `notifications`, `admin_audit_log`.
+- **File Storage**: Replit Object Storage (Google Cloud Storage) for persistent image and document storage across deployments. Files are served from `/objects/*` endpoints.
 
 ### Payment Processing
 - **Provider**: Stripe (via Replit connector)
@@ -36,7 +37,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Core Features
 - **Listing Management**: Create, view, update, delete listings; image upload and document upload with verification for listings.
-- **Image Upload**: Sellers can upload custom images (JPG, PNG, WebP up to 5MB) for their listings via `/api/upload/image`. Images are served securely with path traversal protection.
+- **Image Upload**: Sellers can upload custom images (JPG, PNG, WebP up to 5MB) for their listings via `/api/upload/image`. Images are stored in Replit Object Storage for persistence across deployments and served from `/objects/*` endpoints.
 - **Transaction Management**: Secure purchase flow, status tracking (pending, escrowed, transfer_declared, receipt_confirmed, completed), document exchange, dispute resolution system.
 - **Messaging**: Internal messaging between users with conversation tracking and unread counts. Dedicated Messagerie page (`/messagerie`) for centralized message management with search, conversation list, and real-time message threads.
 - **User Dashboard**: Overview of user's listings, transactions, messages, and favorites.

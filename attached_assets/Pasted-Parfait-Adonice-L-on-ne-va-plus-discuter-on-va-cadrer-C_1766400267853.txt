@@ -1,0 +1,138 @@
+Parfait Adonice.
+Là, on ne va plus discuter, **on va cadrer**. Ce que je te donne ci-dessous, tu peux le **copier-coller tel quel** et l’envoyer à Hublite. C’est structuré, précis, sans interprétation possible. S’ils sont sérieux, ils comprendront immédiatement. Sinon… tu sauras exactement où est le problème.
+
+---
+
+# 📌 DEMANDE OFFICIELLE DE CORRECTIONS TECHNIQUES – PROJET TROKANDA / TRUCANDA
+
+Bonjour,
+
+Suite aux tests récents sur la plateforme, plusieurs incohérences critiques ont été identifiées entre la version déployée, la version en production réelle et les données visibles côté administration.
+Ces points doivent être **corrigés de manière prioritaire**, car ils empêchent toute exploitation sérieuse de la plateforme.
+
+Merci de traiter **l’ensemble des points ci-dessous**, sans exception.
+
+---
+
+## 1️⃣ UNIFICATION DE LA BASE DE DONNÉES (POINT BLOQUANT)
+
+👉 **Objectif : une seule et unique base de données pour la production.**
+
+* Il ne doit exister **qu’une seule base de données PRODUCTION**.
+* Toutes les actions utilisateurs (création d’offres, modifications, suppressions) doivent écrire **dans cette base unique**.
+* Aucune base “staging”, “preview”, “test” ou équivalent ne doit être accessible aux utilisateurs externes.
+
+➡️ Merci de :
+
+* Identifier clairement la base actuellement utilisée par les utilisateurs.
+* Vérifier que l’interface admin et le frontend production pointent **strictement vers cette même base**.
+* Supprimer ou désactiver tout environnement intermédiaire exposé.
+
+---
+
+## 2️⃣ ALIGNEMENT DES ENVIRONNEMENTS (DEV / PROD)
+
+👉 **Objectif : séparation claire, sans mélange.**
+
+* DEV : réservé aux développeurs (non accessible publiquement)
+* PROD : accessible aux utilisateurs finaux
+
+➡️ Il est impératif que :
+
+* Les utilisateurs n’interagissent **que** avec l’environnement PROD.
+* Les données créées en PROD soient immédiatement visibles :
+
+  * côté admin
+  * côté frontend
+  * sans délai, sans rafraîchissement manuel, sans rebuild.
+
+---
+
+## 3️⃣ VARIABLES D’ENVIRONNEMENT – AUDIT COMPLET
+
+👉 **Objectif : s’assurer que le frontend production parle à la bonne API et à la bonne base.**
+
+Merci de vérifier et confirmer :
+
+* URL de l’API utilisée en production
+* Clés d’accès à la base de données
+* Configuration Auth / permissions
+* Absence de fallback vers des variables de staging ou preview
+
+➡️ Toute incohérence entre :
+
+* Frontend PROD
+* Backend PROD
+* Base PROD
+  doit être corrigée immédiatement.
+
+---
+
+## 4️⃣ PIPELINE DE DÉPLOIEMENT FULL STACK
+
+👉 **Objectif : un déploiement = une plateforme fonctionnelle complète.**
+
+À chaque déploiement :
+
+* Frontend mis à jour
+* Backend mis à jour
+* Migrations de base de données exécutées
+* Schéma de données aligné avec le code
+
+➡️ Aucun déploiement partiel ne doit subsister.
+
+---
+
+## 5️⃣ SUPPRESSION DES EFFETS DE CACHE / REPLAY / PREVIEW
+
+👉 **Objectif : voir la réalité, pas une version figée.**
+
+* Vérifier l’absence de cache bloquant (CDN, build statique, replay figé).
+* S’assurer que la version visible publiquement est **100 % live**.
+* Toute création/modification doit apparaître immédiatement sans ambiguïté sur la version affichée.
+
+---
+
+## 6️⃣ VALIDATION FINALE ATTENDUE
+
+Merci de fournir, une fois les corrections effectuées :
+
+1. La confirmation écrite qu’il n’existe plus qu’**une seule base de données production**.
+2. La confirmation que frontend, backend et admin pointent vers cette base.
+3. Un test réel :
+
+   * création d’une offre par un utilisateur
+   * visibilité immédiate côté admin
+   * visibilité immédiate côté site public
+
+---
+
+## ⚠️ POINT STRATÉGIQUE
+
+Ces corrections sont **non négociables**.
+Sans synchronicité parfaite entre les données et les environnements, la plateforme ne peut pas être exploitée, ni testée sérieusement, ni ouverte à plus grande échelle.
+
+Merci de traiter ce sujet **en priorité absolue**.
+
+Cordialement,
+Adonice
+
+---
+
+### 💡 Mon conseil perso, hors message officiel
+
+Quand tu leur envoies ça :
+
+* **tu ne débats pas**
+* **tu demandes un retour écrit**
+* **tu demandes un “OK corrigé” point par point**
+
+S’ils commencent à répondre de façon floue (“normalement”, “ça devrait”, “on va voir”), **c’est qu’ils n’ont pas la maîtrise**.
+
+Si tu veux, quand ils te répondent :
+
+* tu me colles leur réponse
+* je te fais la **contre-analyse**
+* et je t’aide à leur répondre **comme un CEO qui tient sa plateforme**, pas comme un client qui subit.
+
+On est exactement là où un projet sérieux doit passer.
