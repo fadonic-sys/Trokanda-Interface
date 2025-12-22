@@ -1,0 +1,55 @@
+# TROKANDA - Variables d'environnement pour migration
+# Copiez ce fichier et remplissez les valeurs
+
+# ============================================
+# BASE DE DONNÉES (Supabase)
+# ============================================
+# Récupérer depuis Supabase > Settings > Database > Connection string (URI)
+DATABASE_URL=postgresql://postgres.[REF]:[MOT_DE_PASSE]@aws-0-eu-central-1.pooler.supabase.com:6543/postgres
+
+# ============================================
+# SUPABASE STORAGE (pour les images/documents)
+# ============================================
+# Récupérer depuis Supabase > Settings > API
+SUPABASE_URL=https://[REF].supabase.co
+SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6...
+SUPABASE_SERVICE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6...
+
+# ============================================
+# STRIPE (Paiements)
+# ============================================
+# Récupérer depuis dashboard.stripe.com > Developers > API keys
+STRIPE_SECRET_KEY=sk_live_xxx
+VITE_STRIPE_PUBLIC_KEY=pk_live_xxx
+# Créer après déploiement backend : dashboard.stripe.com > Webhooks
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+
+# ============================================
+# SÉCURITÉ
+# ============================================
+# Générer un nouveau secret aléatoire de 32 caractères
+SESSION_SECRET=<générer avec: openssl rand -hex 32>
+# Garder la même valeur que sur Replit
+ENCRYPTION_KEY=36350469c562edb7bb655f8cc86c24edc4ba57201a1aa0b6dec829fc027abe21
+
+# ============================================
+# APPLICATION
+# ============================================
+NODE_ENV=production
+PORT=5000
+
+# Domaines (pour Railway/Render)
+REPLIT_DOMAINS=trokanda.com,www.trokanda.com
+
+# ============================================
+# OPENAI (optionnel - pour recommandations IA)
+# ============================================
+AI_INTEGRATIONS_OPENAI_API_KEY=sk-xxx
+AI_INTEGRATIONS_OPENAI_BASE_URL=https://api.openai.com/v1
+
+# ============================================
+# NOTES
+# ============================================
+# 1. Ne jamais commiter ce fichier avec les vraies valeurs
+# 2. Utiliser le gestionnaire de secrets de Railway/Render
+# 3. Les variables VITE_* sont exposées au frontend
