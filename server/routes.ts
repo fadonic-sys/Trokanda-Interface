@@ -2321,6 +2321,154 @@ export async function registerRoutes(
   });
 
   // ==========================================
+  // ADMIN WALLET MANAGEMENT ROUTES
+  // ==========================================
+
+  // Admin: Get wallet statistics
+  app.get("/api/admin/wallet-stats", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const stats = await storage.getWalletStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching wallet stats:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get all wallets
+  app.get("/api/admin/wallets", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { search, minBalance, page = "1", limit = "20" } = req.query;
+      
+      const result = await storage.getAllWallets({
+        search: search as string | undefined,
+        minBalance: minBalance ? parseFloat(minBalance as string) : undefined,
+        page: parseInt(page as string),
+        limit: parseInt(limit as string),
+      });
+
+      res.json({
+        wallets: result.wallets,
+        pagination: {
+          total: result.total,
+          page: parseInt(page as string),
+          limit: parseInt(limit as string),
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching wallets:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get single wallet details
+  app.get("/api/admin/wallets/:id", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const wallet = await storage.getWalletById(req.params.id);
+      if (!wallet) {
+        return res.status(404).json({ message: "Portefeuille non trouvé" });
+      }
+      
+      const transactions = await storage.getWalletTransactions(wallet.id, 50, 0);
+      
+      res.json({
+        wallet,
+        transactions: transactions.transactions,
+      });
+    } catch (error) {
+      console.error("Error fetching wallet:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Adjust wallet balance
+  app.post("/api/admin/wallets/:id/adjust", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const adminId = req.user.claims.sub;
+      const { amount, type, reason } = req.body;
+
+      if (!amount || !type || !reason) {
+        return res.status(400).json({ message: "Montant, type et raison requis" });
+      }
+
+      if (type !== "credit" && type !== "debit") {
+        return res.status(400).json({ message: "Type doit être 'credit' ou 'debit'" });
+      }
+
+      const parsedAmount = parseFloat(amount);
+      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        return res.status(400).json({ message: "Montant invalide" });
+      }
+
+      const transaction = await storage.adminAdjustWallet(
+        req.params.id,
+        parsedAmount,
+        type,
+        reason,
+        adminId
+      );
+
+      res.json({ success: true, transaction });
+    } catch (error: any) {
+      console.error("Error adjusting wallet:", error);
+      res.status(500).json({ message: error.message || "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get all withdrawal requests
+  app.get("/api/admin/withdrawals", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { status, page = "1", limit = "20" } = req.query;
+      
+      const result = await storage.getAllWithdrawalRequests({
+        status: status as any,
+        page: parseInt(page as string),
+        limit: parseInt(limit as string),
+      });
+
+      res.json({
+        withdrawals: result.withdrawals,
+        pagination: {
+          total: result.total,
+          page: parseInt(page as string),
+          limit: parseInt(limit as string),
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching withdrawals:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Process withdrawal (approve/reject)
+  app.post("/api/admin/withdrawals/:id/process", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const adminId = req.user.claims.sub;
+      const { status, notes } = req.body;
+
+      if (!status || !["completed", "failed", "cancelled"].includes(status)) {
+        return res.status(400).json({ message: "Statut invalide" });
+      }
+
+      const withdrawal = await storage.getWithdrawalRequest(req.params.id);
+      if (!withdrawal) {
+        return res.status(404).json({ message: "Demande de retrait non trouvée" });
+      }
+
+      if (withdrawal.status !== "pending" && withdrawal.status !== "processing") {
+        return res.status(400).json({ message: "Cette demande a déjà été traitée" });
+      }
+
+      const updated = await storage.processWithdrawal(req.params.id, status, adminId, notes);
+
+      res.json({ success: true, withdrawal: updated });
+    } catch (error) {
+      console.error("Error processing withdrawal:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // ==========================================
   // REVIEWS ROUTES
   // ==========================================
 
