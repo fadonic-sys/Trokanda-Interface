@@ -35,6 +35,10 @@ import {
   Receipt,
   ArrowUpRight,
   ArrowDownRight,
+  Wallet,
+  Banknote,
+  Plus,
+  Minus,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -159,6 +163,47 @@ interface AuditLog {
   admin: { id: string; name: string; email: string } | null;
 }
 
+interface WalletStats {
+  totalAvailable: number;
+  totalPending: number;
+  totalLocked: number;
+  totalCashback: number;
+  pendingWithdrawals: number;
+  pendingWithdrawalsAmount: number;
+  completedWithdrawalsThisMonth: number;
+}
+
+interface AdminWallet {
+  id: string;
+  userId: string;
+  pendingBalance: string;
+  availableBalance: string;
+  lockedBalance: string;
+  cashbackBalance: string;
+  currency: string;
+  createdAt: string;
+  updatedAt: string;
+  user: { id: string; name: string; email: string } | null;
+}
+
+interface AdminWithdrawal {
+  id: string;
+  userId: string;
+  walletId: string;
+  amount: string;
+  currency: string;
+  status: string;
+  bankAccountHolder: string | null;
+  bankIban: string | null;
+  bankBic: string | null;
+  bankCountry: string | null;
+  kycRequired: boolean;
+  processedAt: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  user: { id: string; name: string; email: string; kycStatus: string } | null;
+}
+
 const typeIcons: Record<string, any> = {
   flight: Plane,
   hotel: Hotel,
@@ -195,6 +240,14 @@ export default function AdminDashboard() {
   const [banModalOpen, setBanModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
   const [banReason, setBanReason] = useState("");
+
+  const [withdrawalFilter, setWithdrawalFilter] = useState<string>("pending");
+  const [processWithdrawalId, setProcessWithdrawalId] = useState<string | null>(null);
+  const [processWithdrawalNotes, setProcessWithdrawalNotes] = useState("");
+  const [adjustWalletId, setAdjustWalletId] = useState<string | null>(null);
+  const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustType, setAdjustType] = useState<"credit" | "debit">("credit");
+  const [adjustReason, setAdjustReason] = useState("");
 
   const { data: currentUser, isLoading: userLoading } = useQuery<any>({
     queryKey: ["/api/auth/user"],
@@ -239,6 +292,34 @@ export default function AdminDashboard() {
 
   const { data: archivesData, isLoading: archivesLoading } = useQuery<ArchivedListing[]>({
     queryKey: ["/api/admin/archives"],
+    enabled: !!currentUser?.isAdmin,
+  });
+
+  const { data: walletStats, isLoading: walletStatsLoading, refetch: refetchWalletStats } = useQuery<WalletStats>({
+    queryKey: ["/api/admin/wallet-stats"],
+    enabled: !!currentUser?.isAdmin,
+  });
+
+  const { data: walletsData, isLoading: walletsLoading, refetch: refetchWallets } = useQuery<{
+    wallets: AdminWallet[];
+    pagination: { total: number };
+  }>({
+    queryKey: ["/api/admin/wallets"],
+    enabled: !!currentUser?.isAdmin,
+  });
+
+  const { data: withdrawalsData, isLoading: withdrawalsLoading, refetch: refetchWithdrawals } = useQuery<{
+    withdrawals: AdminWithdrawal[];
+    pagination: { total: number };
+  }>({
+    queryKey: ["/api/admin/withdrawals", withdrawalFilter],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (withdrawalFilter !== "all") params.append("status", withdrawalFilter);
+      const res = await fetch(`/api/admin/withdrawals?${params.toString()}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch withdrawals");
+      return res.json();
+    },
     enabled: !!currentUser?.isAdmin,
   });
 
@@ -308,6 +389,42 @@ export default function AdminDashboard() {
     },
   });
 
+  const processWithdrawalMutation = useMutation({
+    mutationFn: async ({ id, status, notes }: { id: string; status: string; notes?: string }) => {
+      return apiRequest("POST", `/api/admin/withdrawals/${id}/process`, { status, notes });
+    },
+    onSuccess: () => {
+      setProcessWithdrawalId(null);
+      setProcessWithdrawalNotes("");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/withdrawals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/wallet-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/logs"] });
+      toast({ title: "Retrait traité avec succès" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de traiter le retrait", variant: "destructive" });
+    },
+  });
+
+  const adjustWalletMutation = useMutation({
+    mutationFn: async ({ walletId, amount, type, reason }: { walletId: string; amount: string; type: string; reason: string }) => {
+      return apiRequest("POST", `/api/admin/wallets/${walletId}/adjust`, { amount, type, reason });
+    },
+    onSuccess: () => {
+      setAdjustWalletId(null);
+      setAdjustAmount("");
+      setAdjustType("credit");
+      setAdjustReason("");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/wallet-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/logs"] });
+      toast({ title: "Ajustement effectué avec succès" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible d'effectuer l'ajustement", variant: "destructive" });
+    },
+  });
+
   if (userLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -359,7 +476,7 @@ export default function AdminDashboard() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-6 lg:w-auto lg:inline-flex">
           <TabsTrigger value="overview" className="gap-2" data-testid="tab-overview">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden sm:inline">Vue d'ensemble</span>
@@ -370,6 +487,15 @@ export default function AdminDashboard() {
             {stats?.listings?.pending ? (
               <Badge variant="destructive" className="ml-1 h-5 px-1.5 text-xs">
                 {stats.listings.pending}
+              </Badge>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="finance" className="gap-2" data-testid="tab-finance">
+            <Wallet className="h-4 w-4" />
+            <span className="hidden sm:inline">Finance</span>
+            {walletStats?.pendingWithdrawals ? (
+              <Badge variant="destructive" className="ml-1 h-5 px-1.5 text-xs">
+                {walletStats.pendingWithdrawals}
               </Badge>
             ) : null}
           </TabsTrigger>
@@ -1024,6 +1150,230 @@ export default function AdminDashboard() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="finance" className="space-y-6">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Solde disponible total</CardTitle>
+                <Euro className="h-4 w-4 text-green-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="stat-total-available">
+                  {walletStatsLoading ? "-" : `${walletStats?.totalAvailable?.toFixed(2) || "0.00"} EUR`}
+                </div>
+                <p className="text-xs text-muted-foreground">Fonds retirables par les vendeurs</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Solde en attente</CardTitle>
+                <Clock className="h-4 w-4 text-yellow-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="stat-total-pending">
+                  {walletStatsLoading ? "-" : `${walletStats?.totalPending?.toFixed(2) || "0.00"} EUR`}
+                </div>
+                <p className="text-xs text-muted-foreground">En cours de confirmation</p>
+              </CardContent>
+            </Card>
+
+            <Card className="cursor-pointer hover-elevate" onClick={() => setWithdrawalFilter("pending")}>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Retraits en attente</CardTitle>
+                <Banknote className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="stat-pending-withdrawals">
+                  {walletStatsLoading ? "-" : walletStats?.pendingWithdrawals || 0}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {walletStats?.pendingWithdrawalsAmount?.toFixed(2) || "0.00"} EUR au total
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="text-sm font-medium">Retraits ce mois</CardTitle>
+                <TrendingUp className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid="stat-withdrawals-month">
+                  {walletStatsLoading ? "-" : `${walletStats?.completedWithdrawalsThisMonth?.toFixed(2) || "0.00"} EUR`}
+                </div>
+                <p className="text-xs text-muted-foreground">Virements effectués</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
+                <div>
+                  <CardTitle>Demandes de retrait</CardTitle>
+                  <CardDescription>Gérez les demandes de retrait des vendeurs</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select value={withdrawalFilter} onValueChange={setWithdrawalFilter}>
+                    <SelectTrigger className="w-[140px]" data-testid="select-withdrawal-filter">
+                      <SelectValue placeholder="Filtrer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pending">En attente</SelectItem>
+                      <SelectItem value="processing">En cours</SelectItem>
+                      <SelectItem value="completed">Terminés</SelectItem>
+                      <SelectItem value="failed">Échoués</SelectItem>
+                      <SelectItem value="all">Tous</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="icon" onClick={() => refetchWithdrawals()} data-testid="button-refresh-withdrawals">
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {withdrawalsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                ) : !withdrawalsData?.withdrawals.length ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Aucune demande de retrait
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {withdrawalsData.withdrawals.map((withdrawal) => (
+                      <div
+                        key={withdrawal.id}
+                        className="flex items-start justify-between gap-4 p-4 border rounded-md"
+                        data-testid={`withdrawal-${withdrawal.id}`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium">{withdrawal.amount} {withdrawal.currency}</span>
+                            <Badge 
+                              variant={
+                                withdrawal.status === "completed" ? "default" :
+                                withdrawal.status === "pending" ? "secondary" :
+                                withdrawal.status === "processing" ? "outline" :
+                                "destructive"
+                              }
+                            >
+                              {withdrawal.status === "pending" ? "En attente" :
+                               withdrawal.status === "processing" ? "En cours" :
+                               withdrawal.status === "completed" ? "Terminé" :
+                               withdrawal.status === "failed" ? "Échoué" : withdrawal.status}
+                            </Badge>
+                            {withdrawal.kycRequired && (
+                              <Badge variant="outline" className="text-amber-600">
+                                KYC requis
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground flex-wrap">
+                            <span className="flex items-center gap-1">
+                              <User className="h-3 w-3" />
+                              {withdrawal.user?.name || withdrawal.user?.email || "Inconnu"}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {format(new Date(withdrawal.createdAt), "dd/MM/yyyy HH:mm", { locale: fr })}
+                            </span>
+                          </div>
+                          {withdrawal.bankIban && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              IBAN: {withdrawal.bankIban.slice(0, 4)}****{withdrawal.bankIban.slice(-4)}
+                            </p>
+                          )}
+                        </div>
+                        {(withdrawal.status === "pending" || withdrawal.status === "processing") && (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => processWithdrawalMutation.mutate({ id: withdrawal.id, status: "completed" })}
+                              disabled={processWithdrawalMutation.isPending}
+                              data-testid={`button-approve-withdrawal-${withdrawal.id}`}
+                            >
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Approuver
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => setProcessWithdrawalId(withdrawal.id)}
+                              data-testid={`button-reject-withdrawal-${withdrawal.id}`}
+                            >
+                              <XCircle className="h-4 w-4 mr-1" />
+                              Rejeter
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
+                <div>
+                  <CardTitle>Portefeuilles utilisateurs</CardTitle>
+                  <CardDescription>Consultez et ajustez les soldes</CardDescription>
+                </div>
+                <Button variant="outline" size="icon" onClick={() => refetchWallets()} data-testid="button-refresh-wallets">
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {walletsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                ) : !walletsData?.wallets.length ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Aucun portefeuille trouvé
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {walletsData.wallets.slice(0, 10).map((wallet) => (
+                      <div
+                        key={wallet.id}
+                        className="flex items-center justify-between gap-4 p-3 border rounded-md"
+                        data-testid={`wallet-${wallet.id}`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback>{wallet.user?.name?.[0] || "?"}</AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">{wallet.user?.name || wallet.user?.email || "Inconnu"}</p>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <span className="text-green-600">{wallet.availableBalance} EUR dispo</span>
+                              {parseFloat(wallet.pendingBalance) > 0 && (
+                                <span className="text-yellow-600">{wallet.pendingBalance} EUR en attente</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setAdjustWalletId(wallet.id)}
+                          data-testid={`button-adjust-wallet-${wallet.id}`}
+                        >
+                          Ajuster
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
         <TabsContent value="archives" className="space-y-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
@@ -1166,6 +1516,133 @@ export default function AdminDashboard() {
             >
               {banMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Confirmer le bannissement
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!processWithdrawalId} onOpenChange={() => setProcessWithdrawalId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rejeter le retrait</DialogTitle>
+            <DialogDescription>
+              Indiquez la raison du rejet
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="withdrawal-reject-reason">Raison du rejet</Label>
+              <Textarea
+                id="withdrawal-reject-reason"
+                placeholder="Indiquez pourquoi ce retrait est rejeté..."
+                value={processWithdrawalNotes}
+                onChange={(e) => setProcessWithdrawalNotes(e.target.value)}
+                rows={4}
+                data-testid="textarea-withdrawal-reject-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setProcessWithdrawalId(null)} data-testid="button-cancel-withdrawal-reject">
+              Annuler
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (processWithdrawalId) {
+                  processWithdrawalMutation.mutate({ 
+                    id: processWithdrawalId, 
+                    status: "failed", 
+                    notes: processWithdrawalNotes.trim() || "Retrait rejeté par l'administrateur"
+                  });
+                }
+              }}
+              disabled={processWithdrawalMutation.isPending}
+              data-testid="button-confirm-withdrawal-reject"
+            >
+              {processWithdrawalMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Confirmer le rejet
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!adjustWalletId} onOpenChange={() => setAdjustWalletId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ajuster le portefeuille</DialogTitle>
+            <DialogDescription>
+              Effectuez un ajustement manuel du solde
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="adjust-type">Type d'ajustement</Label>
+              <Select value={adjustType} onValueChange={(v) => setAdjustType(v as "credit" | "debit")}>
+                <SelectTrigger data-testid="select-adjust-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="credit">
+                    <span className="flex items-center gap-2">
+                      <Plus className="h-4 w-4 text-green-500" />
+                      Crédit (ajouter)
+                    </span>
+                  </SelectItem>
+                  <SelectItem value="debit">
+                    <span className="flex items-center gap-2">
+                      <Minus className="h-4 w-4 text-red-500" />
+                      Débit (retirer)
+                    </span>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="adjust-amount">Montant (EUR)</Label>
+              <Input
+                id="adjust-amount"
+                type="number"
+                placeholder="0.00"
+                value={adjustAmount}
+                onChange={(e) => setAdjustAmount(e.target.value)}
+                step="0.01"
+                min="0.01"
+                data-testid="input-adjust-amount"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="adjust-reason">Raison</Label>
+              <Textarea
+                id="adjust-reason"
+                placeholder="Indiquez la raison de l'ajustement..."
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+                rows={3}
+                data-testid="textarea-adjust-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAdjustWalletId(null)} data-testid="button-cancel-adjust">
+              Annuler
+            </Button>
+            <Button
+              onClick={() => {
+                if (adjustWalletId && adjustAmount && adjustReason.trim()) {
+                  adjustWalletMutation.mutate({
+                    walletId: adjustWalletId,
+                    amount: adjustAmount,
+                    type: adjustType,
+                    reason: adjustReason.trim(),
+                  });
+                }
+              }}
+              disabled={!adjustAmount || !adjustReason.trim() || adjustWalletMutation.isPending}
+              data-testid="button-confirm-adjust"
+            >
+              {adjustWalletMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Confirmer l'ajustement
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -45,7 +45,7 @@ Preferred communication style: Simple, everyday language.
 - **User Dashboard**: Overview of user's listings, transactions, messages, and favorites.
 - **Reviews**: Post-transaction rating system (1-5 stars) for buyers and sellers, with reply and reporting functionalities.
 - **Notifications**: Real-time user notification system for various events (messages, document status, transactions, disputes, reviews).
-- **Admin System**: Dispute management with detailed analytics, resolution workflows (refund processing), and audit logging. Document verification workflow.
+- **Admin System**: Dispute management with detailed analytics, resolution workflows (refund processing), and audit logging. Document verification workflow. **Finance tab** for wallet management (view all wallets, approve/reject withdrawals, manual balance adjustments with full audit trail).
 - **Advanced Search**: Filter listings by type (flight/hotel/activity), destination, price range (0-5000€), and travel dates.
 
 ### Mobile Optimization
