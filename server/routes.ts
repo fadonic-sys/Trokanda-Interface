@@ -10,8 +10,9 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { ObjectStorageService, ObjectNotFoundError, registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { supabaseStorageService } from "./supabaseStorageService";
 
-// Initialize object storage service
+// Initialize object storage service (legacy - kept for backward compatibility)
 const objectStorageService = new ObjectStorageService();
 
 // Fallback to local uploads directory for legacy files
@@ -93,42 +94,23 @@ export async function registerRoutes(
     }
   });
 
-  // Image upload endpoint for listings - uses cloud storage
+  // Image upload endpoint for listings - uses Supabase Storage
   app.post("/api/upload/image", isAuthenticated, imageUpload.single("image"), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "Aucune image uploadée" });
       }
       
-      // Get presigned URL for cloud storage upload
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      // Upload to Supabase Storage
+      const imageUrl = await supabaseStorageService.uploadImage(
+        req.file.buffer,
+        req.file.mimetype
+      );
       
-      // Upload the file buffer directly to cloud storage
-      const response = await fetch(uploadURL, {
-        method: 'PUT',
-        body: req.file.buffer,
-        headers: {
-          'Content-Type': req.file.mimetype,
-        },
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to upload to cloud storage');
-      }
-      
-      // Set ACL policy to make the image public
-      await objectStorageService.trySetObjectEntityAclPolicy(objectPath, {
-        owner: req.user.claims.sub,
-        visibility: 'public',
-      });
-      
-      // Return the object path as the image URL
-      const imageUrl = objectPath;
       res.json({ 
         success: true, 
         imageUrl,
-        filename: path.basename(objectPath),
+        filename: imageUrl.split('/').pop(),
         message: "Image uploadée avec succès" 
       });
     } catch (error) {

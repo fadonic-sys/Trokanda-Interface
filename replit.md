@@ -25,10 +25,10 @@ Preferred communication style: Simple, everyday language.
 - **Session Management**: `express-session` with PostgreSQL store
 
 ### Data Storage
-- **Database**: PostgreSQL via Drizzle ORM (single database shared between dev and production)
+- **Database**: Supabase PostgreSQL (eu-central-1 region) via Drizzle ORM
 - **Schema**: Shared between client and server (`shared/schema.ts`)
 - **Key Entities**: `users`, `listings`, `transactions`, `messages`, `favorites`, `sessions`, `listing_documents`, `reviews`, `notifications`, `admin_audit_log`.
-- **File Storage**: Replit Object Storage (Google Cloud Storage) for persistent image and document storage across deployments. Files are served from `/objects/*` endpoints.
+- **File Storage**: Supabase Storage for persistent image storage. Images are stored in the `uploads` bucket and served via public URLs (`https://bkrabcixpdvvgpdnnwap.supabase.co/storage/v1/object/public/uploads/...`).
 
 ### Payment Processing
 - **Provider**: Stripe (via Replit connector)
@@ -37,7 +37,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Core Features
 - **Listing Management**: Create, view, update, delete listings; image upload and document upload with verification for listings.
-- **Image Upload**: Sellers can upload custom images (JPG, PNG, WebP up to 5MB) for their listings via `/api/upload/image`. Images are stored in Replit Object Storage for persistence across deployments and served from `/objects/*` endpoints.
+- **Image Upload**: Sellers can upload custom images (JPG, PNG, WebP up to 5MB) for their listings via `/api/upload/image`. Images are stored in Supabase Storage and served via public URLs.
 - **Transaction Management**: Secure purchase flow, status tracking (pending, escrowed, transfer_declared, receipt_confirmed, completed), document exchange, dispute resolution system.
 - **Messaging**: Internal messaging between users with conversation tracking and unread counts. Dedicated Messagerie page (`/messagerie`) for centralized message management with search, conversation list, and real-time message threads.
 - **User Dashboard**: Overview of user's listings, transactions, messages, and favorites.
@@ -57,7 +57,7 @@ Preferred communication style: Simple, everyday language.
 ### Third-Party Services
 - **Stripe**: Payment gateway and Connect for seller payouts (`stripe-replit-sync`).
 - **Replit Auth**: OpenID Connect for user authentication (`openid-client`).
-- **PostgreSQL**: Database service (provisioned by Replit).
+- **Supabase**: PostgreSQL database (eu-central-1) and Storage for file uploads.
 
 ### Key NPM Packages
 - `drizzle-orm`, `drizzle-kit`: Database ORM and migrations.
