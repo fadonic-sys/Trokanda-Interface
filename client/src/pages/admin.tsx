@@ -1307,7 +1307,7 @@ export default function AdminDashboard() {
                               </span>
                               <span className="flex items-center gap-1">
                                 <Calendar className="h-3 w-3" />
-                                {format(new Date(listing.travelDate), "dd/MM/yyyy", { locale: fr })}
+                                {listing.travelDate}
                               </span>
                             </div>
                             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">

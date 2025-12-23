@@ -2464,9 +2464,21 @@ export async function registerRoutes(
     try {
       const stats = await storage.getWalletStats();
       res.json(stats);
-    } catch (error) {
-      console.error("Error fetching wallet stats:", error);
-      res.status(500).json({ message: "Erreur serveur" });
+    } catch (error: any) {
+      if (error?.code === '42P01') {
+        res.json({
+          totalAvailable: 0,
+          totalPending: 0,
+          totalLocked: 0,
+          totalCashback: 0,
+          pendingWithdrawals: 0,
+          pendingWithdrawalsAmount: 0,
+          completedWithdrawalsThisMonth: 0,
+        });
+      } else {
+        console.error("Error fetching wallet stats:", error);
+        res.status(500).json({ message: "Erreur serveur" });
+      }
     }
   });
 
@@ -2490,9 +2502,13 @@ export async function registerRoutes(
           limit: parseInt(limit as string),
         },
       });
-    } catch (error) {
-      console.error("Error fetching wallets:", error);
-      res.status(500).json({ message: "Erreur serveur" });
+    } catch (error: any) {
+      if (error?.code === '42P01') {
+        res.json({ wallets: [], pagination: { total: 0, page: 1, limit: 20 } });
+      } else {
+        console.error("Error fetching wallets:", error);
+        res.status(500).json({ message: "Erreur serveur" });
+      }
     }
   });
 
@@ -2569,9 +2585,13 @@ export async function registerRoutes(
           limit: parseInt(limit as string),
         },
       });
-    } catch (error) {
-      console.error("Error fetching withdrawals:", error);
-      res.status(500).json({ message: "Erreur serveur" });
+    } catch (error: any) {
+      if (error?.code === '42P01') {
+        res.json({ withdrawals: [], pagination: { total: 0, page: 1, limit: 20 } });
+      } else {
+        console.error("Error fetching withdrawals:", error);
+        res.status(500).json({ message: "Erreur serveur" });
+      }
     }
   });
 
