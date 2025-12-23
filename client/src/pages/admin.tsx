@@ -39,6 +39,8 @@ import {
   Banknote,
   Plus,
   Minus,
+  Trash2,
+  Settings,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -249,6 +251,13 @@ export default function AdminDashboard() {
   const [adjustType, setAdjustType] = useState<"credit" | "debit">("credit");
   const [adjustReason, setAdjustReason] = useState("");
 
+  const [manageSearch, setManageSearch] = useState("");
+  const [manageStatusFilter, setManageStatusFilter] = useState<string>("all");
+  const [manageTypeFilter, setManageTypeFilter] = useState<string>("all");
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [listingToDelete, setListingToDelete] = useState<any | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+
   const { data: currentUser, isLoading: userLoading } = useQuery<any>({
     queryKey: ["/api/auth/user"],
   });
@@ -318,6 +327,23 @@ export default function AdminDashboard() {
       if (withdrawalFilter !== "all") params.append("status", withdrawalFilter);
       const res = await fetch(`/api/admin/withdrawals?${params.toString()}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch withdrawals");
+      return res.json();
+    },
+    enabled: !!currentUser?.isAdmin,
+  });
+
+  const { data: allListingsData, isLoading: allListingsLoading, refetch: refetchAllListings } = useQuery<{
+    listings: any[];
+    pagination: { total: number; page: number; limit: number; totalPages: number };
+  }>({
+    queryKey: ["/api/admin/listings/all", manageSearch, manageStatusFilter, manageTypeFilter],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (manageSearch) params.append("search", manageSearch);
+      if (manageStatusFilter !== "all") params.append("status", manageStatusFilter);
+      if (manageTypeFilter !== "all") params.append("type", manageTypeFilter);
+      const res = await fetch(`/api/admin/listings/all?${params.toString()}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch listings");
       return res.json();
     },
     enabled: !!currentUser?.isAdmin,
@@ -425,6 +451,29 @@ export default function AdminDashboard() {
     },
   });
 
+  const deleteListingMutation = useMutation({
+    mutationFn: async ({ listingId, reason }: { listingId: string; reason?: string }) => {
+      return apiRequest("DELETE", `/api/admin/listings/${listingId}`, { reason });
+    },
+    onSuccess: () => {
+      setDeleteModalOpen(false);
+      setListingToDelete(null);
+      setDeleteReason("");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/listings/all"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/listings/pending"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/logs"] });
+      toast({ title: "Annonce supprimée avec succès" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Erreur", 
+        description: error?.message || "Impossible de supprimer l'annonce", 
+        variant: "destructive" 
+      });
+    },
+  });
+
   if (userLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -476,19 +525,23 @@ export default function AdminDashboard() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-6 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-7 lg:w-auto lg:inline-flex">
           <TabsTrigger value="overview" className="gap-2" data-testid="tab-overview">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden sm:inline">Vue d'ensemble</span>
           </TabsTrigger>
           <TabsTrigger value="listings" className="gap-2" data-testid="tab-listings">
             <ClipboardList className="h-4 w-4" />
-            <span className="hidden sm:inline">Annonces</span>
+            <span className="hidden sm:inline">Modération</span>
             {stats?.listings?.pending ? (
               <Badge variant="destructive" className="ml-1 h-5 px-1.5 text-xs">
                 {stats.listings.pending}
               </Badge>
             ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="manage" className="gap-2" data-testid="tab-manage">
+            <Settings className="h-4 w-4" />
+            <span className="hidden sm:inline">Gestion</span>
           </TabsTrigger>
           <TabsTrigger value="finance" className="gap-2" data-testid="tab-finance">
             <Wallet className="h-4 w-4" />
@@ -1150,6 +1203,154 @@ export default function AdminDashboard() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="manage" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <CardTitle>Gestion des annonces</CardTitle>
+                  <CardDescription>Voir et supprimer toutes les annonces de la plateforme</CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Rechercher..."
+                      value={manageSearch}
+                      onChange={(e) => setManageSearch(e.target.value)}
+                      className="pl-9 w-48"
+                      data-testid="input-manage-search"
+                    />
+                  </div>
+                  <Select value={manageStatusFilter} onValueChange={setManageStatusFilter}>
+                    <SelectTrigger className="w-32" data-testid="select-manage-status">
+                      <SelectValue placeholder="Statut" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tous</SelectItem>
+                      <SelectItem value="active">Actif</SelectItem>
+                      <SelectItem value="sold">Vendu</SelectItem>
+                      <SelectItem value="expired">Expiré</SelectItem>
+                      <SelectItem value="archived">Archivé</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={manageTypeFilter} onValueChange={setManageTypeFilter}>
+                    <SelectTrigger className="w-32" data-testid="select-manage-type">
+                      <SelectValue placeholder="Type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tous</SelectItem>
+                      <SelectItem value="flight">Vol</SelectItem>
+                      <SelectItem value="hotel">Hôtel</SelectItem>
+                      <SelectItem value="activity">Activité</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => refetchAllListings()}
+                    data-testid="button-refresh-manage"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {allListingsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : !allListingsData?.listings?.length ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Aucune annonce trouvée
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground mb-4">
+                    {allListingsData.pagination.total} annonce{allListingsData.pagination.total > 1 ? "s" : ""} trouvée{allListingsData.pagination.total > 1 ? "s" : ""}
+                  </p>
+                  {allListingsData.listings.map((listing) => {
+                    const TypeIcon = typeIcons[listing.type] || FileText;
+                    const statusColors: Record<string, string> = {
+                      active: "bg-green-500/10 text-green-600 dark:text-green-400",
+                      sold: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+                      expired: "bg-gray-500/10 text-gray-600 dark:text-gray-400",
+                      archived: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400",
+                    };
+                    const statusLabels: Record<string, string> = {
+                      active: "Actif",
+                      sold: "Vendu",
+                      expired: "Expiré",
+                      archived: "Archivé",
+                    };
+                    return (
+                      <div
+                        key={listing.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border bg-card"
+                        data-testid={`manage-listing-${listing.id}`}
+                      >
+                        <div className="flex items-start gap-3 flex-1 min-w-0">
+                          <div className="p-2 rounded-lg bg-muted">
+                            <TypeIcon className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-medium truncate">{listing.title}</h4>
+                            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3" />
+                                {listing.destination}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Euro className="h-3 w-3" />
+                                {Number(listing.sellingPrice).toFixed(2)} EUR
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Calendar className="h-3 w-3" />
+                                {format(new Date(listing.travelDate), "dd/MM/yyyy", { locale: fr })}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                              <User className="h-3 w-3" />
+                              {listing.seller?.name || "Vendeur inconnu"}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Badge className={statusColors[listing.status] || "bg-gray-500/10"}>
+                            {statusLabels[listing.status] || listing.status}
+                          </Badge>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            data-testid={`button-view-listing-${listing.id}`}
+                          >
+                            <Link href={`/listing/${listing.id}`}>
+                              Voir
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => {
+                              setListingToDelete(listing);
+                              setDeleteModalOpen(true);
+                            }}
+                            data-testid={`button-delete-listing-${listing.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="finance" className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Card>
@@ -1643,6 +1844,73 @@ export default function AdminDashboard() {
             >
               {adjustWalletMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Confirmer l'ajustement
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              Supprimer l'annonce
+            </DialogTitle>
+            <DialogDescription>
+              Cette action est irréversible. L'annonce sera définitivement supprimée de la plateforme.
+            </DialogDescription>
+          </DialogHeader>
+          {listingToDelete && (
+            <div className="py-4">
+              <div className="p-4 rounded-lg border bg-muted/50">
+                <h4 className="font-medium">{listingToDelete.title}</h4>
+                <p className="text-sm text-muted-foreground">
+                  {listingToDelete.destination} - {Number(listingToDelete.sellingPrice).toFixed(2)} EUR
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Vendeur: {listingToDelete.seller?.name || "Inconnu"}
+                </p>
+              </div>
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="delete-reason">Raison de la suppression (optionnel)</Label>
+                <Textarea
+                  id="delete-reason"
+                  placeholder="Indiquez la raison de la suppression..."
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  rows={2}
+                  data-testid="textarea-delete-reason"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setDeleteModalOpen(false);
+                setListingToDelete(null);
+                setDeleteReason("");
+              }} 
+              data-testid="button-cancel-delete"
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (listingToDelete) {
+                  deleteListingMutation.mutate({
+                    listingId: listingToDelete.id,
+                    reason: deleteReason.trim() || undefined,
+                  });
+                }
+              }}
+              disabled={deleteListingMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteListingMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Supprimer définitivement
             </Button>
           </DialogFooter>
         </DialogContent>

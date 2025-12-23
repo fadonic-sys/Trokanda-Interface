@@ -2,8 +2,10 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertListingSchema, insertMessageSchema, insertDisputeSchema } from "@shared/schema";
+import { insertListingSchema, insertMessageSchema, insertDisputeSchema, listings, listingDocuments, favorites, type Listing } from "@shared/schema";
 import { z } from "zod";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 import { stripeService, calculateFees, COMMISSION } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import multer from "multer";
@@ -2186,6 +2188,125 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Error fetching archived listings:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Get all listings (for management)
+  app.get("/api/admin/listings/all", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const { search, status, type, page = "1", limit = "50" } = req.query;
+      
+      const allListings = await db.select().from(listings).orderBy(desc(listings.createdAt));
+      
+      let filteredListings = allListings;
+      
+      if (search) {
+        const searchLower = (search as string).toLowerCase();
+        filteredListings = filteredListings.filter(l => 
+          l.title.toLowerCase().includes(searchLower) || 
+          l.destination.toLowerCase().includes(searchLower)
+        );
+      }
+      
+      if (status && status !== "all") {
+        filteredListings = filteredListings.filter(l => l.status === status);
+      }
+      
+      if (type && type !== "all") {
+        filteredListings = filteredListings.filter(l => l.type === type);
+      }
+      
+      const pageNum = parseInt(page as string);
+      const limitNum = parseInt(limit as string);
+      const offset = (pageNum - 1) * limitNum;
+      const paginatedListings = filteredListings.slice(offset, offset + limitNum);
+      
+      const listingsWithSeller = await Promise.all(
+        paginatedListings.map(async (listing) => {
+          const seller = await storage.getUser(listing.sellerId);
+          return {
+            ...listing,
+            seller: seller ? { id: seller.id, name: seller.name, email: seller.email } : null,
+          };
+        })
+      );
+
+      res.json({
+        listings: listingsWithSeller,
+        pagination: { 
+          total: filteredListings.length,
+          page: pageNum,
+          limit: limitNum,
+          totalPages: Math.ceil(filteredListings.length / limitNum)
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching all listings:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Admin: Delete a listing
+  app.delete("/api/admin/listings/:id", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const adminId = req.user.claims.sub;
+      const listingId = req.params.id;
+      const { reason } = req.body;
+
+      const listing = await storage.getListing(listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Annonce non trouvée" });
+      }
+
+      // Check if there are active transactions
+      const activeTransactions = await storage.getTransactionsByListing(listingId);
+      const hasActiveTransaction = activeTransactions.some(t => 
+        !["completed", "cancelled", "refunded"].includes(t.status)
+      );
+      
+      if (hasActiveTransaction) {
+        return res.status(400).json({ 
+          message: "Impossible de supprimer cette annonce car elle a des transactions en cours" 
+        });
+      }
+
+      // Delete related data first
+      await db.delete(listingDocuments).where(eq(listingDocuments.listingId, listingId));
+      await db.delete(favorites).where(eq(favorites.listingId, listingId));
+      
+      // Delete the listing
+      await storage.deleteListing(listingId);
+
+      // Notify the seller
+      await storage.createNotification({
+        userId: listing.sellerId,
+        type: "document_rejected",
+        title: "Annonce supprimée",
+        message: reason 
+          ? `Votre annonce "${listing.title}" a été supprimée par un administrateur. Raison: ${reason}`
+          : `Votre annonce "${listing.title}" a été supprimée par un administrateur.`,
+        actionUrl: `/dashboard`,
+      });
+
+      await storage.createAdminAuditLog({
+        adminId,
+        action: "listing_deleted",
+        targetType: "listing",
+        targetId: listingId,
+        details: { 
+          listingTitle: listing.title, 
+          listingType: listing.type,
+          sellerId: listing.sellerId,
+          reason: reason || "Aucune raison fournie" 
+        },
+        ipAddress: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      res.json({ success: true, message: "Annonce supprimée avec succès" });
+    } catch (error) {
+      console.error("Error deleting listing:", error);
       res.status(500).json({ message: "Erreur serveur" });
     }
   });
