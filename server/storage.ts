@@ -179,6 +179,14 @@ export interface IStorage {
   getPendingWithdrawals(): Promise<WithdrawalRequest[]>;
   updateWithdrawalStatus(id: string, status: WithdrawalStatus, processedBy?: string, failureReason?: string, stripePayoutId?: string): Promise<WithdrawalRequest | undefined>;
   canWithdraw(userId: string, amount: number): Promise<{ allowed: boolean; reason?: string; message?: string; kycRequired?: boolean }>;
+  
+  // Admin Wallet Management
+  getAllWallets(filters?: { search?: string; minBalance?: number; page?: number; limit?: number }): Promise<{ wallets: (Wallet & { user: User | null })[]; total: number }>;
+  getWalletById(walletId: string): Promise<(Wallet & { user: User | null }) | undefined>;
+  getAllWithdrawalRequests(filters?: { status?: WithdrawalStatus; page?: number; limit?: number }): Promise<{ withdrawals: (WithdrawalRequest & { user: User | null })[]; total: number }>;
+  processWithdrawal(id: string, status: WithdrawalStatus, processedBy: string, notes?: string): Promise<WithdrawalRequest | undefined>;
+  adminAdjustWallet(walletId: string, amount: number, type: "credit" | "debit", reason: string, adminId: string): Promise<WalletTransaction>;
+  getWalletStats(): Promise<{ totalAvailable: number; totalPending: number; totalLocked: number; totalCashback: number; pendingWithdrawals: number; pendingWithdrawalsAmount: number; completedWithdrawalsThisMonth: number }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1662,6 +1670,229 @@ export class DatabaseStorage implements IStorage {
     }
     
     return { allowed: true };
+  }
+
+  // Admin Wallet Management
+  async getAllWallets(filters?: { search?: string; minBalance?: number; page?: number; limit?: number }): Promise<{ wallets: (Wallet & { user: User | null })[]; total: number }> {
+    const page = filters?.page ?? 1;
+    const limit = filters?.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    let baseQuery = db.select({
+      wallet: wallets,
+      user: users,
+    }).from(wallets)
+      .leftJoin(users, eq(wallets.userId, users.id))
+      .$dynamic();
+
+    const conditions: any[] = [];
+    
+    if (filters?.search) {
+      conditions.push(
+        or(
+          ilike(users.email, `%${filters.search}%`),
+          ilike(users.name, `%${filters.search}%`)
+        )
+      );
+    }
+    
+    if (filters?.minBalance !== undefined) {
+      conditions.push(
+        gte(sql`CAST(${wallets.availableBalance} AS NUMERIC) + CAST(${wallets.pendingBalance} AS NUMERIC)`, filters.minBalance)
+      );
+    }
+
+    if (conditions.length > 0) {
+      baseQuery = baseQuery.where(and(...conditions));
+    }
+
+    const results = await baseQuery
+      .orderBy(desc(wallets.updatedAt))
+      .limit(limit)
+      .offset(offset);
+
+    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(wallets)
+      .leftJoin(users, eq(wallets.userId, users.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined);
+
+    return {
+      wallets: results.map(r => ({ ...r.wallet, user: r.user })),
+      total: Number(countResult?.count ?? 0),
+    };
+  }
+
+  async getWalletById(walletId: string): Promise<(Wallet & { user: User | null }) | undefined> {
+    const [result] = await db.select({
+      wallet: wallets,
+      user: users,
+    }).from(wallets)
+      .leftJoin(users, eq(wallets.userId, users.id))
+      .where(eq(wallets.id, walletId));
+    
+    if (!result) return undefined;
+    return { ...result.wallet, user: result.user };
+  }
+
+  async getAllWithdrawalRequests(filters?: { status?: WithdrawalStatus; page?: number; limit?: number }): Promise<{ withdrawals: (WithdrawalRequest & { user: User | null })[]; total: number }> {
+    const page = filters?.page ?? 1;
+    const limit = filters?.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    let baseQuery = db.select({
+      withdrawal: withdrawalRequests,
+      user: users,
+    }).from(withdrawalRequests)
+      .leftJoin(users, eq(withdrawalRequests.userId, users.id))
+      .$dynamic();
+
+    if (filters?.status) {
+      baseQuery = baseQuery.where(eq(withdrawalRequests.status, filters.status));
+    }
+
+    const results = await baseQuery
+      .orderBy(desc(withdrawalRequests.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const countCondition = filters?.status ? eq(withdrawalRequests.status, filters.status) : undefined;
+    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(withdrawalRequests)
+      .where(countCondition);
+
+    return {
+      withdrawals: results.map(r => ({ ...r.withdrawal, user: r.user })),
+      total: Number(countResult?.count ?? 0),
+    };
+  }
+
+  async processWithdrawal(id: string, status: WithdrawalStatus, processedBy: string, notes?: string): Promise<WithdrawalRequest | undefined> {
+    const withdrawal = await this.getWithdrawalRequest(id);
+    if (!withdrawal) return undefined;
+
+    const updateData: any = {
+      status,
+      processedBy,
+      processedAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    if (notes) {
+      updateData.failureReason = notes;
+    }
+
+    const [updated] = await db.update(withdrawalRequests)
+      .set(updateData)
+      .where(eq(withdrawalRequests.id, id))
+      .returning();
+
+    if (status === "completed") {
+      await this.createAdminAuditLog({
+        adminId: processedBy,
+        action: "withdrawal_approved",
+        targetType: "withdrawal",
+        targetId: id,
+        details: { amount: withdrawal.amount, userId: withdrawal.userId },
+      });
+    } else if (status === "failed" || status === "cancelled") {
+      const wallet = await this.getWallet(withdrawal.userId);
+      if (wallet) {
+        const newAvailable = parseFloat(wallet.availableBalance) + parseFloat(withdrawal.amount);
+        await this.updateWalletBalances(wallet.id, {
+          availableBalance: newAvailable.toFixed(2),
+        });
+      }
+      
+      await this.createAdminAuditLog({
+        adminId: processedBy,
+        action: "withdrawal_rejected",
+        targetType: "withdrawal",
+        targetId: id,
+        details: { amount: withdrawal.amount, userId: withdrawal.userId, reason: notes },
+      });
+    }
+
+    return updated;
+  }
+
+  async adminAdjustWallet(walletId: string, amount: number, type: "credit" | "debit", reason: string, adminId: string): Promise<WalletTransaction> {
+    const walletData = await this.getWalletById(walletId);
+    if (!walletData) throw new Error("Portefeuille non trouvé");
+
+    const currentBalance = parseFloat(walletData.availableBalance);
+    let newBalance: number;
+    
+    if (type === "credit") {
+      newBalance = currentBalance + amount;
+    } else {
+      if (currentBalance < amount) throw new Error("Solde insuffisant");
+      newBalance = currentBalance - amount;
+    }
+
+    await this.updateWalletBalances(walletId, {
+      availableBalance: newBalance.toFixed(2),
+    });
+
+    const [transaction] = await db.insert(walletTransactions).values({
+      walletId,
+      type: type === "credit" ? "refund" : "fee",
+      direction: type,
+      amount: amount.toFixed(2),
+      balanceAfter: newBalance.toFixed(2),
+      status: "completed",
+      description: `[Admin] ${reason}`,
+      metadata: { adminId, reason },
+    }).returning();
+
+    await this.createAdminAuditLog({
+      adminId,
+      action: "wallet_adjustment",
+      targetType: "wallet",
+      targetId: walletId,
+      details: { type, amount, reason, userId: walletData.userId },
+    });
+
+    return transaction;
+  }
+
+  async getWalletStats(): Promise<{ totalAvailable: number; totalPending: number; totalLocked: number; totalCashback: number; pendingWithdrawals: number; pendingWithdrawalsAmount: number; completedWithdrawalsThisMonth: number }> {
+    const [walletTotals] = await db.select({
+      totalAvailable: sql<string>`COALESCE(SUM(CAST(${wallets.availableBalance} AS NUMERIC)), 0)`,
+      totalPending: sql<string>`COALESCE(SUM(CAST(${wallets.pendingBalance} AS NUMERIC)), 0)`,
+      totalLocked: sql<string>`COALESCE(SUM(CAST(${wallets.lockedBalance} AS NUMERIC)), 0)`,
+      totalCashback: sql<string>`COALESCE(SUM(CAST(${wallets.cashbackBalance} AS NUMERIC)), 0)`,
+    }).from(wallets);
+
+    const [pendingWithdrawalStats] = await db.select({
+      count: sql<number>`count(*)`,
+      amount: sql<string>`COALESCE(SUM(CAST(${withdrawalRequests.amount} AS NUMERIC)), 0)`,
+    }).from(withdrawalRequests)
+      .where(or(
+        eq(withdrawalRequests.status, "pending"),
+        eq(withdrawalRequests.status, "processing")
+      ));
+
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    const [completedThisMonth] = await db.select({
+      amount: sql<string>`COALESCE(SUM(CAST(${withdrawalRequests.amount} AS NUMERIC)), 0)`,
+    }).from(withdrawalRequests)
+      .where(and(
+        eq(withdrawalRequests.status, "completed"),
+        gte(withdrawalRequests.processedAt, startOfMonth)
+      ));
+
+    return {
+      totalAvailable: parseFloat(walletTotals?.totalAvailable ?? "0"),
+      totalPending: parseFloat(walletTotals?.totalPending ?? "0"),
+      totalLocked: parseFloat(walletTotals?.totalLocked ?? "0"),
+      totalCashback: parseFloat(walletTotals?.totalCashback ?? "0"),
+      pendingWithdrawals: Number(pendingWithdrawalStats?.count ?? 0),
+      pendingWithdrawalsAmount: parseFloat(pendingWithdrawalStats?.amount ?? "0"),
+      completedWithdrawalsThisMonth: parseFloat(completedThisMonth?.amount ?? "0"),
+    };
   }
 }
 
