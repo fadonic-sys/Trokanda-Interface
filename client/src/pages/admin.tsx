@@ -1159,7 +1159,7 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="stat-total-available">
-                  {walletStatsLoading ? "-" : `${walletStats?.totalAvailable?.toFixed(2) || "0.00"} EUR`}
+                  {walletStatsLoading ? "-" : `${Number(walletStats?.totalAvailable || 0).toFixed(2)} EUR`}
                 </div>
                 <p className="text-xs text-muted-foreground">Fonds retirables par les vendeurs</p>
               </CardContent>
@@ -1172,7 +1172,7 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="stat-total-pending">
-                  {walletStatsLoading ? "-" : `${walletStats?.totalPending?.toFixed(2) || "0.00"} EUR`}
+                  {walletStatsLoading ? "-" : `${Number(walletStats?.totalPending || 0).toFixed(2)} EUR`}
                 </div>
                 <p className="text-xs text-muted-foreground">En cours de confirmation</p>
               </CardContent>
@@ -1188,7 +1188,7 @@ export default function AdminDashboard() {
                   {walletStatsLoading ? "-" : walletStats?.pendingWithdrawals || 0}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {walletStats?.pendingWithdrawalsAmount?.toFixed(2) || "0.00"} EUR au total
+                  {Number(walletStats?.pendingWithdrawalsAmount || 0).toFixed(2)} EUR au total
                 </p>
               </CardContent>
             </Card>
@@ -1200,7 +1200,7 @@ export default function AdminDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="stat-withdrawals-month">
-                  {walletStatsLoading ? "-" : `${walletStats?.completedWithdrawalsThisMonth?.toFixed(2) || "0.00"} EUR`}
+                  {walletStatsLoading ? "-" : `${Number(walletStats?.completedWithdrawalsThisMonth || 0).toFixed(2)} EUR`}
                 </div>
                 <p className="text-xs text-muted-foreground">Virements effectués</p>
               </CardContent>
