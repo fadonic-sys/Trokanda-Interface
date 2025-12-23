@@ -3213,5 +3213,102 @@ Si l'utilisateur n'a pas d'historique, recommande des annonces variées et popul
     }
   });
 
+  // ==========================================
+  // PUSH NOTIFICATIONS ROUTES
+  // ==========================================
+
+  // Get VAPID public key for client-side subscription
+  app.get("/api/push/vapid-key", (req, res) => {
+    const { getVapidPublicKey, isPushConfigured } = require("./push-service");
+    res.json({ 
+      publicKey: getVapidPublicKey(),
+      isConfigured: isPushConfigured(),
+    });
+  });
+
+  // Subscribe to push notifications
+  app.post("/api/push/subscribe", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { endpoint, keys, userAgent, platform } = req.body;
+
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        return res.status(400).json({ message: "Données de subscription invalides" });
+      }
+
+      const subscription = await storage.createPushSubscription({
+        userId,
+        endpoint,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
+        userAgent,
+        platform,
+        isActive: true,
+      });
+
+      res.json({ success: true, subscriptionId: subscription.id });
+    } catch (error) {
+      console.error("Error creating push subscription:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Unsubscribe from push notifications
+  app.post("/api/push/unsubscribe", isAuthenticated, async (req: any, res) => {
+    try {
+      const { endpoint } = req.body;
+
+      if (!endpoint) {
+        return res.status(400).json({ message: "Endpoint requis" });
+      }
+
+      const deleted = await storage.deletePushSubscriptionByEndpoint(endpoint);
+      
+      res.json({ success: deleted });
+    } catch (error) {
+      console.error("Error removing push subscription:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Get user's push subscriptions
+  app.get("/api/push/subscriptions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const subscriptions = await storage.getPushSubscriptionsByUser(userId);
+      
+      res.json({ 
+        subscriptions: subscriptions.map(s => ({
+          id: s.id,
+          platform: s.platform,
+          isActive: s.isActive,
+          createdAt: s.createdAt,
+        })),
+      });
+    } catch (error) {
+      console.error("Error fetching push subscriptions:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
+  // Test push notification (for debugging - only for admin)
+  app.post("/api/push/test", isAuthenticated, isAdminMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { sendPushNotification } = require("./push-service");
+      
+      const result = await sendPushNotification(userId, {
+        title: "Test TROKANDA",
+        body: "Les notifications push fonctionnent correctement !",
+        url: "/",
+      });
+
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Error sending test push:", error);
+      res.status(500).json({ message: "Erreur serveur" });
+    }
+  });
+
   return httpServer;
 }

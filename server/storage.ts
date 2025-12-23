@@ -18,9 +18,10 @@ import {
   type Wallet, type InsertWallet,
   type WalletTransaction, type InsertWalletTransaction,
   type WithdrawalRequest, type InsertWithdrawalRequest, type WithdrawalStatus,
+  type PushSubscription, type InsertPushSubscription,
   users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
   listingDocuments, reviews, reviewReports, notifications, userActivities, aiRecommendations, kycDocuments,
-  wallets, walletTransactions, withdrawalRequests,
+  wallets, walletTransactions, withdrawalRequests, pushSubscriptions,
   type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus, type ModerationStatus,
   KYC_WITHDRAWAL_THRESHOLD
 } from "@shared/schema";
@@ -187,6 +188,14 @@ export interface IStorage {
   processWithdrawal(id: string, status: WithdrawalStatus, processedBy: string, notes?: string): Promise<WithdrawalRequest | undefined>;
   adminAdjustWallet(walletId: string, amount: number, type: "credit" | "debit", reason: string, adminId: string): Promise<WalletTransaction>;
   getWalletStats(): Promise<{ totalAvailable: number; totalPending: number; totalLocked: number; totalCashback: number; pendingWithdrawals: number; pendingWithdrawalsAmount: number; completedWithdrawalsThisMonth: number }>;
+  
+  createPushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription>;
+  getPushSubscriptionsByUser(userId: string): Promise<PushSubscription[]>;
+  getPushSubscriptionByEndpoint(endpoint: string): Promise<PushSubscription | undefined>;
+  updatePushSubscription(id: string, updates: Partial<InsertPushSubscription>): Promise<PushSubscription | undefined>;
+  deletePushSubscription(id: string): Promise<boolean>;
+  deletePushSubscriptionByEndpoint(endpoint: string): Promise<boolean>;
+  deactivatePushSubscription(endpoint: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1893,6 +1902,75 @@ export class DatabaseStorage implements IStorage {
       pendingWithdrawalsAmount: parseFloat(pendingWithdrawalStats?.amount ?? "0"),
       completedWithdrawalsThisMonth: parseFloat(completedThisMonth?.amount ?? "0"),
     };
+  }
+
+  async createPushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription> {
+    const existing = await db.select().from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, subscription.endpoint))
+      .limit(1);
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(pushSubscriptions)
+        .set({ 
+          ...subscription, 
+          isActive: true,
+          updatedAt: new Date() 
+        })
+        .where(eq(pushSubscriptions.endpoint, subscription.endpoint))
+        .returning();
+      return updated;
+    }
+
+    const [created] = await db.insert(pushSubscriptions)
+      .values(subscription)
+      .returning();
+    return created;
+  }
+
+  async getPushSubscriptionsByUser(userId: string): Promise<PushSubscription[]> {
+    return db.select().from(pushSubscriptions)
+      .where(and(
+        eq(pushSubscriptions.userId, userId),
+        eq(pushSubscriptions.isActive, true)
+      ))
+      .orderBy(desc(pushSubscriptions.createdAt));
+  }
+
+  async getPushSubscriptionByEndpoint(endpoint: string): Promise<PushSubscription | undefined> {
+    const [subscription] = await db.select().from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .limit(1);
+    return subscription;
+  }
+
+  async updatePushSubscription(id: string, updates: Partial<InsertPushSubscription>): Promise<PushSubscription | undefined> {
+    const [updated] = await db.update(pushSubscriptions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(pushSubscriptions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePushSubscription(id: string): Promise<boolean> {
+    const result = await db.delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async deletePushSubscriptionByEndpoint(endpoint: string): Promise<boolean> {
+    const result = await db.delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .returning();
+    return result.length > 0;
+  }
+
+  async deactivatePushSubscription(endpoint: string): Promise<boolean> {
+    const result = await db.update(pushSubscriptions)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .returning();
+    return result.length > 0;
   }
 }
 
