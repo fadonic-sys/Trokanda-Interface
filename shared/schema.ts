@@ -569,3 +569,109 @@ export const insertKycDocumentSchema = createInsertSchema(kycDocuments).omit({
 
 export type InsertKycDocument = z.infer<typeof insertKycDocumentSchema>;
 export type KycDocument = typeof kycDocuments.$inferSelect;
+
+// Wallet system for internal payments
+export const wallets = pgTable("wallets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id).unique(),
+  pendingBalance: decimal("pending_balance", { precision: 10, scale: 2 }).default("0").notNull(),
+  availableBalance: decimal("available_balance", { precision: 10, scale: 2 }).default("0").notNull(),
+  lockedBalance: decimal("locked_balance", { precision: 10, scale: 2 }).default("0").notNull(),
+  cashbackBalance: decimal("cashback_balance", { precision: 10, scale: 2 }).default("0").notNull(),
+  currency: text("currency").default("EUR").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertWalletSchema = createInsertSchema(wallets).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertWallet = z.infer<typeof insertWalletSchema>;
+export type Wallet = typeof wallets.$inferSelect;
+
+// Wallet transaction types
+export const walletTransactionTypes = [
+  "sale",           // Vente - crédit depuis une transaction
+  "cashback",       // Cashback reçu
+  "withdrawal",     // Retrait vers compte bancaire
+  "refund",         // Remboursement reçu
+  "purchase",       // Achat effectué avec le wallet
+  "fee",            // Frais prélevés
+  "release",        // Libération de fonds en attente vers disponible
+  "lock",           // Blocage de fonds (litige)
+  "unlock",         // Déblocage de fonds
+] as const;
+export type WalletTransactionType = (typeof walletTransactionTypes)[number];
+
+export const walletTransactionDirections = ["credit", "debit"] as const;
+export type WalletTransactionDirection = (typeof walletTransactionDirections)[number];
+
+export const walletTransactionStatuses = ["pending", "completed", "failed", "cancelled"] as const;
+export type WalletTransactionStatus = (typeof walletTransactionStatuses)[number];
+
+export const walletTransactions = pgTable("wallet_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  walletId: varchar("wallet_id").notNull().references(() => wallets.id),
+  type: text("type").notNull().$type<WalletTransactionType>(),
+  direction: text("direction").notNull().$type<WalletTransactionDirection>(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }),
+  status: text("status").notNull().$type<WalletTransactionStatus>().default("completed"),
+  referenceId: varchar("reference_id"),
+  referenceType: text("reference_type"),
+  description: text("description"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertWalletTransactionSchema = createInsertSchema(walletTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertWalletTransaction = z.infer<typeof insertWalletTransactionSchema>;
+export type WalletTransaction = typeof walletTransactions.$inferSelect;
+
+// Withdrawal requests for tracking bank transfers
+export const withdrawalStatuses = ["pending", "processing", "completed", "failed", "cancelled"] as const;
+export type WithdrawalStatus = (typeof withdrawalStatuses)[number];
+
+export const withdrawalRequests = pgTable("withdrawal_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  walletId: varchar("wallet_id").notNull().references(() => wallets.id),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("EUR").notNull(),
+  status: text("status").notNull().$type<WithdrawalStatus>().default("pending"),
+  bankAccountHolder: text("bank_account_holder"),
+  bankIban: text("bank_iban"),
+  bankBic: text("bank_bic"),
+  bankCountry: text("bank_country"),
+  kycRequired: boolean("kyc_required").default(false).notNull(),
+  kycVerifiedAt: timestamp("kyc_verified_at"),
+  processedAt: timestamp("processed_at"),
+  processedBy: varchar("processed_by").references(() => users.id),
+  failureReason: text("failure_reason"),
+  stripePayoutId: text("stripe_payout_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertWithdrawalRequestSchema = createInsertSchema(withdrawalRequests).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  processedAt: true,
+  processedBy: true,
+  stripePayoutId: true,
+  status: true,
+});
+
+export type InsertWithdrawalRequest = z.infer<typeof insertWithdrawalRequestSchema>;
+export type WithdrawalRequest = typeof withdrawalRequests.$inferSelect;
+
+// KYC threshold constant
+export const KYC_WITHDRAWAL_THRESHOLD = 500;

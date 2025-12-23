@@ -27,13 +27,15 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 - **Database**: Supabase PostgreSQL (eu-central-1 region) via Drizzle ORM
 - **Schema**: Shared between client and server (`shared/schema.ts`)
-- **Key Entities**: `users`, `listings`, `transactions`, `messages`, `favorites`, `sessions`, `listing_documents`, `reviews`, `notifications`, `admin_audit_log`.
+- **Key Entities**: `users`, `listings`, `transactions`, `messages`, `favorites`, `sessions`, `listing_documents`, `reviews`, `notifications`, `admin_audit_log`, `wallets`, `wallet_transactions`, `withdrawal_requests`.
 - **File Storage**: Supabase Storage for persistent image storage. Images are stored in the `uploads` bucket and served via public URLs (`https://bkrabcixpdvvgpdnnwap.supabase.co/storage/v1/object/public/uploads/...`).
 
 ### Payment Processing
-- **Provider**: Stripe (via Replit connector)
-- **Features**: Payment intents, webhooks, escrow-style transactions, Stripe Connect for seller onboarding and payouts.
-- **Fee Structure**: 20% platform, 5% buyer, 5% seller.
+- **Provider**: Stripe (via Replit connector) + Internal Wallet System
+- **Features**: Payment intents, webhooks, escrow-style transactions. Seller payments now go to internal TROKANDA wallet instead of Stripe Connect.
+- **Fee Structure**: 20% platform, 5% buyer, 5% seller. Sellers receive 75% of listing price in their wallet.
+- **Wallet System**: Internal wallet with 4 balance types (pending, available, locked, cashback). Sellers can withdraw to bank account via IBAN.
+- **KYC Policy**: Conditional verification - selling requires no KYC, but withdrawals of 500€ or more require identity verification.
 
 ### Core Features
 - **Listing Management**: Create, view, update, delete listings; image upload and document upload with verification for listings.
@@ -55,7 +57,7 @@ Preferred communication style: Simple, everyday language.
 ## External Dependencies
 
 ### Third-Party Services
-- **Stripe**: Payment gateway and Connect for seller payouts (`stripe-replit-sync`).
+- **Stripe**: Payment gateway for buyer payments (`stripe-replit-sync`). Note: Stripe Connect is deprecated, replaced by internal wallet system.
 - **Replit Auth**: OpenID Connect for user authentication (`openid-client`).
 - **Supabase**: PostgreSQL database (eu-central-1) and Storage for file uploads.
 

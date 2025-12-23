@@ -1,83 +1,15 @@
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, AlertCircle, ExternalLink, Loader2, CreditCard, ShieldCheck } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-
-interface AccountStatus {
-  hasAccount: boolean;
-  isComplete: boolean;
-  chargesEnabled?: boolean;
-  detailsSubmitted?: boolean;
-  payoutsEnabled?: boolean;
-  message?: string;
-}
+import { Wallet, ArrowRight, CheckCircle, Clock, Loader2 } from "lucide-react";
+import { Link } from "wouter";
+import type { Wallet as WalletType } from "@shared/schema";
 
 export function SellerOnboarding() {
-  const { toast } = useToast();
-  const [isRedirecting, setIsRedirecting] = useState(false);
-
-  const { data: accountStatus, isLoading, refetch } = useQuery<AccountStatus>({
-    queryKey: ["/api/stripe/account-status"],
-    refetchInterval: 30000,
+  const { data: wallet, isLoading } = useQuery<WalletType>({
+    queryKey: ["/api/wallet"],
   });
-
-  const createAccountMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/stripe/create-connect-account");
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stripe/account-status"] });
-      startOnboardingMutation.mutate();
-    },
-    onError: (error: unknown) => {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      const isConnectNotEnabled = errorMessage.includes("signed up for Connect") || 
-                                   errorMessage.includes("Connect is not enabled") ||
-                                   errorMessage.includes("connect_not_enabled");
-      toast({
-        title: isConnectNotEnabled ? "Configuration en cours" : "Erreur",
-        description: isConnectNotEnabled 
-          ? "La fonctionnalité de paiement vendeur est en cours de configuration par l'équipe TROKANDA. Veuillez réessayer ultérieurement."
-          : errorMessage || "Impossible de créer le compte Stripe",
-        variant: isConnectNotEnabled ? "default" : "destructive",
-      });
-    },
-  });
-
-  const startOnboardingMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/stripe/create-account-link");
-      return response.json();
-    },
-    onSuccess: (data: { url: string }) => {
-      if (data.url) {
-        setIsRedirecting(true);
-        window.location.href = data.url;
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Erreur",
-        description: error.message || "Impossible de démarrer l'onboarding",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleStartOnboarding = () => {
-    if (accountStatus?.hasAccount) {
-      startOnboardingMutation.mutate();
-    } else {
-      createAccountMutation.mutate();
-    }
-  };
-
-  const isPending = createAccountMutation.isPending || startOnboardingMutation.isPending || isRedirecting;
 
   if (isLoading) {
     return (
@@ -89,117 +21,65 @@ export function SellerOnboarding() {
     );
   }
 
-  if (accountStatus?.isComplete) {
-    return (
-      <Card className="border-green-200 bg-green-50/50 dark:border-green-800 dark:bg-green-950/20">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
-              <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <CardTitle className="text-lg">Compte vendeur vérifié</CardTitle>
-              <CardDescription>
-                Votre compte Stripe est configuré et prêt à recevoir des paiements
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap items-center gap-2">
-            {accountStatus.chargesEnabled && (
-              <Badge variant="secondary" className="gap-1 bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
-                <CreditCard className="h-3 w-3" />
-                Paiements activés
-              </Badge>
-            )}
-            {accountStatus.payoutsEnabled && (
-              <Badge variant="secondary" className="gap-1 bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
-                <ShieldCheck className="h-3 w-3" />
-                Virements activés
-              </Badge>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (accountStatus?.hasAccount && !accountStatus.isComplete) {
-    return (
-      <Card className="border-amber-200 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/20">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900">
-              <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <CardTitle className="text-lg">Configuration incomplète</CardTitle>
-              <CardDescription>
-                Votre compte Stripe a été créé mais la vérification n'est pas terminée
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Pour vendre sur TROKANDA, vous devez compléter la vérification de votre identité et configurer vos informations bancaires.
-          </p>
-          <Button 
-            onClick={handleStartOnboarding} 
-            disabled={isPending}
-            className="gap-2"
-            data-testid="button-continue-onboarding"
-          >
-            {isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ExternalLink className="h-4 w-4" />
-            )}
-            Continuer la configuration
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
+  const pendingBalance = parseFloat(wallet?.pendingBalance || "0");
+  const availableBalance = parseFloat(wallet?.availableBalance || "0");
+  const totalBalance = pendingBalance + availableBalance;
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-            <CreditCard className="h-5 w-5 text-primary" />
+            <Wallet className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <CardTitle className="text-lg">Devenir vendeur</CardTitle>
+            <CardTitle className="text-lg">Portefeuille TROKANDA</CardTitle>
             <CardDescription>
-              Configurez votre compte pour recevoir les paiements de vos ventes
+              Vos gains de ventes sont automatiquement crédités ici
             </CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="mb-4 space-y-2 text-sm text-muted-foreground">
-          <p>Pour vendre sur TROKANDA, vous devez configurer un compte Stripe sécurisé :</p>
-          <ul className="ml-4 list-disc space-y-1">
-            <li>Vérification d'identité rapide</li>
-            <li>Configuration de vos coordonnées bancaires</li>
-            <li>Paiements automatiques sur votre compte</li>
-          </ul>
-        </div>
-        <Button 
-          onClick={handleStartOnboarding} 
-          disabled={isPending}
-          className="gap-2"
-          data-testid="button-start-onboarding"
-        >
-          {isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <ExternalLink className="h-4 w-4" />
+        <div className="mb-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Solde disponible</span>
+            <span className="text-lg font-semibold text-green-600 dark:text-green-400">
+              {availableBalance.toFixed(2)} EUR
+            </span>
+          </div>
+          {pendingBalance > 0 && (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-amber-500" />
+                <span className="text-sm text-muted-foreground">En attente</span>
+              </div>
+              <span className="text-sm text-amber-600 dark:text-amber-400">
+                {pendingBalance.toFixed(2)} EUR
+              </span>
+            </div>
           )}
-          Configurer mon compte vendeur
-        </Button>
+        </div>
+        
+        <div className="flex flex-col gap-2">
+          <Link href="/wallet">
+            <Button className="w-full gap-2" data-testid="button-view-wallet">
+              <Wallet className="h-4 w-4" />
+              Gérer mon portefeuille
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+        
+        <div className="mt-4 rounded-md bg-muted/50 p-3">
+          <div className="flex items-start gap-2">
+            <CheckCircle className="h-4 w-4 mt-0.5 text-green-600" />
+            <div className="text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">Vendre sans vérification</p>
+              <p>Publiez vos annonces librement. La vérification d'identité est requise uniquement pour les retraits de 500 EUR ou plus.</p>
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

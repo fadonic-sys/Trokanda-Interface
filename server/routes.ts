@@ -572,82 +572,152 @@ export async function registerRoutes(
   });
 
   // ============================================
-  // STRIPE CONNECT ENDPOINTS (Seller Onboarding)
+  // WALLET ENDPOINTS
   // ============================================
 
-  // Create a Stripe Connect Express account for the authenticated user (seller)
-  app.post("/api/stripe/create-connect-account", isAuthenticated, async (req: any, res) => {
+  // Get wallet configuration (including KYC threshold)
+  app.get("/api/wallet/config", async (req: any, res) => {
+    const { KYC_WITHDRAWAL_THRESHOLD } = await import("@shared/schema");
+    res.json({
+      kycWithdrawalThreshold: KYC_WITHDRAWAL_THRESHOLD,
+      currency: "EUR",
+      minWithdrawal: 10,
+      withdrawalFee: 0,
+    });
+  });
+
+  // Get user's wallet
+  app.get("/api/wallet", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-
-      const result = await stripeService.createConnectAccount(userId, user.email || "");
-      res.json(result);
+      const wallet = await storage.getOrCreateWallet(userId);
+      res.json(wallet);
     } catch (error: any) {
-      console.error("Error creating Stripe Connect account:", error);
-      res.status(400).json({ message: error.message || "Failed to create Stripe account" });
+      console.error("Error fetching wallet:", error);
+      res.status(500).json({ message: "Failed to fetch wallet" });
     }
   });
 
-  // Generate onboarding link for the seller's Stripe account
-  app.post("/api/stripe/create-account-link", isAuthenticated, async (req: any, res) => {
+  // Get wallet transactions
+  app.get("/api/wallet/transactions", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
+      const wallet = await storage.getWallet(userId);
       
-      if (!user?.stripeAccountId) {
-        return res.status(400).json({ message: "User does not have a Stripe account. Create one first." });
+      if (!wallet) {
+        return res.json({ transactions: [], total: 0 });
       }
-
-      const baseUrl = process.env.REPLIT_DEPLOYMENT === "true" 
-        ? `https://${process.env.REPL_SLUG}.${process.env.REPLIT_OWNER}.repl.co`
-        : process.env.REPLIT_DEV_DOMAIN 
-          ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-          : `http://localhost:5000`;
-
-      const result = await stripeService.createAccountLink(
-        user.stripeAccountId,
-        `${baseUrl}/seller/onboarding/refresh`,
-        `${baseUrl}/seller/onboarding/complete`
-      );
+      
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      const result = await storage.getWalletTransactions(wallet.id, limit, offset);
       res.json(result);
     } catch (error: any) {
-      console.error("Error creating account link:", error);
-      res.status(400).json({ message: error.message || "Failed to create onboarding link" });
+      console.error("Error fetching wallet transactions:", error);
+      res.status(500).json({ message: "Failed to fetch transactions" });
     }
   });
 
-  // Check the status of a seller's Stripe account
-  app.get("/api/stripe/account-status", isAuthenticated, async (req: any, res) => {
+  // Check withdrawal eligibility
+  app.post("/api/wallet/check-withdrawal", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
+      const { amount } = req.body;
       
-      if (!user?.stripeAccountId) {
-        return res.json({ 
-          hasAccount: false,
-          isComplete: false,
-          message: "No Stripe account configured" 
-        });
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ message: "Invalid amount" });
       }
+      
+      const result = await storage.canWithdraw(userId, amount);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error checking withdrawal eligibility:", error);
+      res.status(500).json({ message: "Failed to check withdrawal eligibility" });
+    }
+  });
 
-      const status = await stripeService.checkAccountStatus(user.stripeAccountId);
-      res.json({
-        hasAccount: true,
-        ...status,
+  // Request withdrawal
+  app.post("/api/wallet/withdraw", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { amount, bankAccountHolder, bankIban, bankBic, bankCountry } = req.body;
+      
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ message: "Invalid amount" });
+      }
+      
+      // Check if user can withdraw
+      const canWithdrawResult = await storage.canWithdraw(userId, amount);
+      if (!canWithdrawResult.allowed) {
+        return res.status(403).json(canWithdrawResult);
+      }
+      
+      const wallet = await storage.getWallet(userId);
+      if (!wallet) {
+        return res.status(400).json({ message: "No wallet found" });
+      }
+      
+      // Create withdrawal request
+      const withdrawal = await storage.createWithdrawalRequest({
+        userId,
+        walletId: wallet.id,
+        amount: amount.toString(),
+        bankAccountHolder,
+        bankIban,
+        bankBic,
+        bankCountry,
+        kycRequired: amount >= 500,
       });
+      
+      // Debit the wallet
+      await storage.debitWallet(userId, amount, "withdrawal", withdrawal.id, "withdrawal", `Demande de retrait #${withdrawal.id.slice(0, 8)}`);
+      
+      res.json({ success: true, withdrawal });
     } catch (error: any) {
-      console.error("Error checking account status:", error);
-      res.status(400).json({ message: error.message || "Failed to check account status" });
+      console.error("Error processing withdrawal:", error);
+      res.status(500).json({ message: error.message || "Failed to process withdrawal" });
     }
   });
 
-  // Create payment intent with Stripe Connect (for listings with verified sellers)
-  // Falls back to non-Connect payment if seller hasn't onboarded
+  // Get user's withdrawal requests
+  app.get("/api/wallet/withdrawals", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const withdrawals = await storage.getUserWithdrawalRequests(userId);
+      res.json(withdrawals);
+    } catch (error: any) {
+      console.error("Error fetching withdrawals:", error);
+      res.status(500).json({ message: "Failed to fetch withdrawals" });
+    }
+  });
+
+  // Legacy Stripe Connect endpoints - redirect to wallet
+  app.post("/api/stripe/create-connect-account", isAuthenticated, async (req: any, res) => {
+    res.status(410).json({ 
+      message: "Cette fonctionnalité a été remplacée par le système de portefeuille TROKANDA. Consultez votre portefeuille pour gérer vos gains.",
+      redirect: "/wallet"
+    });
+  });
+
+  app.post("/api/stripe/create-account-link", isAuthenticated, async (req: any, res) => {
+    res.status(410).json({ 
+      message: "Cette fonctionnalité a été remplacée par le système de portefeuille TROKANDA.",
+      redirect: "/wallet"
+    });
+  });
+
+  app.get("/api/stripe/account-status", isAuthenticated, async (req: any, res) => {
+    // Return a response that won't break existing UI but indicates the old system is deprecated
+    res.json({ 
+      hasAccount: false,
+      isComplete: false,
+      deprecated: true,
+      message: "Le système de vérification vendeur a été remplacé par le portefeuille TROKANDA."
+    });
+  });
+
+  // Create payment intent - now uses standard Stripe (platform holds funds, credits wallet on completion)
   app.post("/api/checkout/create-connect-payment-intent", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -657,32 +727,14 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Listing ID is required" });
       }
 
-      // First, check if seller has Stripe Connect
       const listing = await storage.getListing(listingId);
       if (!listing) {
         return res.status(404).json({ message: "Listing not found" });
       }
       
-      const seller = await storage.getUser(listing.sellerId);
-      
-      // Try Connect payment if seller has onboarded, otherwise use standard payment
-      if (seller?.stripeAccountId) {
-        try {
-          const accountStatus = await stripeService.checkAccountStatus(seller.stripeAccountId);
-          if (accountStatus.isComplete) {
-            // Seller is fully onboarded - use Connect
-            const result = await stripeService.createConnectPaymentIntent(listingId, userId);
-            return res.json({ ...result, useConnect: true });
-          }
-        } catch (connectError) {
-          console.log("Connect account check failed, falling back to standard payment");
-        }
-      }
-      
-      // Fallback: Use standard payment intent (platform holds funds)
-      console.log(`Seller ${listing.sellerId} not onboarded - using standard payment for listing ${listingId}`);
+      // Always use standard payment intent - seller funds go to wallet
       const result = await stripeService.createPaymentIntent(listingId, userId);
-      res.json({ ...result, useConnect: false });
+      res.json({ ...result, useConnect: false, useWallet: true });
     } catch (error: any) {
       console.error("Error creating payment intent:", error);
       res.status(400).json({ message: error.message || "Failed to create payment" });
@@ -1076,24 +1128,46 @@ export async function registerRoutes(
         notes: `Acheteur a confirmé la réception de la réservation${rating ? ` (Note: ${rating}/5)` : ''}`,
       });
       
-      // Capture payment and release funds to seller
+      // Parse and validate seller amount
+      const sellerAmount = transaction.sellerAmount ? parseFloat(transaction.sellerAmount) : 0;
+      if (isNaN(sellerAmount) || sellerAmount <= 0) {
+        return res.status(400).json({ 
+          message: "Montant vendeur invalide. Impossible de finaliser la transaction." 
+        });
+      }
+      
+      // Credit seller's wallet BEFORE completing transaction (ensures atomicity)
+      let walletCredited = false;
+      const listing = await storage.getListing(transaction.listingId);
+      try {
+        await storage.creditWallet(
+          transaction.sellerId, 
+          sellerAmount, 
+          "sale", 
+          transaction.id, 
+          "transaction",
+          `Vente: ${listing?.title || 'Réservation'}`
+        );
+        walletCredited = true;
+        console.log(`Wallet credited for seller ${transaction.sellerId}: ${sellerAmount} EUR`);
+      } catch (walletError: any) {
+        console.error("Error crediting seller wallet:", walletError);
+        return res.status(500).json({ 
+          message: "Erreur lors du crédit du portefeuille vendeur. Veuillez réessayer.",
+          error: walletError.message
+        });
+      }
+      
+      // Capture Stripe payment if exists (for legacy transactions)
       let fundsReleased = false;
       if (transaction.stripePaymentIntentId) {
         try {
-          // First, capture the payment (for manual capture/escrow mode)
           const captureResult = await stripeService.capturePaymentIntent(transaction.stripePaymentIntentId);
           console.log(`Payment captured for transaction ${transaction.id}:`, captureResult.status);
-          
-          // Then release/track the escrow funds to seller
-          await stripeService.releaseEscrowFunds(transaction.id);
           fundsReleased = true;
-          console.log(`Escrow funds released for transaction ${transaction.id}`);
         } catch (paymentError: any) {
-          console.error("Error capturing payment or releasing escrow:", paymentError);
-          // Record the error but continue
-          await storage.updateTransaction(transaction.id, {
-            releaseError: paymentError.message,
-          } as any);
+          console.error("Error capturing Stripe payment:", paymentError);
+          // Continue - wallet already credited, Stripe capture is secondary for legacy support
         }
       }
       
@@ -1107,21 +1181,16 @@ export async function registerRoutes(
         fromStatus: "receipt_confirmed",
         toStatus: "completed",
         changedBy: null,
-        notes: fundsReleased ? "Fonds libérés et versés au vendeur" : "Transaction finalisée (libération des fonds en attente)",
+        notes: walletCredited ? "Fonds crédités au portefeuille vendeur" : "Transaction finalisée",
       });
-      
-      // Get listing details for notification
-      const listing = await storage.getListing(transaction.listingId);
       
       // Notify seller that receipt has been confirmed and funds released
       await storage.createNotification({
         userId: transaction.sellerId,
         type: "transaction_update",
-        title: fundsReleased ? "Paiement reçu !" : "Transaction terminée",
-        message: fundsReleased 
-          ? `L'acheteur a confirmé la réception de "${listing?.title || 'votre vente'}". Les fonds ont été versés sur votre compte.`
-          : `L'acheteur a confirmé la réception de "${listing?.title || 'votre vente'}". La transaction est terminée.`,
-        actionUrl: `/transaction/${transaction.id}`,
+        title: "Vente confirmée !",
+        message: `L'acheteur a confirmé la réception de "${listing?.title || 'votre vente'}". ${sellerAmount.toFixed(2)} EUR ont été crédités sur votre portefeuille TROKANDA.`,
+        actionUrl: `/wallet`,
       });
       
       res.json({

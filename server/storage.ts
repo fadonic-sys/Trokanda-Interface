@@ -15,9 +15,14 @@ import {
   type UserActivity, type InsertUserActivity,
   type AiRecommendation, type InsertAiRecommendation,
   type KycDocument, type InsertKycDocument, type KycStatus,
+  type Wallet, type InsertWallet,
+  type WalletTransaction, type InsertWalletTransaction,
+  type WithdrawalRequest, type InsertWithdrawalRequest, type WithdrawalStatus,
   users, listings, transactions, messages, favorites, disputes, disputeMessages, transactionStatusHistory, adminAuditLog,
   listingDocuments, reviews, reviewReports, notifications, userActivities, aiRecommendations, kycDocuments,
-  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus, type ModerationStatus
+  wallets, walletTransactions, withdrawalRequests,
+  type ListingStatus, type TransactionStatus, type DisputeStatus, type RefundType, type DocumentStatus, type ModerationStatus,
+  KYC_WITHDRAWAL_THRESHOLD
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, asc, ilike, gte, lte, inArray, sql } from "drizzle-orm";
@@ -157,6 +162,23 @@ export interface IStorage {
   deleteKycDocument(id: string): Promise<boolean>;
   updateUserKycStatus(userId: string, status: KycStatus, verifiedBy?: string, rejectionReason?: string): Promise<User | undefined>;
   getUsersPendingKyc(): Promise<User[]>;
+  
+  // Wallet Management
+  getWallet(userId: string): Promise<Wallet | undefined>;
+  getOrCreateWallet(userId: string): Promise<Wallet>;
+  updateWalletBalances(walletId: string, updates: { pendingBalance?: string; availableBalance?: string; lockedBalance?: string; cashbackBalance?: string }): Promise<Wallet | undefined>;
+  creditWallet(userId: string, amount: number, type: "sale" | "cashback" | "refund" | "unlock", referenceId?: string, referenceType?: string, description?: string): Promise<WalletTransaction>;
+  debitWallet(userId: string, amount: number, type: "withdrawal" | "purchase" | "fee" | "lock", referenceId?: string, referenceType?: string, description?: string): Promise<WalletTransaction>;
+  releasePendingFunds(userId: string, amount: number, referenceId?: string): Promise<WalletTransaction>;
+  getWalletTransactions(walletId: string, limit?: number, offset?: number): Promise<{ transactions: WalletTransaction[]; total: number }>;
+  
+  // Withdrawal Requests
+  createWithdrawalRequest(request: InsertWithdrawalRequest): Promise<WithdrawalRequest>;
+  getWithdrawalRequest(id: string): Promise<WithdrawalRequest | undefined>;
+  getUserWithdrawalRequests(userId: string): Promise<WithdrawalRequest[]>;
+  getPendingWithdrawals(): Promise<WithdrawalRequest[]>;
+  updateWithdrawalStatus(id: string, status: WithdrawalStatus, processedBy?: string, failureReason?: string, stripePayoutId?: string): Promise<WithdrawalRequest | undefined>;
+  canWithdraw(userId: string, amount: number): Promise<{ allowed: boolean; reason?: string; message?: string; kycRequired?: boolean }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1411,6 +1433,235 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(users)
       .where(eq(users.kycStatus, "pending"))
       .orderBy(asc(users.kycSubmittedAt));
+  }
+
+  // Wallet Management
+  async getWallet(userId: string): Promise<Wallet | undefined> {
+    const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
+    return wallet;
+  }
+
+  async getOrCreateWallet(userId: string): Promise<Wallet> {
+    let wallet = await this.getWallet(userId);
+    if (!wallet) {
+      const [newWallet] = await db.insert(wallets).values({ userId }).returning();
+      wallet = newWallet;
+    }
+    return wallet;
+  }
+
+  async updateWalletBalances(walletId: string, updates: { pendingBalance?: string; availableBalance?: string; lockedBalance?: string; cashbackBalance?: string }): Promise<Wallet | undefined> {
+    const [wallet] = await db.update(wallets)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return wallet;
+  }
+
+  async creditWallet(userId: string, amount: number, type: "sale" | "cashback" | "refund" | "unlock", referenceId?: string, referenceType?: string, description?: string): Promise<WalletTransaction> {
+    const wallet = await this.getOrCreateWallet(userId);
+    
+    let newBalance: number;
+    let balanceField: keyof typeof wallet;
+    
+    if (type === "sale") {
+      newBalance = parseFloat(wallet.pendingBalance) + amount;
+      await this.updateWalletBalances(wallet.id, { pendingBalance: newBalance.toFixed(2) });
+      balanceField = "pendingBalance";
+    } else if (type === "cashback") {
+      newBalance = parseFloat(wallet.cashbackBalance) + amount;
+      await this.updateWalletBalances(wallet.id, { cashbackBalance: newBalance.toFixed(2) });
+      balanceField = "cashbackBalance";
+    } else {
+      newBalance = parseFloat(wallet.availableBalance) + amount;
+      await this.updateWalletBalances(wallet.id, { availableBalance: newBalance.toFixed(2) });
+      balanceField = "availableBalance";
+    }
+    
+    const [transaction] = await db.insert(walletTransactions).values({
+      walletId: wallet.id,
+      type,
+      direction: "credit",
+      amount: amount.toFixed(2),
+      balanceAfter: newBalance.toFixed(2),
+      status: "completed",
+      referenceId,
+      referenceType,
+      description,
+    }).returning();
+    
+    return transaction;
+  }
+
+  async debitWallet(userId: string, amount: number, type: "withdrawal" | "purchase" | "fee" | "lock", referenceId?: string, referenceType?: string, description?: string): Promise<WalletTransaction> {
+    const wallet = await this.getOrCreateWallet(userId);
+    
+    let newBalance: number;
+    
+    if (type === "lock") {
+      const available = parseFloat(wallet.availableBalance);
+      if (available < amount) {
+        throw new Error("Insufficient available balance");
+      }
+      const newAvailable = available - amount;
+      const newLocked = parseFloat(wallet.lockedBalance) + amount;
+      await this.updateWalletBalances(wallet.id, { 
+        availableBalance: newAvailable.toFixed(2),
+        lockedBalance: newLocked.toFixed(2)
+      });
+      newBalance = newLocked;
+    } else {
+      const available = parseFloat(wallet.availableBalance);
+      if (available < amount) {
+        throw new Error("Insufficient available balance");
+      }
+      newBalance = available - amount;
+      await this.updateWalletBalances(wallet.id, { availableBalance: newBalance.toFixed(2) });
+    }
+    
+    const [transaction] = await db.insert(walletTransactions).values({
+      walletId: wallet.id,
+      type,
+      direction: "debit",
+      amount: amount.toFixed(2),
+      balanceAfter: newBalance.toFixed(2),
+      status: "completed",
+      referenceId,
+      referenceType,
+      description,
+    }).returning();
+    
+    return transaction;
+  }
+
+  async releasePendingFunds(userId: string, amount: number, referenceId?: string): Promise<WalletTransaction> {
+    const wallet = await this.getOrCreateWallet(userId);
+    const pending = parseFloat(wallet.pendingBalance);
+    
+    if (pending < amount) {
+      throw new Error("Insufficient pending balance");
+    }
+    
+    const newPending = pending - amount;
+    const newAvailable = parseFloat(wallet.availableBalance) + amount;
+    
+    await this.updateWalletBalances(wallet.id, {
+      pendingBalance: newPending.toFixed(2),
+      availableBalance: newAvailable.toFixed(2),
+    });
+    
+    const [transaction] = await db.insert(walletTransactions).values({
+      walletId: wallet.id,
+      type: "release",
+      direction: "credit",
+      amount: amount.toFixed(2),
+      balanceAfter: newAvailable.toFixed(2),
+      status: "completed",
+      referenceId,
+      referenceType: "transaction",
+      description: "Libération des fonds en attente",
+    }).returning();
+    
+    return transaction;
+  }
+
+  async getWalletTransactions(walletId: string, limit: number = 50, offset: number = 0): Promise<{ transactions: WalletTransaction[]; total: number }> {
+    const txList = await db.select().from(walletTransactions)
+      .where(eq(walletTransactions.walletId, walletId))
+      .orderBy(desc(walletTransactions.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    const [countResult] = await db.select({ count: sql`count(*)::int` }).from(walletTransactions)
+      .where(eq(walletTransactions.walletId, walletId));
+    
+    return {
+      transactions: txList,
+      total: countResult?.count as number || 0,
+    };
+  }
+
+  // Withdrawal Requests
+  async createWithdrawalRequest(request: InsertWithdrawalRequest): Promise<WithdrawalRequest> {
+    const [withdrawal] = await db.insert(withdrawalRequests).values(request).returning();
+    return withdrawal;
+  }
+
+  async getWithdrawalRequest(id: string): Promise<WithdrawalRequest | undefined> {
+    const [request] = await db.select().from(withdrawalRequests).where(eq(withdrawalRequests.id, id));
+    return request;
+  }
+
+  async getUserWithdrawalRequests(userId: string): Promise<WithdrawalRequest[]> {
+    return await db.select().from(withdrawalRequests)
+      .where(eq(withdrawalRequests.userId, userId))
+      .orderBy(desc(withdrawalRequests.createdAt));
+  }
+
+  async getPendingWithdrawals(): Promise<WithdrawalRequest[]> {
+    return await db.select().from(withdrawalRequests)
+      .where(or(
+        eq(withdrawalRequests.status, "pending"),
+        eq(withdrawalRequests.status, "processing")
+      ))
+      .orderBy(asc(withdrawalRequests.createdAt));
+  }
+
+  async updateWithdrawalStatus(id: string, status: WithdrawalStatus, processedBy?: string, failureReason?: string, stripePayoutId?: string): Promise<WithdrawalRequest | undefined> {
+    const updateData: any = {
+      status,
+      updatedAt: new Date(),
+    };
+    
+    if (status === "completed" || status === "failed") {
+      updateData.processedAt = new Date();
+      updateData.processedBy = processedBy;
+    }
+    
+    if (failureReason) {
+      updateData.failureReason = failureReason;
+    }
+    
+    if (stripePayoutId) {
+      updateData.stripePayoutId = stripePayoutId;
+    }
+    
+    const [request] = await db.update(withdrawalRequests)
+      .set(updateData)
+      .where(eq(withdrawalRequests.id, id))
+      .returning();
+    
+    return request;
+  }
+
+  async canWithdraw(userId: string, amount: number): Promise<{ allowed: boolean; reason?: string; message?: string; kycRequired?: boolean }> {
+    const user = await this.getUser(userId);
+    if (!user) {
+      return { allowed: false, reason: "USER_NOT_FOUND", message: "Utilisateur non trouvé" };
+    }
+    
+    const wallet = await this.getWallet(userId);
+    if (!wallet) {
+      return { allowed: false, reason: "NO_WALLET", message: "Aucun portefeuille trouvé" };
+    }
+    
+    const availableBalance = parseFloat(wallet.availableBalance);
+    if (availableBalance < amount) {
+      return { allowed: false, reason: "INSUFFICIENT_FUNDS", message: "Solde disponible insuffisant" };
+    }
+    
+    if (amount >= KYC_WITHDRAWAL_THRESHOLD) {
+      if (user.kycStatus !== "verified") {
+        return { 
+          allowed: false, 
+          reason: "KYC_REQUIRED", 
+          message: `Une vérification d'identité est requise pour retirer ${KYC_WITHDRAWAL_THRESHOLD}€ ou plus.`,
+          kycRequired: true
+        };
+      }
+    }
+    
+    return { allowed: true };
   }
 }
 
