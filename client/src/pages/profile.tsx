@@ -19,7 +19,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { SellerOnboarding } from "@/components/SellerOnboarding";
 import { Link } from "wouter";
-import { User, Building2, CreditCard, CheckCircle, XCircle, Loader2, Shield, Wallet, ShieldCheck, ArrowRight } from "lucide-react";
+import { User, Building2, CreditCard, CheckCircle, XCircle, Loader2, Shield, Wallet, ShieldCheck, ArrowRight, Bell } from "lucide-react";
+import { PushNotificationToggle } from "@/components/push-notification-toggle";
 
 const profileFormSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
@@ -291,10 +292,14 @@ export default function ProfilePage() {
           </div>
 
           <Tabs defaultValue="profile" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-4 gap-2">
+            <TabsList className="grid w-full grid-cols-5 gap-2">
               <TabsTrigger value="profile" className="flex items-center gap-2" data-testid="tab-profile">
                 <User className="h-4 w-4" />
                 <span className="hidden sm:inline">Profil</span>
+              </TabsTrigger>
+              <TabsTrigger value="notifications" className="flex items-center gap-2" data-testid="tab-notifications">
+                <Bell className="h-4 w-4" />
+                <span className="hidden sm:inline">Alertes</span>
               </TabsTrigger>
               <TabsTrigger value="seller" className="flex items-center gap-2" data-testid="tab-seller">
                 <Wallet className="h-4 w-4" />
@@ -424,6 +429,43 @@ export default function ProfilePage() {
                   </Form>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="notifications">
+              <div className="space-y-6">
+                <PushNotificationToggle variant="card" />
+                
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Types de notifications</CardTitle>
+                    <CardDescription>Vous recevrez des alertes pour les événements suivants</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-3 text-sm text-muted-foreground">
+                      <li className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-primary" />
+                        Nouveaux messages
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-primary" />
+                        Ventes et achats
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-primary" />
+                        Mises à jour de transactions
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-primary" />
+                        Avis reçus
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-primary" />
+                        Mouvements de portefeuille
+                      </li>
+                    </ul>
+                  </CardContent>
+                </Card>
+              </div>
             </TabsContent>
 
             <TabsContent value="seller">

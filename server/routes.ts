@@ -11,6 +11,7 @@ import path from "path";
 import fs from "fs";
 import { ObjectStorageService, ObjectNotFoundError, registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { supabaseStorageService } from "./supabaseStorageService";
+import { sendPushNotification, getNotificationPayload, type NotificationType } from "./push-service";
 
 // Initialize object storage service (legacy - kept for backward compatibility)
 const objectStorageService = new ObjectStorageService();
@@ -387,6 +388,13 @@ export async function registerRoutes(
           message: `${senderName} vous a envoyé un message`,
           actionUrl,
         });
+
+        // Send push notification
+        const pushPayload = getNotificationPayload('new_message', {
+          senderName,
+          listingId,
+        });
+        sendPushNotification(validatedData.receiverId, pushPayload).catch(console.error);
       } catch (notifError) {
         console.error("Error creating message notification:", notifError);
       }
@@ -1192,6 +1200,12 @@ export async function registerRoutes(
         message: `L'acheteur a confirmé la réception de "${listing?.title || 'votre vente'}". ${sellerAmount.toFixed(2)} EUR ont été crédités sur votre portefeuille TROKANDA.`,
         actionUrl: `/wallet`,
       });
+
+      // Send push notification for wallet credit
+      const walletPushPayload = getNotificationPayload('wallet_credit', {
+        amount: sellerAmount.toFixed(2),
+      });
+      sendPushNotification(transaction.sellerId, walletPushPayload).catch(console.error);
       
       res.json({
         success: true,
@@ -2461,6 +2475,15 @@ export async function registerRoutes(
 
       const updated = await storage.processWithdrawal(req.params.id, status, adminId, notes);
 
+      // Send push notification for withdrawal result
+      if (withdrawal.userId) {
+        const pushPayload = getNotificationPayload('withdrawal_processed', {
+          status,
+          amount: withdrawal.amount,
+        });
+        sendPushNotification(withdrawal.userId, pushPayload).catch(console.error);
+      }
+
       res.json({ success: true, withdrawal: updated });
     } catch (error) {
       console.error("Error processing withdrawal:", error);
@@ -2529,6 +2552,13 @@ export async function registerRoutes(
         message: `Vous avez reçu un avis ${rating}/5`,
         actionUrl: `/profile/reviews`,
       });
+
+      // Send push notification for review
+      const pushPayload = getNotificationPayload('review_received', {
+        rating,
+        reviewId: review.id,
+      });
+      sendPushNotification(revieweeId, pushPayload).catch(console.error);
 
       res.json({ success: true, review });
     } catch (error) {

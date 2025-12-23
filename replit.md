@@ -27,7 +27,7 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 - **Database**: Supabase PostgreSQL (eu-central-1 region) via Drizzle ORM
 - **Schema**: Shared between client and server (`shared/schema.ts`)
-- **Key Entities**: `users`, `listings`, `transactions`, `messages`, `favorites`, `sessions`, `listing_documents`, `reviews`, `notifications`, `admin_audit_log`, `wallets`, `wallet_transactions`, `withdrawal_requests`.
+- **Key Entities**: `users`, `listings`, `transactions`, `messages`, `favorites`, `sessions`, `listing_documents`, `reviews`, `notifications`, `admin_audit_log`, `wallets`, `wallet_transactions`, `withdrawal_requests`, `push_subscriptions`.
 - **File Storage**: Supabase Storage for persistent image storage. Images are stored in the `uploads` bucket and served via public URLs (`https://bkrabcixpdvvgpdnnwap.supabase.co/storage/v1/object/public/uploads/...`).
 
 ### Payment Processing
@@ -44,7 +44,7 @@ Preferred communication style: Simple, everyday language.
 - **Messaging**: Internal messaging between users with conversation tracking and unread counts. Dedicated Messagerie page (`/messagerie`) for centralized message management with search, conversation list, and real-time message threads.
 - **User Dashboard**: Overview of user's listings, transactions, messages, and favorites.
 - **Reviews**: Post-transaction rating system (1-5 stars) for buyers and sellers, with reply and reporting functionalities.
-- **Notifications**: Real-time user notification system for various events (messages, document status, transactions, disputes, reviews).
+- **Notifications**: Real-time user notification system for various events (messages, document status, transactions, disputes, reviews). **Push Notifications** via Web Push API with service worker (`client/public/sw.js`) for real-time browser/mobile alerts.
 - **Admin System**: Dispute management with detailed analytics, resolution workflows (refund processing), and audit logging. Document verification workflow. **Finance tab** for wallet management (view all wallets, approve/reject withdrawals, manual balance adjustments with full audit trail).
 - **Advanced Search**: Filter listings by type (flight/hotel/activity), destination, price range (0-5000€), and travel dates.
 
@@ -76,3 +76,4 @@ Preferred communication style: Simple, everyday language.
 - `ISSUER_URL`
 - `REPL_ID`
 - Stripe credentials (managed via Replit connector system)
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`: For Web Push notifications (generate with `web-push generate-vapid-keys`)
