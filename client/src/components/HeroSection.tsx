@@ -7,6 +7,7 @@ import { useTheme } from "@/components/ThemeProvider";
 import { themeImages } from "@/lib/themeImages";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -206,8 +207,24 @@ export function HeroSection() {
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [featureDialog, setFeatureDialog] = useState<string | null>(null);
   const { theme } = useTheme();
   const isDark = theme === "dark";
+
+  const featureDetails = {
+    commission: {
+      title: "Commission transparente",
+      description: "Chez TROKANDA, nous croyons en la transparence totale. Notre structure de frais est claire et simple : 20% de commission plateforme + 5% de frais vendeur. Le vendeur reçoit 75% du prix de vente, et l'acheteur paie 5% de frais en plus du prix affiché. Pas de frais cachés, pas de mauvaises surprises. Vous savez exactement ce que vous payez et ce que vous recevez.",
+    },
+    security: {
+      title: "Paiement sécurisé",
+      description: "Vos transactions sont 100% sécurisées grâce à notre partenariat avec Stripe, leader mondial des paiements en ligne. Les fonds sont conservés en séquestre jusqu'à la confirmation de réception du voyage. En cas de litige, notre équipe intervient pour vous protéger. Vos données bancaires ne sont jamais stockées sur nos serveurs.",
+    },
+    speed: {
+      title: "Validation rapide",
+      description: "Notre équipe vérifie chaque annonce sous 24h pour garantir l'authenticité des documents de voyage. Une fois la transaction effectuée, le transfert des documents est suivi en temps réel. Dès que l'acheteur confirme la réception, le vendeur reçoit son paiement dans son portefeuille TROKANDA. Simple, rapide et efficace.",
+    },
+  };
 
   const { data: listings } = useQuery<any[]>({
     queryKey: ["/api/listings"],
@@ -429,26 +446,76 @@ export function HeroSection() {
         </div>
 
         <div className="mt-6 sm:mt-10 grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-8 text-[10px] sm:text-body-sm text-white/90">
-          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
+          <button
+            onClick={() => setFeatureDialog("commission")}
+            className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 cursor-pointer hover-elevate active-elevate-2 rounded-lg p-2 transition-all"
+            data-testid="button-feature-commission"
+          >
             <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary/25 backdrop-blur-sm">
               <BadgePercent className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
             </div>
             <span className="font-medium text-center leading-tight">Commission transparente</span>
-          </div>
-          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
+          </button>
+          <button
+            onClick={() => setFeatureDialog("security")}
+            className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 cursor-pointer hover-elevate active-elevate-2 rounded-lg p-2 transition-all"
+            data-testid="button-feature-security"
+          >
             <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-500/25 backdrop-blur-sm">
               <Shield className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400" />
             </div>
             <span className="font-medium text-center leading-tight">Paiement sécurisé</span>
-          </div>
-          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3">
+          </button>
+          <button
+            onClick={() => setFeatureDialog("speed")}
+            className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 cursor-pointer hover-elevate active-elevate-2 rounded-lg p-2 transition-all"
+            data-testid="button-feature-speed"
+          >
             <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-sky-500/25 backdrop-blur-sm">
               <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-sky-400" />
             </div>
             <span className="font-medium text-center leading-tight">Validation rapide</span>
-          </div>
+          </button>
         </div>
       </div>
+
+      <Dialog open={featureDialog !== null} onOpenChange={() => setFeatureDialog(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3">
+              {featureDialog === "commission" && (
+                <>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/20">
+                    <BadgePercent className="h-5 w-5 text-primary" />
+                  </div>
+                  {featureDetails.commission.title}
+                </>
+              )}
+              {featureDialog === "security" && (
+                <>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20">
+                    <Shield className="h-5 w-5 text-emerald-500" />
+                  </div>
+                  {featureDetails.security.title}
+                </>
+              )}
+              {featureDialog === "speed" && (
+                <>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-500/20">
+                    <Zap className="h-5 w-5 text-sky-500" />
+                  </div>
+                  {featureDetails.speed.title}
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-left pt-4 leading-relaxed">
+              {featureDialog === "commission" && featureDetails.commission.description}
+              {featureDialog === "security" && featureDetails.security.description}
+              {featureDialog === "speed" && featureDetails.speed.description}
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
