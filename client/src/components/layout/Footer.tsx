@@ -7,7 +7,7 @@ import { PaymentsSecurityModal } from "@/components/PaymentsSecurityModal";
 import { MentionsLegalesModal } from "@/components/MentionsLegalesModal";
 import { CGVModal } from "@/components/CGVModal";
 import { TrustpilotModal } from "@/components/TrustpilotModal";
-import { SiVisa, SiMastercard, SiApplepay, SiGooglepay, SiStripe } from "react-icons/si";
+import { SiVisa, SiMastercard, SiApplepay, SiGooglepay, SiStripe, SiTiktok } from "react-icons/si";
 import logoImage from "@assets/trokanda-logo.png";
 
 export function Footer() {
@@ -24,6 +24,7 @@ export function Footer() {
     { icon: Twitter, href: "#", label: "Twitter" },
     { icon: Instagram, href: "#", label: "Instagram" },
     { icon: Linkedin, href: "#", label: "LinkedIn" },
+    { icon: SiTiktok, href: "#", label: "TikTok" },
   ];
 
   return (
