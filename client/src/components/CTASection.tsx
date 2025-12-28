@@ -47,25 +47,25 @@ function MobileCTA() {
 
 function DesktopCTA() {
   return (
-    <section className="relative hidden lg:block overflow-hidden py-16">
+    <section className="relative hidden lg:block overflow-hidden py-8">
       <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary/95 to-primary/85" />
       <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMiIvPjwvZz48L2c+PC9zdmc+')] opacity-40" />
       
       <div className="container relative z-10 mx-auto max-w-7xl px-8">
-        <div className="flex items-center justify-between gap-12">
+        <div className="flex items-center justify-between gap-10">
           <div className="max-w-xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
               <Sparkles className="h-4 w-4" />
               Rejoignez +10 000 voyageurs
             </div>
-            <h2 className="mb-4 font-serif text-display-md font-bold text-white">
+            <h2 className="mb-3 font-serif text-display-sm font-bold text-white">
               Prêt à donner une seconde vie à vos voyages ?
             </h2>
-            <p className="text-base text-white/90 leading-relaxed">
+            <p className="text-sm text-white/90 leading-relaxed">
               Récupérez votre investissement ou dénicher une offre exceptionnelle avec TROKANDA.
             </p>
             
-            <div className="mt-6 flex items-center gap-6 text-sm text-white/70">
+            <div className="mt-4 flex items-center gap-6 text-sm text-white/70">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 <span>Communauté active</span>
@@ -77,10 +77,9 @@ function DesktopCTA() {
             </div>
           </div>
           
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             <Link href="/sell">
               <Button
-                size="lg"
                 variant="secondary"
                 className="group gap-2 bg-white text-primary shadow-lg transition-all duration-300 hover:scale-105"
                 data-testid="button-cta-sell"
@@ -91,7 +90,6 @@ function DesktopCTA() {
             </Link>
             <Link href="/search">
               <Button
-                size="lg"
                 variant="outline"
                 className="gap-2 border-white/30 bg-white/10 text-white backdrop-blur-sm transition-all duration-300 hover:bg-white/20"
                 data-testid="button-cta-explore"
