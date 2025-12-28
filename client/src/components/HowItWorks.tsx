@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Upload, Search, CreditCard, PartyPopper, ChevronRight } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 const steps = [
   {
@@ -8,6 +10,7 @@ const steps = [
     shortDesc: "Ajoutez votre réservation",
     color: "bg-sky-600 dark:bg-sky-500",
     ringColor: "ring-sky-600/20 dark:ring-sky-500/20",
+    detailedDescription: "Créez votre annonce en quelques minutes ! Téléchargez les documents de votre réservation (confirmation de vol, réservation d'hôtel, billets d'activité), ajoutez des photos si vous le souhaitez, et fixez votre prix de revente. Notre équipe vérifie chaque annonce sous 24h pour garantir son authenticité avant publication.",
   },
   {
     icon: Search,
@@ -16,6 +19,7 @@ const steps = [
     shortDesc: "Trouvez un acheteur",
     color: "bg-violet-600 dark:bg-violet-500",
     ringColor: "ring-violet-600/20 dark:ring-violet-500/20",
+    detailedDescription: "Parcourez notre marketplace avec plus de 185 destinations ! Utilisez nos filtres avancés pour trouver exactement ce que vous cherchez : type de voyage (vol, hôtel, activité), destination, dates et budget. Contactez directement les vendeurs via notre messagerie intégrée pour poser vos questions.",
   },
   {
     icon: CreditCard,
@@ -24,6 +28,7 @@ const steps = [
     shortDesc: "Paiement sécurisé",
     color: "bg-primary",
     ringColor: "ring-primary/20",
+    detailedDescription: "Payez en toute sécurité via Stripe, leader mondial des paiements en ligne. Vos fonds sont conservés en séquestre sur notre plateforme jusqu'à la confirmation du transfert. Aucun risque pour l'acheteur : si le transfert n'est pas effectué, vous êtes intégralement remboursé. Le vendeur ne reçoit son paiement qu'après votre confirmation.",
   },
   {
     icon: PartyPopper,
@@ -32,14 +37,20 @@ const steps = [
     shortDesc: "Profitez !",
     color: "bg-emerald-600 dark:bg-emerald-500",
     ringColor: "ring-emerald-600/20 dark:ring-emerald-500/20",
+    detailedDescription: "Une fois le paiement effectué, le vendeur transfère les documents de réservation via la plateforme. Vous confirmez la réception et le vendeur reçoit son paiement dans son portefeuille TROKANDA. En cas de problème, notre équipe support intervient pour résoudre tout litige. Bon voyage !",
   },
 ];
 
-function MobileStepper() {
+function MobileStepper({ onStepClick }: { onStepClick: (index: number) => void }) {
   return (
     <div className="grid grid-cols-4 gap-2 lg:hidden">
       {steps.map((step, index) => (
-        <div key={index} className="flex flex-col items-center text-center">
+        <button
+          key={index}
+          onClick={() => onStepClick(index)}
+          className="flex flex-col items-center text-center cursor-pointer hover-elevate active-elevate-2 rounded-lg p-1.5 transition-all"
+          data-testid={`button-step-mobile-${index}`}
+        >
           <div
             className={`${step.color} ${step.ringColor} flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-2 mb-2`}
           >
@@ -50,13 +61,13 @@ function MobileStepper() {
           </span>
           <h3 className="text-xs font-semibold text-foreground leading-tight">{step.title}</h3>
           <p className="mt-0.5 text-[10px] text-muted-foreground leading-tight hidden xs:block">{step.shortDesc}</p>
-        </div>
+        </button>
       ))}
     </div>
   );
 }
 
-function DesktopTimeline() {
+function DesktopTimeline({ onStepClick }: { onStepClick: (index: number) => void }) {
   return (
     <div className="hidden lg:block">
       <div className="relative">
@@ -64,7 +75,12 @@ function DesktopTimeline() {
         
         <div className="grid grid-cols-4 gap-6">
           {steps.map((step, index) => (
-            <div key={index} className="group relative">
+            <button
+              key={index}
+              onClick={() => onStepClick(index)}
+              className="group relative cursor-pointer hover-elevate active-elevate-2 rounded-xl p-2 transition-all"
+              data-testid={`button-step-desktop-${index}`}
+            >
               <div className="relative flex flex-col items-center text-center">
                 <div
                   className={`${step.color} ${step.ringColor} relative z-10 mb-4 flex h-14 w-14 items-center justify-center rounded-xl text-white shadow-md ring-4 transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg`}
@@ -83,7 +99,7 @@ function DesktopTimeline() {
                 <h3 className="mb-2 text-lg font-semibold text-foreground transition-colors duration-300 group-hover:text-primary">{step.title}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -92,6 +108,14 @@ function DesktopTimeline() {
 }
 
 export function HowItWorks() {
+  const [selectedStep, setSelectedStep] = useState<number | null>(null);
+
+  const handleStepClick = (index: number) => {
+    setSelectedStep(index);
+  };
+
+  const currentStep = selectedStep !== null ? steps[selectedStep] : null;
+
   return (
     <section className="py-4 sm:py-10 md:py-14 lg:py-16 bg-muted/40" data-testid="section-how-it-works">
       <div className="container-page">
@@ -105,9 +129,29 @@ export function HowItWorks() {
           </p>
         </div>
 
-        <MobileStepper />
-        <DesktopTimeline />
+        <MobileStepper onStepClick={handleStepClick} />
+        <DesktopTimeline onStepClick={handleStepClick} />
       </div>
+
+      <Dialog open={selectedStep !== null} onOpenChange={() => setSelectedStep(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3">
+              {currentStep && (
+                <>
+                  <div className={`${currentStep.color} flex h-10 w-10 items-center justify-center rounded-xl text-white`}>
+                    <currentStep.icon className="h-5 w-5" />
+                  </div>
+                  <span>Étape {selectedStep !== null ? selectedStep + 1 : ""} : {currentStep.title}</span>
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-left pt-4 leading-relaxed">
+              {currentStep?.detailedDescription}
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
