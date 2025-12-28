@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Upload, Search, CreditCard, PartyPopper, ChevronRight } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 
 const steps = [
   {
@@ -41,33 +40,46 @@ const steps = [
   },
 ];
 
-function MobileStepper({ onStepClick }: { onStepClick: (index: number) => void }) {
+function MobileStepper() {
   return (
     <div className="grid grid-cols-4 gap-2 lg:hidden">
       {steps.map((step, index) => (
-        <button
-          key={index}
-          onClick={() => onStepClick(index)}
-          className="flex flex-col items-center text-center cursor-pointer hover-elevate active-elevate-2 rounded-lg p-1.5 transition-all"
-          data-testid={`button-step-mobile-${index}`}
-        >
-          <div
-            className={`${step.color} ${step.ringColor} flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-2 mb-2`}
-          >
-            <step.icon className="h-5 w-5" />
-          </div>
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground mb-1">
-            {index + 1}
-          </span>
-          <h3 className="text-xs font-semibold text-foreground leading-tight">{step.title}</h3>
-          <p className="mt-0.5 text-[10px] text-muted-foreground leading-tight hidden xs:block">{step.shortDesc}</p>
-        </button>
+        <HoverCard key={index} openDelay={100} closeDelay={100}>
+          <HoverCardTrigger asChild>
+            <div
+              className="flex flex-col items-center text-center cursor-pointer hover-elevate active-elevate-2 rounded-lg p-1.5 transition-all"
+              data-testid={`step-mobile-${index}`}
+            >
+              <div
+                className={`${step.color} ${step.ringColor} flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-2 mb-2`}
+              >
+                <step.icon className="h-5 w-5" />
+              </div>
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground mb-1">
+                {index + 1}
+              </span>
+              <h3 className="text-xs font-semibold text-foreground leading-tight">{step.title}</h3>
+              <p className="mt-0.5 text-[10px] text-muted-foreground leading-tight hidden xs:block">{step.shortDesc}</p>
+            </div>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-72" side="bottom">
+            <div className="flex gap-3">
+              <div className={`${step.color} flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white`}>
+                <step.icon className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold">Étape {index + 1} : {step.title}</h4>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{step.detailedDescription}</p>
+              </div>
+            </div>
+          </HoverCardContent>
+        </HoverCard>
       ))}
     </div>
   );
 }
 
-function DesktopTimeline({ onStepClick }: { onStepClick: (index: number) => void }) {
+function DesktopTimeline() {
   return (
     <div className="hidden lg:block">
       <div className="relative">
@@ -75,31 +87,44 @@ function DesktopTimeline({ onStepClick }: { onStepClick: (index: number) => void
         
         <div className="grid grid-cols-4 gap-6">
           {steps.map((step, index) => (
-            <button
-              key={index}
-              onClick={() => onStepClick(index)}
-              className="group relative cursor-pointer hover-elevate active-elevate-2 rounded-xl p-2 transition-all"
-              data-testid={`button-step-desktop-${index}`}
-            >
-              <div className="relative flex flex-col items-center text-center">
+            <HoverCard key={index} openDelay={100} closeDelay={200}>
+              <HoverCardTrigger asChild>
                 <div
-                  className={`${step.color} ${step.ringColor} relative z-10 mb-4 flex h-14 w-14 items-center justify-center rounded-xl text-white shadow-md ring-4 transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg`}
+                  className="group relative cursor-pointer"
+                  data-testid={`step-desktop-${index}`}
                 >
-                  <step.icon className="h-7 w-7 transition-transform duration-300 group-hover:scale-110" />
+                  <div className="relative flex flex-col items-center text-center">
+                    <div
+                      className={`${step.color} ${step.ringColor} relative z-10 mb-4 flex h-14 w-14 items-center justify-center rounded-xl text-white shadow-md ring-4 transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg`}
+                    >
+                      <step.icon className="h-7 w-7 transition-transform duration-300 group-hover:scale-110" />
+                    </div>
+                    
+                    {index < steps.length - 1 && (
+                      <ChevronRight className="absolute right-0 top-5 h-4 w-4 text-muted-foreground/40 transition-colors duration-300 group-hover:text-muted-foreground" style={{ right: '-0.5rem' }} />
+                    )}
+                    
+                    <div className="mb-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-border bg-background text-xs font-bold text-muted-foreground transition-all duration-300 group-hover:border-primary group-hover:text-primary">
+                      {index + 1}
+                    </div>
+                    
+                    <h3 className="mb-2 text-lg font-semibold text-foreground transition-colors duration-300 group-hover:text-primary">{step.title}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
+                  </div>
                 </div>
-                
-                {index < steps.length - 1 && (
-                  <ChevronRight className="absolute right-0 top-5 h-4 w-4 text-muted-foreground/40 transition-colors duration-300 group-hover:text-muted-foreground" style={{ right: '-0.5rem' }} />
-                )}
-                
-                <div className="mb-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-border bg-background text-xs font-bold text-muted-foreground transition-all duration-300 group-hover:border-primary group-hover:text-primary">
-                  {index + 1}
+              </HoverCardTrigger>
+              <HoverCardContent className="w-80" side="bottom">
+                <div className="flex gap-3">
+                  <div className={`${step.color} flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white`}>
+                    <step.icon className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold">Étape {index + 1} : {step.title}</h4>
+                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{step.detailedDescription}</p>
+                  </div>
                 </div>
-                
-                <h3 className="mb-2 text-lg font-semibold text-foreground transition-colors duration-300 group-hover:text-primary">{step.title}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
-              </div>
-            </button>
+              </HoverCardContent>
+            </HoverCard>
           ))}
         </div>
       </div>
@@ -108,14 +133,6 @@ function DesktopTimeline({ onStepClick }: { onStepClick: (index: number) => void
 }
 
 export function HowItWorks() {
-  const [selectedStep, setSelectedStep] = useState<number | null>(null);
-
-  const handleStepClick = (index: number) => {
-    setSelectedStep(index);
-  };
-
-  const currentStep = selectedStep !== null ? steps[selectedStep] : null;
-
   return (
     <section className="py-4 sm:py-10 md:py-14 lg:py-16 bg-muted/40" data-testid="section-how-it-works">
       <div className="container-page">
@@ -129,29 +146,9 @@ export function HowItWorks() {
           </p>
         </div>
 
-        <MobileStepper onStepClick={handleStepClick} />
-        <DesktopTimeline onStepClick={handleStepClick} />
+        <MobileStepper />
+        <DesktopTimeline />
       </div>
-
-      <Dialog open={selectedStep !== null} onOpenChange={() => setSelectedStep(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3">
-              {currentStep && (
-                <>
-                  <div className={`${currentStep.color} flex h-10 w-10 items-center justify-center rounded-xl text-white`}>
-                    <currentStep.icon className="h-5 w-5" />
-                  </div>
-                  <span>Étape {selectedStep !== null ? selectedStep + 1 : ""} : {currentStep.title}</span>
-                </>
-              )}
-            </DialogTitle>
-            <DialogDescription className="text-left pt-4 leading-relaxed">
-              {currentStep?.detailedDescription}
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }
