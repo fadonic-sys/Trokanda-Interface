@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle, ShoppingBag, HelpCircle, Mail } from "lucide-react";
+import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle, ShoppingBag, HelpCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import logoImage from "@assets/trokanda-logo.png";
 
@@ -146,45 +146,45 @@ export function Header() {
 
       {isMenuOpen && (
         <div className="border-t bg-background lg:hidden animate-fade-in">
-          <nav className="container-page flex flex-col gap-1 py-4">
-            {navLinks.map((link) => (
-              <Link key={link.href} href={link.href}>
-                <Button
-                  variant="ghost"
-                  className={`w-full justify-start ${location === link.href ? "bg-muted" : ""}`}
-                  onClick={() => setIsMenuOpen(false)}
-                  data-testid={`link-mobile-${link.label.toLowerCase().replace(/\s+/g, "-")}`}
-                >
-                  {link.label}
-                </Button>
-              </Link>
-            ))}
-            {!isAuthenticated && !isLoading && (
-              <div className="mt-3 flex flex-col gap-2 border-t pt-4">
-                <a href="/api/login">
-                  <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
-                    <LogIn className="mr-2 h-4 w-4" />
-                    Connexion
-                  </Button>
-                </a>
-              </div>
-            )}
-            <div className="mt-3 flex flex-col gap-2 border-t pt-4">
-              <Link href="/search">
+          <nav className="container-page flex flex-col gap-2 py-4">
+            <div className="flex gap-2">
+              <Link href="/search" className="flex-1">
                 <Button className="w-full" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-acheter">
                   <ShoppingBag className="mr-2 h-4 w-4" />
                   Acheter
                 </Button>
               </Link>
-              <Link href="/sell">
+              <Link href="/sell" className="flex-1">
                 <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-vendre">
                   <Plus className="mr-2 h-4 w-4" />
                   Vendre
                 </Button>
               </Link>
             </div>
+            
+            <div className="mt-2 flex flex-col gap-1">
+              {navLinks.map((link) => (
+                <Link key={link.href} href={link.href}>
+                  <Button
+                    variant="ghost"
+                    className={`w-full justify-start ${location === link.href ? "bg-muted" : ""}`}
+                    onClick={() => setIsMenuOpen(false)}
+                    data-testid={`link-mobile-${link.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
+                    {link.label}
+                  </Button>
+                </Link>
+              ))}
+              <Link href="/faq">
+                <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-faq">
+                  <HelpCircle className="mr-2 h-4 w-4" />
+                  FAQ
+                </Button>
+              </Link>
+            </div>
+
             {isAuthenticated && (
-              <div className="mt-3 flex flex-col gap-2 border-t pt-4">
+              <div className="mt-2 flex flex-col gap-1 border-t pt-3">
                 <Link href="/dashboard">
                   <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)}>
                     <LayoutDashboard className="mr-2 h-4 w-4" />
@@ -199,20 +199,17 @@ export function Header() {
                 </Link>
               </div>
             )}
-            <div className="mt-3 flex flex-col gap-2 border-t pt-4">
-              <Link href="/faq">
-                <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-faq">
-                  <HelpCircle className="mr-2 h-4 w-4" />
-                  FAQ
-                </Button>
-              </Link>
-              <Link href="/contact">
-                <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-contact">
-                  <Mail className="mr-2 h-4 w-4" />
-                  Contact
-                </Button>
-              </Link>
-            </div>
+
+            {!isAuthenticated && !isLoading && (
+              <div className="mt-2 border-t pt-3">
+                <a href="/api/login">
+                  <Button variant="secondary" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Connexion
+                  </Button>
+                </a>
+              </div>
+            )}
           </nav>
         </div>
       )}
