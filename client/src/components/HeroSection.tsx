@@ -301,21 +301,23 @@ export function HeroSection() {
 
       <div className="relative z-10 flex min-h-[85vh] sm:min-h-[90vh] flex-col items-center justify-center px-3 sm:px-4 py-8 text-center text-white">
         <div className="animate-fade-in max-w-4xl rounded-2xl bg-black/40 backdrop-blur-md px-6 py-8 sm:px-10 sm:py-10 shadow-2xl border border-white/10">
-          <h1 className="mb-4 sm:mb-6 text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight drop-shadow-lg">
+          <h1 className="mb-4 sm:mb-6 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold leading-tight tracking-tight drop-shadow-lg">
             {isDark ? (
               <>
-                Voyage annulé ?{" "}
-                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Trok-la !</span>
+                Ta réservation mérite mieux que la poubelle.
+                <br className="hidden sm:block" />
+                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Ne la gâche pas, Trok-la !</span>
               </>
             ) : (
               <>
-                Ne perds plus ton argent.{" "}
-                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Revends-le !</span>
+                Parce que payer pour rien, c'est du gâchis.
+                <br className="hidden sm:block" />
+                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Libère ta réservation !</span>
               </>
             )}
           </h1>
-          <p className="mx-auto mb-0 max-w-xl text-sm sm:text-base md:text-lg text-white/90 leading-relaxed">
-            Vols, hôtels, activités : revendez vos réservations non utilisées ou trouvez des offres jusqu'à -70%.
+          <p className="mx-auto mb-0 max-w-2xl text-sm sm:text-base md:text-lg text-white/90 leading-relaxed">
+            Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés ou trouvez des offres exceptionnelles jusqu'à -70%.
           </p>
         </div>
 
