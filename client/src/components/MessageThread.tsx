@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Send, Plane, Building2, Compass, CheckCheck, Check } from "lucide-react";
+import { Send, Plane, Building2, Compass, CheckCheck, Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Message, User, Listing } from "@shared/schema";
@@ -119,21 +118,26 @@ export function MessageThread({ userId, listingId }: MessageThreadProps) {
   const typeLabel = listing ? typeLabels[listing.type as keyof typeof typeLabels] || "Voyage" : null;
 
   return (
-    <div className="flex h-[500px] flex-col">
-      <div className="border-b p-4">
-        <div className="flex items-center gap-3">
-          <Avatar className="h-10 w-10">
-            <AvatarImage src={otherUser?.avatarUrl || undefined} />
-            <AvatarFallback className="bg-primary/10 text-primary">
-              {otherUser?.name?.charAt(0) || "U"}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex-1">
-            <p className="font-medium">{otherUser?.name || "Utilisateur"}</p>
-            <p className="text-xs text-muted-foreground">
-              {messages.length > 0 ? `${messages.length} messages` : "Nouvelle conversation"}
-            </p>
+    <div className="flex h-[500px] flex-col bg-background">
+      <div className="border-b p-4 bg-card">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Avatar className="h-12 w-12 border-2 border-border">
+              <AvatarImage src={otherUser?.avatarUrl || undefined} />
+              <AvatarFallback className="bg-foreground text-background font-semibold text-lg">
+                {otherUser?.name?.charAt(0) || "U"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1">
+              <p className="font-semibold text-base">{otherUser?.name || "Utilisateur"}</p>
+              <p className="text-xs text-muted-foreground">
+                {messages.length > 0 ? `${messages.length} messages` : "Nouvelle conversation"}
+              </p>
+            </div>
           </div>
+          <Button variant="outline" size="icon" className="rounded-full h-10 w-10" data-testid="button-add-attachment">
+            <Plus className="h-5 w-5" />
+          </Button>
         </div>
         
         {listing && (
@@ -187,26 +191,18 @@ export function MessageThread({ userId, listingId }: MessageThreadProps) {
                     </div>
                   )}
                   <div className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
-                    {!isOwn && (
-                      <Avatar className="h-8 w-8 mr-2 shrink-0 mt-1">
-                        <AvatarImage src={otherUser?.avatarUrl || undefined} />
-                        <AvatarFallback className="text-xs bg-muted">
-                          {otherUser?.name?.charAt(0) || "U"}
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
                     <div
-                      className={`max-w-[75%] rounded-2xl px-4 py-2 ${
+                      className={`max-w-[80%] rounded-2xl px-4 py-3 shadow-sm ${
                         isOwn
-                          ? "bg-primary text-primary-foreground rounded-br-md"
-                          : "bg-muted rounded-bl-md"
+                          ? "bg-sky-500 text-white rounded-br-sm"
+                          : "bg-gray-100 dark:bg-gray-800 text-foreground rounded-bl-sm"
                       }`}
                     >
-                      <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
-                      <div className={`flex items-center justify-end gap-1 mt-1 ${
-                        isOwn ? "text-primary-foreground/70" : "text-muted-foreground"
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>
+                      <div className={`flex items-center justify-end gap-1.5 mt-1.5 ${
+                        isOwn ? "text-white/70" : "text-muted-foreground"
                       }`}>
-                        <span className="text-xs">
+                        <span className="text-[10px]">
                           {messageDate.toLocaleTimeString("fr-FR", {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -225,21 +221,25 @@ export function MessageThread({ userId, listingId }: MessageThreadProps) {
         </div>
       </ScrollArea>
 
-      <div className="border-t p-4">
-        <div className="flex items-center gap-2">
-          <Input
-            placeholder="Écrire un message..."
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-            className="flex-1"
-            data-testid="input-message"
-            disabled={sendMessageMutation.isPending}
-          />
+      <div className="border-t p-4 bg-card">
+        <div className="flex items-center gap-3">
+          <div className="flex-1 relative">
+            <input
+              type="text"
+              placeholder="Tapez votre message..."
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
+              className="w-full h-12 pl-4 pr-4 text-sm rounded-full border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              data-testid="input-message"
+              disabled={sendMessageMutation.isPending}
+            />
+          </div>
           <Button 
             size="icon" 
             onClick={handleSend} 
             disabled={sendMessageMutation.isPending || !newMessage.trim()}
+            className="h-12 w-12 rounded-full bg-sky-500 hover:bg-sky-600 text-white shrink-0"
             data-testid="button-send"
           >
             <Send className="h-5 w-5" />

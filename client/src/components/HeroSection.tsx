@@ -322,13 +322,12 @@ export function HeroSection() {
         </div>
 
         <div className="w-full max-w-3xl animate-slide-up px-1">
-          <div className="mb-3 sm:mb-4 flex flex-wrap justify-center gap-1.5 sm:gap-2">
+          <div className="mb-5 sm:mb-6 flex flex-wrap justify-center gap-3 sm:gap-4">
             {travelTypes.map((type) => (
               <Button
                 key={type.id}
-                size="sm"
                 variant={selectedType === type.id ? "default" : "outline"}
-                className={`gap-1.5 sm:gap-2 backdrop-blur-sm transition-all duration-200 text-xs sm:text-sm ${
+                className={`gap-2 sm:gap-3 backdrop-blur-sm transition-all duration-200 text-sm sm:text-base px-4 sm:px-5 ${
                   selectedType === type.id
                     ? ""
                     : "border-white/30 bg-white/10 text-white"
@@ -336,7 +335,7 @@ export function HeroSection() {
                 onClick={() => setSelectedType(selectedType === type.id ? null : type.id)}
                 data-testid={`button-type-${type.id}`}
               >
-                <type.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <type.icon className="h-5 w-5 sm:h-6 sm:w-6" />
                 {type.label}
               </Button>
             ))}
