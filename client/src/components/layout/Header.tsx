@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle, ShoppingBag } from "lucide-react";
+import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle, ShoppingBag, HelpCircle, Mail } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import logoImage from "@assets/trokanda-logo.png";
 
@@ -199,6 +199,20 @@ export function Header() {
                 </Link>
               </div>
             )}
+            <div className="mt-3 flex flex-col gap-2 border-t pt-4">
+              <Link href="/faq">
+                <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-faq">
+                  <HelpCircle className="mr-2 h-4 w-4" />
+                  FAQ
+                </Button>
+              </Link>
+              <Link href="/contact">
+                <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-contact">
+                  <Mail className="mr-2 h-4 w-4" />
+                  Contact
+                </Button>
+              </Link>
+            </div>
           </nav>
         </div>
       )}

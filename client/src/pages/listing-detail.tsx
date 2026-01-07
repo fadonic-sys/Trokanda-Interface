@@ -234,7 +234,8 @@ export default function ListingDetailPage() {
         title: "Connexion requise",
         description: "Veuillez vous connecter pour effectuer un achat",
       });
-      window.location.href = "/api/login";
+      const returnUrl = encodeURIComponent(`/listing/${listing.id}`);
+      window.location.href = `/api/login?returnTo=${returnUrl}`;
       return;
     }
     navigate(`/checkout/${listing.id}`);
@@ -246,7 +247,8 @@ export default function ListingDetailPage() {
         title: "Connexion requise",
         description: "Veuillez vous connecter pour contacter le vendeur",
       });
-      window.location.href = "/api/login";
+      const returnUrl = encodeURIComponent(`/listing/${listing.id}`);
+      window.location.href = `/api/login?returnTo=${returnUrl}`;
       return;
     }
     navigate(`/messagerie?userId=${listing.sellerId}&listingId=${listing.id}`);

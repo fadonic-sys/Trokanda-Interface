@@ -31,7 +31,7 @@ export function SearchFilters({
   onClose, 
   isMobile,
   selectedType,
-  priceRange: initialPriceRange = [0, 5000],
+  priceRange: initialPriceRange = [0, 50000],
   dateFrom: initialDateFrom,
   dateTo: initialDateTo,
 }: SearchFiltersProps) {
@@ -80,10 +80,10 @@ export function SearchFilters({
 
   const clearFilters = () => {
     setLocalType(null);
-    setLocalPriceRange([0, 5000]);
+    setLocalPriceRange([0, 50000]);
     setDateFrom(undefined);
     setDateTo(undefined);
-    onFilterChange?.({ type: null, priceRange: [0, 5000], dateFrom: undefined, dateTo: undefined });
+    onFilterChange?.({ type: null, priceRange: [0, 50000], dateFrom: undefined, dateTo: undefined });
   };
 
   return (
@@ -137,9 +137,9 @@ export function SearchFilters({
           <Slider
             value={localPriceRange}
             onValueChange={handlePriceChange}
-            max={5000}
+            max={50000}
             min={0}
-            step={50}
+            step={100}
             className="mt-2"
             data-testid="slider-price-range"
           />
@@ -165,32 +165,6 @@ export function SearchFilters({
                 mode="single"
                 selected={dateFrom}
                 onSelect={handleDateFromChange}
-                locale={fr}
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        <div>
-          <Label className="mb-2.5 block text-sm font-medium text-foreground">Date de retour</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className="w-full justify-start text-left font-normal border-border/60 bg-background"
-                data-testid="button-date-to"
-              >
-                <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
-                {dateTo
-                  ? format(dateTo, "PPP", { locale: fr })
-                  : "Sélectionner une date"}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={dateTo}
-                onSelect={handleDateToChange}
                 locale={fr}
               />
             </PopoverContent>
