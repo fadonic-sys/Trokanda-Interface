@@ -87,10 +87,10 @@ export function SearchFilters({
   };
 
   return (
-    <Card className={isMobile ? "border-0 shadow-none" : ""}>
+    <Card className={`${isMobile ? "border-0 shadow-none" : "bg-card border-border/50"} rounded-lg`}>
       <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <SlidersHorizontal className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-base font-semibold">
+          <SlidersHorizontal className="h-4 w-4 text-primary" />
           Filtres
         </CardTitle>
         <div className="flex items-center gap-2">
@@ -98,6 +98,7 @@ export function SearchFilters({
             variant="ghost"
             size="sm"
             onClick={clearFilters}
+            className="text-xs"
             data-testid="button-clear-filters"
           >
             Réinitialiser
@@ -109,16 +110,16 @@ export function SearchFilters({
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-5">
         <div>
-          <Label className="mb-3 block text-sm font-medium">Type de voyage</Label>
+          <Label className="mb-2.5 block text-sm font-medium text-foreground">Type de voyage</Label>
           <div className="flex flex-wrap gap-2">
             {travelTypes.map((type) => (
               <Button
                 key={type.id}
                 variant={localType === type.id ? "default" : "outline"}
                 size="sm"
-                className="gap-2"
+                className={`gap-2 ${localType === type.id ? "" : "border-border/60"}`}
                 onClick={() => handleTypeChange(type.id)}
                 data-testid={`button-type-${type.id}`}
               >
@@ -130,8 +131,8 @@ export function SearchFilters({
         </div>
 
         <div>
-          <Label className="mb-3 block text-sm font-medium">
-            Budget: {localPriceRange[0]}€ - {localPriceRange[1]}€
+          <Label className="mb-2.5 block text-sm font-medium text-foreground">
+            Budget: <span className="text-primary font-semibold">{localPriceRange[0]}€ - {localPriceRange[1]}€</span>
           </Label>
           <Slider
             value={localPriceRange}
@@ -145,15 +146,15 @@ export function SearchFilters({
         </div>
 
         <div>
-          <Label className="mb-3 block text-sm font-medium">Date de départ</Label>
+          <Label className="mb-2.5 block text-sm font-medium text-foreground">Date de départ</Label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
                 variant="outline"
-                className="w-full justify-start text-left font-normal"
+                className="w-full justify-start text-left font-normal border-border/60 bg-background"
                 data-testid="button-date-from"
               >
-                <CalendarIcon className="mr-2 h-4 w-4" />
+                <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
                 {dateFrom
                   ? format(dateFrom, "PPP", { locale: fr })
                   : "Sélectionner une date"}
@@ -171,15 +172,15 @@ export function SearchFilters({
         </div>
 
         <div>
-          <Label className="mb-3 block text-sm font-medium">Date de retour</Label>
+          <Label className="mb-2.5 block text-sm font-medium text-foreground">Date de retour</Label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
                 variant="outline"
-                className="w-full justify-start text-left font-normal"
+                className="w-full justify-start text-left font-normal border-border/60 bg-background"
                 data-testid="button-date-to"
               >
-                <CalendarIcon className="mr-2 h-4 w-4" />
+                <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
                 {dateTo
                   ? format(dateTo, "PPP", { locale: fr })
                   : "Sélectionner une date"}
@@ -197,7 +198,7 @@ export function SearchFilters({
         </div>
 
         {isMobile && (
-          <Button className="w-full" onClick={onClose} data-testid="button-apply-filters">
+          <Button className="w-full mt-2" onClick={onClose} data-testid="button-apply-filters">
             Appliquer les filtres
           </Button>
         )}

@@ -300,23 +300,23 @@ export function HeroSection() {
       <div className="hero-overlay absolute inset-0" />
 
       <div className="relative z-10 flex min-h-[85vh] sm:min-h-[90vh] flex-col items-center justify-center px-3 sm:px-4 py-8 text-center text-white">
-        <div className="animate-fade-in">
-          <h1 className="mb-3 sm:mb-6 font-serif text-2xl font-bold leading-tight tracking-tight text-balance sm:text-display-lg md:text-display-xl">
+        <div className="animate-fade-in max-w-4xl">
+          <h1 className="mb-4 sm:mb-6 text-display-md sm:text-display-lg md:text-display-xl font-bold leading-tight text-balance">
             {isDark ? (
               <>
                 Ta réservation mérite mieux que la poubelle.
-                <br />
-                <span className="text-accent">Ne la gâche pas, Trok-la !</span>
+                <br className="hidden sm:block" />
+                <span className="text-primary">Ne la gâche pas, Trok-la !</span>
               </>
             ) : (
               <>
                 Parce que payer pour rien, c'est du gâchis.
-                <br />
-                <span className="text-accent">Libère ta réservation !</span>
+                <br className="hidden sm:block" />
+                <span className="text-primary">Libère ta réservation !</span>
               </>
             )}
           </h1>
-          <p className="mx-auto mb-6 sm:mb-10 max-w-2xl text-sm sm:text-body-lg text-white/90 px-2">
+          <p className="mx-auto mb-8 sm:mb-10 max-w-2xl text-base sm:text-lg text-white/85 px-2 leading-relaxed">
             Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés ou trouvez des offres exceptionnelles jusqu'à -70%.
           </p>
         </div>

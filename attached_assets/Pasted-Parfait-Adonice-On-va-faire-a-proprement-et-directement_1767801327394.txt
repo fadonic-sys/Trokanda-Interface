@@ -1,0 +1,167 @@
+Parfait Adonice.
+On va faire ça **proprement et directement exploitable dans Replit**, sans bullshit, sans interprétation floue.
+
+Je vais te donner **UN PROMPT PRINCIPAL**, prêt à copier-coller dans Replit AI, puis **quelques prompts secondaires** si tu veux itérer intelligemment.
+
+---
+
+# 🎯 OBJECTIF DU PROMPT (à bien comprendre avant d’implémenter)
+
+Tu ne demandes pas juste du “design”.
+Tu demandes à Replit de :
+
+* refondre **la hiérarchie typographique**
+* améliorer **la lisibilité**
+* structurer **les cartes d’offres**
+* respecter une **DA premium dark**
+* optimiser **la compréhension en 1 seconde**
+
+Donc le prompt doit être :
+
+* précis
+* orienté UX
+* orienté conversion
+* orienté code propre
+
+---
+
+## 🧠 PROMPT PRINCIPAL — À COPIER DANS REPLIT (version forte)
+
+```text
+You are a senior frontend designer & developer specialized in high-conversion travel marketplaces.
+
+Your mission is to redesign and implement the “Explore Offers” page of the Trokanda platform with a strong focus on typography hierarchy, readability, and UX clarity.
+
+GLOBAL STYLE:
+- Dark premium UI
+- Background: deep charcoal / near-black
+- Accent color: turquoise / teal (used for CTAs, prices, badges)
+- Minimalist, modern, trustworthy, travel-oriented (not fintech)
+
+TYPOGRAPHY SYSTEM (VERY IMPORTANT):
+- Primary font: Inter, Manrope, or DM Sans
+- Clear hierarchy:
+  - Page titles (H1): large, bold, highly readable
+  - Section titles (H2): smaller but clearly distinct
+  - Card titles: medium size, semi-bold, sentence case (NO ALL CAPS)
+  - Metadata (location, dates): small, light color
+  - Prices: visually dominant, larger, bold, high contrast
+
+PAGE HEADER:
+- H1: “Trouvez l’opportunité qui vous ressemble”
+- Subtitle below: “Explorez, échangez et réservez les meilleures offres de voyage”
+- Clean spacing, no visual clutter
+
+FILTER SIDEBAR:
+- Rounded card container
+- Clear labels
+- Simple toggles for:
+  - Type de voyage (Vols / Hôtels / Activités)
+  - Budget slider
+  - Dates
+- Text must be readable at a glance
+
+OFFER CARDS DESIGN:
+Each card must follow this strict hierarchy:
+1. Large image (rounded corners)
+2. Discount badge on top (small, visible, not aggressive)
+3. Offer title (short, emotional, human)
+   Example: “Séjour ski dans les Alpes”
+4. Location line (lighter text)
+   Example: “Auvergne-Rhône-Alpes · France”
+5. Dates (small, secondary)
+6. Price (very visible, bold, teal color)
+7. CTA button: “Voir l’offre →”
+
+IMPORTANT UX RULES:
+- No long titles
+- No uppercase sentences
+- Prices must immediately stand out
+- User must understand each offer in under 1 second
+
+TECH REQUIREMENTS:
+- Use modern responsive layout (grid or flex)
+- Clean, maintainable code
+- Mobile-first logic
+- Smooth hover states
+- Consistent spacing system
+
+Deliver:
+- A complete frontend implementation of this page
+- Clean, readable JSX / HTML / CSS (or React if applicable)
+- Well-structured components
+```
+
+---
+
+## 🔁 PROMPT D’ITÉRATION (si tu veux affiner ensuite)
+
+### 🎨 Variante plus “luxe / premium”
+
+```text
+Refine the design to feel more premium and aspirational.
+Increase white space, soften contrasts, and make the typography feel more elegant and calm.
+```
+
+### ⚡ Variante plus “conversion”
+
+```text
+Optimize this page for conversion.
+Make prices, discounts, and CTAs more visually dominant while keeping the UI clean.
+```
+
+### 📱 Variante mobile-first
+
+```text
+Now optimize the entire layout specifically for mobile users with thumb-friendly interactions.
+```
+
+---
+
+## 🚨 ERREUR À NE PAS FAIRE (important Adonice)
+
+❌ Ne dis pas à Replit :
+
+> “Fais un design moderne”
+
+Ça donne du générique.
+
+❌ Ne mélange pas :
+
+* identité visuelle
+* logique UX
+* structure produit
+  dans un seul prompt flou.
+
+Le prompt que je t’ai donné est :
+
+* **directif**
+* **structurant**
+* **orienté résultat**
+
+---
+
+## 🧩 Conseil stratégique (CEO mode)
+
+Ce prompt n’est pas juste pour cette page.
+
+Si tu standardises cette logique :
+
+* Trokanda devient **lisible**
+* donc **compréhensible**
+* donc **adoptable**
+* donc **scalable**
+
+👉 Typographie claire = produit sérieux
+👉 Produit sérieux = confiance
+👉 Confiance = transactions
+
+---
+
+Si tu veux, prochain step :
+
+* je t’écris **un prompt pour la page détail d’une offre**
+* ou **un prompt global Design System Trokanda**
+* ou **un prompt spécial Replit pour scaler tout le front**
+
+Tu choisis.

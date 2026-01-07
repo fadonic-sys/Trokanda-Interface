@@ -89,17 +89,24 @@ export default function SearchPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <main className="flex-1 bg-muted/30">
-        <div className="border-b bg-background py-6">
+      <main className="flex-1 bg-background">
+        <div className="border-b border-border/50 bg-card py-8 md:py-10">
           <div className="container mx-auto max-w-7xl px-4">
-            <h1 className="mb-4 font-serif text-3xl font-bold">Explorer les offres</h1>
-            <div className="flex flex-col gap-4 sm:flex-row">
+            <div className="mb-6 text-center md:text-left">
+              <h1 className="text-display-md text-foreground mb-2">
+                Trouvez l'opportunité qui vous ressemble
+              </h1>
+              <p className="text-muted-foreground text-base max-w-2xl">
+                Explorez, échangez et réservez les meilleures offres de voyage
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="search"
                   placeholder="Rechercher une destination, un vol, un hôtel..."
-                  className="h-12 pl-10"
+                  className="h-12 pl-11 bg-background border-border/60"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -107,7 +114,7 @@ export default function SearchPage() {
                 />
               </div>
               <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="h-12 w-full sm:w-[200px]" data-testid="select-sort">
+                <SelectTrigger className="h-12 w-full sm:w-[180px] bg-background border-border/60" data-testid="select-sort">
                   <SelectValue placeholder="Trier par" />
                 </SelectTrigger>
                 <SelectContent>
@@ -119,7 +126,7 @@ export default function SearchPage() {
               </Select>
               <Sheet open={isFiltersOpen} onOpenChange={setIsFiltersOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="outline" className="h-12 gap-2 lg:hidden" data-testid="button-mobile-filters">
+                  <Button variant="outline" className="h-12 gap-2 lg:hidden border-border/60" data-testid="button-mobile-filters">
                     <SlidersHorizontal className="h-5 w-5" />
                     Filtres
                   </Button>
@@ -140,22 +147,24 @@ export default function SearchPage() {
           </div>
         </div>
 
-        <div className="container mx-auto max-w-7xl px-4 py-8">
-          <div className="flex gap-8">
-            <aside className="hidden w-[280px] shrink-0 lg:block">
-              <SearchFilters 
-                selectedType={typeFilter}
-                priceRange={priceRange}
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                onFilterChange={handleFilterChange}
-              />
+        <div className="container mx-auto max-w-7xl px-4 py-6 md:py-8">
+          <div className="flex gap-6 lg:gap-8">
+            <aside className="hidden w-[260px] shrink-0 lg:block">
+              <div className="sticky top-4">
+                <SearchFilters 
+                  selectedType={typeFilter}
+                  priceRange={priceRange}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  onFilterChange={handleFilterChange}
+                />
+              </div>
             </aside>
 
             <div className="flex-1">
-              <div className="mb-6 flex items-center justify-between">
-                <p className="text-muted-foreground">
-                  <span className="font-medium text-foreground">{sortedListings.length}</span> offres trouvées
+              <div className="mb-5 flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{sortedListings.length}</span> offres trouvées
                 </p>
               </div>
 

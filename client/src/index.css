@@ -77,9 +77,9 @@
   --chart-4: 262 52% 55%;
   --chart-5: 158 64% 42%;
 
-  /* Typography */
-  --font-sans: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-serif: 'Bebas Neue', 'Impact', sans-serif;
+  /* Typography - Premium Sans */
+  --font-sans: 'Inter', 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Inter', 'DM Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
 
   /* Border Radius - Refined */
@@ -119,58 +119,58 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
-/* DARK MODE - Deep Ocean Night */
+/* DARK MODE - Premium Deep Charcoal */
 .dark {
   /* Elevation & Interaction System */
   --button-outline: rgba(255,255,255, .12);
-  --badge-outline: rgba(255,255,255, .06);
-  --opaque-button-border-intensity: 10;
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .08);
+  --badge-outline: rgba(255,255,255, .08);
+  --opaque-button-border-intensity: 12;
+  --elevate-1: rgba(255,255,255, .05);
+  --elevate-2: rgba(255,255,255, .10);
 
-  /* Core Surfaces - Deep Navy with Warmth */
-  --background: 220 25% 8%;
-  --foreground: 40 15% 95%;
-  --border: 220 20% 16%;
+  /* Core Surfaces - Deep Charcoal (near-black) */
+  --background: 220 20% 6%;
+  --foreground: 210 20% 98%;
+  --border: 220 15% 14%;
 
-  /* Card Surfaces - Elevated Dark */
-  --card: 220 22% 11%;
-  --card-foreground: 40 15% 95%;
-  --card-border: 220 18% 15%;
+  /* Card Surfaces - Slightly Elevated */
+  --card: 220 18% 9%;
+  --card-foreground: 210 20% 98%;
+  --card-border: 220 15% 12%;
 
-  /* Sidebar */
-  --sidebar: 220 25% 9%;
-  --sidebar-foreground: 40 15% 95%;
-  --sidebar-border: 220 20% 15%;
-  --sidebar-primary: 172 60% 48%;
-  --sidebar-primary-foreground: 220 20% 8%;
-  --sidebar-accent: 220 18% 15%;
-  --sidebar-accent-foreground: 40 15% 95%;
-  --sidebar-ring: 172 60% 48%;
+  /* Sidebar - Premium Dark */
+  --sidebar: 220 20% 7%;
+  --sidebar-foreground: 210 20% 98%;
+  --sidebar-border: 220 15% 12%;
+  --sidebar-primary: 174 65% 50%;
+  --sidebar-primary-foreground: 220 20% 6%;
+  --sidebar-accent: 220 15% 12%;
+  --sidebar-accent-foreground: 210 20% 98%;
+  --sidebar-ring: 174 65% 50%;
 
   /* Popover */
-  --popover: 220 22% 12%;
-  --popover-foreground: 40 15% 95%;
-  --popover-border: 220 18% 18%;
+  --popover: 220 18% 10%;
+  --popover-foreground: 210 20% 98%;
+  --popover-border: 220 15% 14%;
 
-  /* Primary - Luminous Teal */
-  --primary: 172 60% 48%;
-  --primary-foreground: 220 25% 8%;
+  /* Primary - Luminous Turquoise/Teal */
+  --primary: 174 65% 50%;
+  --primary-foreground: 220 20% 6%;
 
-  /* Secondary */
-  --secondary: 220 18% 16%;
-  --secondary-foreground: 40 15% 95%;
+  /* Secondary - Soft Charcoal */
+  --secondary: 220 15% 14%;
+  --secondary-foreground: 210 20% 98%;
 
-  /* Muted */
-  --muted: 220 18% 18%;
-  --muted-foreground: 220 12% 58%;
+  /* Muted - Darker Surface */
+  --muted: 220 15% 12%;
+  --muted-foreground: 220 15% 55%;
 
-  /* Accent - Warm Sunset Glow */
-  --accent: 28 90% 55%;
-  --accent-foreground: 0 0% 100%;
+  /* Accent - Turquoise for CTAs */
+  --accent: 174 65% 50%;
+  --accent-foreground: 220 20% 6%;
 
   /* Semantic Colors */
-  --success: 158 60% 45%;
+  --success: 160 60% 48%;
   --success-foreground: 0 0% 100%;
   --warning: 38 90% 52%;
   --warning-foreground: 220 20% 12%;
@@ -178,25 +178,25 @@
   --destructive-foreground: 0 0% 100%;
 
   /* Form Inputs */
-  --input: 220 18% 20%;
-  --ring: 172 60% 48%;
+  --input: 220 15% 15%;
+  --ring: 174 65% 50%;
 
   /* Charts */
-  --chart-1: 172 60% 52%;
+  --chart-1: 174 65% 52%;
   --chart-2: 199 65% 55%;
-  --chart-3: 28 90% 58%;
+  --chart-3: 38 90% 55%;
   --chart-4: 262 50% 60%;
-  --chart-5: 158 58% 48%;
+  --chart-5: 160 58% 48%;
 
-  /* Shadows - Subtle Dark Mode */
-  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
-  --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 1px 2px -1px rgba(0, 0, 0, 0.35), 0 2px 4px 0 rgba(0, 0, 0, 0.25);
-  --shadow: 0 2px 4px -2px rgba(0, 0, 0, 0.4), 0 4px 8px -1px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 6px -4px rgba(0, 0, 0, 0.4), 0 8px 16px -2px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 8px 10px -6px rgba(0, 0, 0, 0.45), 0 20px 25px -5px rgba(0, 0, 0, 0.4);
-  --shadow-xl: 0 12px 16px -8px rgba(0, 0, 0, 0.5), 0 25px 50px -12px rgba(0, 0, 0, 0.45);
-  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  /* Shadows - Subtle for Dark UI */
+  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 1px 2px -1px rgba(0, 0, 0, 0.5), 0 2px 4px 0 rgba(0, 0, 0, 0.4);
+  --shadow: 0 2px 4px -2px rgba(0, 0, 0, 0.6), 0 4px 8px -1px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 6px -4px rgba(0, 0, 0, 0.6), 0 8px 16px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 10px -6px rgba(0, 0, 0, 0.65), 0 20px 25px -5px rgba(0, 0, 0, 0.6);
+  --shadow-xl: 0 12px 16px -8px rgba(0, 0, 0, 0.7), 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
 
   /* Computed Border Colors */
   --sidebar-primary-border: hsl(var(--sidebar-primary));
@@ -511,41 +511,37 @@
      Based on design system scale
      ============================================ */
   
-  /* Display Headlines - Bebas Neue */
+  /* Display Headlines - Clean Sans */
   .text-display-xl {
-    font-family: var(--font-serif);
-    font-size: 4rem;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    font-weight: 400;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 3.5rem;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-weight: 700;
   }
 
   .text-display-lg {
-    font-family: var(--font-serif);
-    font-size: 3rem;
-    line-height: 1.05;
-    letter-spacing: 0.02em;
-    font-weight: 400;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 2.75rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-weight: 700;
   }
 
   .text-display-md {
-    font-family: var(--font-serif);
-    font-size: 2.5rem;
-    line-height: 1.1;
-    letter-spacing: 0.01em;
-    font-weight: 400;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 2.25rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    font-weight: 600;
   }
 
   .text-display-sm {
-    font-family: var(--font-serif);
-    font-size: 2rem;
-    line-height: 1.15;
-    letter-spacing: 0.01em;
-    font-weight: 400;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 1.75rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    font-weight: 600;
   }
 
   /* Body Text - Poppins */
@@ -585,18 +581,37 @@
   /* Responsive Display Sizes */
   @media (max-width: 640px) {
     .text-display-xl {
-      font-size: 2.75rem;
-    }
-    .text-display-lg {
       font-size: 2.25rem;
     }
-    .text-display-md {
+    .text-display-lg {
       font-size: 1.875rem;
     }
-    .text-display-sm {
+    .text-display-md {
       font-size: 1.5rem;
     }
+    .text-display-sm {
+      font-size: 1.25rem;
+    }
   }
+}
+
+/* ============================================
+   PREMIUM PRICE DISPLAY
+   ============================================ */
+.price-display {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.price-display-lg {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.price-display-md {
+  font-size: 1.25rem;
+  line-height: 1.3;
 }
 
 /* ============================================

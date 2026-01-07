@@ -4,47 +4,46 @@
 
 TROKANDA is a premium B2C travel marketplace for reselling unused travel bookings. This design system ensures visual consistency, accessibility, and a premium user experience across all touchpoints.
 
-**Design Philosophy**: Inspire confidence through clarity. Every element should feel intentional, premium, and trustworthy—like the best travel experiences themselves.
+**Design Philosophy**: Premium dark UI that inspires trust and clarity. Every element should feel intentional, modern, and travel-oriented. Users should understand each offer in under 1 second.
 
 **Reference Platforms**:
 - **Airbnb**: Trust-building, generous whitespace, quality imagery
 - **Stripe**: Minimalist precision, subtle depth, confidence through simplicity
-- **Booking.com**: Efficient flows, clear pricing, urgency indicators
 - **Linear**: Modern typography, subtle interactions
 
 ---
 
 ## Color System
 
-### Primary - Ocean Teal
-Deep, trustworthy teal that evokes ocean horizons and premium travel experiences.
+### Primary - Luminous Turquoise/Teal
+Bright, luminous teal that stands out on dark backgrounds for CTAs, prices, and badges.
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `primary` | `hsl(172 55% 38%)` | `hsl(172 60% 48%)` | Primary actions, links, focus states |
-| `primary-foreground` | `#FFFFFF` | `hsl(220 25% 8%)` | Text on primary backgrounds |
+| `primary` | `hsl(172 55% 38%)` | `hsl(174 65% 50%)` | Primary actions, prices, CTAs, badges |
+| `primary-foreground` | `#FFFFFF` | `hsl(220 20% 6%)` | Text on primary backgrounds |
 
-### Secondary - Warm Sand
-Warm neutral tones for supporting elements.
-
-| Token | Light Mode | Dark Mode | Usage |
-|-------|------------|-----------|-------|
-| `secondary` | `hsl(40 18% 93%)` | `hsl(220 18% 16%)` | Secondary buttons, backgrounds |
-| `secondary-foreground` | `hsl(220 18% 18%)` | `hsl(40 15% 95%)` | Text on secondary backgrounds |
-
-### Accent - Golden Sunset
-Warm, energetic accent for CTAs and highlights.
+### Secondary - Soft Charcoal
+Subtle charcoal tones for supporting elements.
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `accent` | `hsl(28 92% 52%)` | `hsl(28 90% 55%)` | Special CTAs, promotions, badges |
-| `accent-foreground` | `#FFFFFF` | `#FFFFFF` | Text on accent backgrounds |
+| `secondary` | `hsl(40 18% 93%)` | `hsl(220 15% 14%)` | Secondary buttons, backgrounds |
+| `secondary-foreground` | `hsl(220 18% 18%)` | `hsl(210 20% 98%)` | Text on secondary backgrounds |
+
+### Accent - Turquoise (Same as Primary in Dark Mode)
+In dark mode, accent matches primary for consistent teal-focused CTAs.
+
+| Token | Light Mode | Dark Mode | Usage |
+|-------|------------|-----------|-------|
+| `accent` | `hsl(28 92% 52%)` | `hsl(174 65% 50%)` | Special CTAs, promotions, badges |
+| `accent-foreground` | `#FFFFFF` | `hsl(220 20% 6%)` | Text on accent backgrounds |
 
 ### Semantic Colors
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|-------|-------|-------|
-| `success` | `hsl(158 64% 32%)` | `hsl(158 60% 45%)` | Completed states, positive feedback |
+| `success` | `hsl(158 64% 32%)` | `hsl(160 60% 48%)` | Completed states, positive feedback |
 | `warning` | `hsl(38 92% 48%)` | `hsl(38 90% 52%)` | Pending states, cautions |
 | `destructive` | `hsl(0 72% 51%)` | `hsl(0 70% 55%)` | Errors, delete actions, disputes |
 
@@ -52,19 +51,19 @@ Warm, energetic accent for CTAs and highlights.
 
 | Token | Light Mode | Dark Mode | Usage |
 |-------|------------|-----------|-------|
-| `background` | `hsl(40 30% 98%)` | `hsl(220 25% 8%)` | Page background (warm ivory / deep navy) |
-| `foreground` | `hsl(220 20% 12%)` | `hsl(40 15% 95%)` | Primary text |
-| `muted` | `hsl(40 15% 95%)` | `hsl(220 18% 18%)` | Subtle backgrounds |
-| `muted-foreground` | `hsl(220 10% 45%)` | `hsl(220 12% 58%)` | Secondary text |
-| `border` | `hsl(40 15% 88%)` | `hsl(220 20% 16%)` | Borders, dividers |
+| `background` | `hsl(40 30% 98%)` | `hsl(220 20% 6%)` | Page background (warm ivory / deep charcoal) |
+| `foreground` | `hsl(220 20% 12%)` | `hsl(210 20% 98%)` | Primary text |
+| `muted` | `hsl(40 15% 95%)` | `hsl(220 15% 12%)` | Subtle backgrounds |
+| `muted-foreground` | `hsl(220 10% 45%)` | `hsl(220 15% 55%)` | Secondary text |
+| `border` | `hsl(40 15% 88%)` | `hsl(220 15% 14%)` | Borders, dividers |
 
 ### Card Surfaces
 
 | Token | Light Mode | Dark Mode |
 |-------|------------|-----------|
-| `card` | `#FFFFFF` | `hsl(220 22% 11%)` |
-| `card-foreground` | `hsl(220 20% 12%)` | `hsl(40 15% 95%)` |
-| `card-border` | `hsl(40 12% 90%)` | `hsl(220 18% 15%)` |
+| `card` | `#FFFFFF` | `hsl(220 18% 9%)` |
+| `card-foreground` | `hsl(220 20% 12%)` | `hsl(210 20% 98%)` |
+| `card-border` | `hsl(40 12% 90%)` | `hsl(220 15% 12%)` |
 
 ---
 
@@ -73,8 +72,8 @@ Warm, energetic accent for CTAs and highlights.
 ### Font Families
 
 ```css
---font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
---font-serif: 'Bebas Neue', 'Impact', sans-serif;
+--font-sans: 'Inter', 'DM Sans', system-ui, sans-serif;
+--font-serif: 'Inter', 'DM Sans', system-ui, sans-serif;
 --font-mono: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
 ```
 
@@ -82,22 +81,24 @@ Warm, energetic accent for CTAs and highlights.
 
 | Style | Size | Line Height | Weight | Font | Usage |
 |-------|------|-------------|--------|------|-------|
-| Display XL | 4rem (64px) | 1 | 400 | Bebas Neue | Hero headlines (uppercase) |
-| Display LG | 3rem (48px) | 1.05 | 400 | Bebas Neue | Page titles (uppercase) |
-| Display MD | 2.5rem (40px) | 1.1 | 400 | Bebas Neue | Section headers (uppercase) |
-| Display SM | 2rem (32px) | 1.15 | 400 | Bebas Neue | Card titles (uppercase) |
-| Body LG | 1.125rem (18px) | 1.7 | 400 | Poppins | Feature descriptions |
-| Body MD | 1rem (16px) | 1.7 | 400 | Poppins | Default body text |
-| Body SM | 0.875rem (14px) | 1.6 | 400 | Poppins | Metadata, timestamps |
-| Caption | 0.75rem (12px) | 1.5 | 400 | Poppins | Legal, fine print |
-| Label | 0.875rem (14px) | 1.25 | 500 | Poppins | Form labels, badges |
+| Display XL | 3.5rem (56px) | 1.1 | 700 | Inter | Hero headlines |
+| Display LG | 2.75rem (44px) | 1.15 | 700 | Inter | Page titles |
+| Display MD | 2.25rem (36px) | 1.2 | 600 | Inter | Section headers |
+| Display SM | 1.75rem (28px) | 1.25 | 600 | Inter | Subsection titles |
+| Body LG | 1.125rem (18px) | 1.7 | 400 | Inter | Feature descriptions |
+| Body MD | 1rem (16px) | 1.625 | 400 | Inter | Default body text |
+| Body SM | 0.875rem (14px) | 1.5 | 400 | Inter | Metadata, timestamps |
+| Caption | 0.75rem (12px) | 1.4 | 400 | Inter | Legal, fine print |
+| Label | 0.875rem (14px) | 1.25 | 500 | Inter | Form labels, badges |
 
 ### Usage Guidelines
 
-- **Headlines**: Use Bebas Neue (`font-serif`) for all display text - automatically uppercase
-- **Body**: Use Poppins (`font-sans`) for all UI and body text
-- **Hierarchy**: Maintain clear visual hierarchy with weight and size variations
+- **Headlines**: Use Inter with bold weights (600-700) for all display text - NO UPPERCASE
+- **Body**: Use Inter for all UI and body text
+- **Prices**: Use the `price-display` class for visually dominant, bold prices in teal
+- **Hierarchy**: Clear hierarchy: H1 large/bold, H2 smaller but distinct, card titles medium/semi-bold
 - **Line Length**: Keep body text at 65-75 characters per line for readability
+- **Card Titles**: Short, emotional, human-readable (sentence case, NOT ALL CAPS)
 
 ---
 
