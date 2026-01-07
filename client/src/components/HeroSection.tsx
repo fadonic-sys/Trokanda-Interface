@@ -300,8 +300,8 @@ export function HeroSection() {
       <div className="hero-overlay absolute inset-0" />
 
       <div className="relative z-10 flex min-h-[85vh] sm:min-h-[90vh] flex-col items-center justify-center px-3 sm:px-4 py-8 text-center text-white">
-        <div className="animate-fade-in max-w-4xl rounded-2xl bg-black/40 backdrop-blur-md px-6 py-8 sm:px-10 sm:py-10 shadow-2xl border border-white/10">
-          <h1 className="mb-4 sm:mb-6 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold leading-tight tracking-tight drop-shadow-lg">
+        <div className="animate-fade-in rounded-xl bg-black/35 backdrop-blur-sm px-5 py-5 sm:px-8 sm:py-6 shadow-xl border border-white/10">
+          <h1 className="mb-3 sm:mb-4 text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold leading-tight tracking-tight drop-shadow-lg">
             {isDark ? (
               <>
                 Ta réservation mérite mieux que la poubelle.
