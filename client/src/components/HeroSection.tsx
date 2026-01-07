@@ -306,13 +306,13 @@ export function HeroSection() {
               <>
                 Ta réservation mérite mieux que la poubelle.
                 <br className="hidden sm:block" />
-                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Ne la gâche pas, Trok-la !</span>
+                <span className="text-amber-400 drop-shadow-[0_0_20px_rgba(251,191,36,0.5)]">Ne la gâche pas, Trok-la !</span>
               </>
             ) : (
               <>
                 Parce que payer pour rien, c'est du gâchis.
                 <br className="hidden sm:block" />
-                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Libère ta réservation !</span>
+                <span className="text-orange-400 drop-shadow-[0_0_20px_rgba(251,146,60,0.5)]">Libère ta réservation !</span>
               </>
             )}
           </h1>
