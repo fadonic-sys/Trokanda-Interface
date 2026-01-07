@@ -36,7 +36,7 @@ export function FeaturedListings() {
         <div className="section-header flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="section-title">
-              Offres populaires
+              Nos offres
             </h2>
             <p className="section-subtitle">
               Découvrez les meilleures opportunités du moment
