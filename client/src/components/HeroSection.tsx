@@ -300,28 +300,26 @@ export function HeroSection() {
       <div className="hero-overlay absolute inset-0" />
 
       <div className="relative z-10 flex min-h-[85vh] sm:min-h-[90vh] flex-col items-center justify-center px-3 sm:px-4 py-8 text-center text-white">
-        <div className="animate-fade-in max-w-4xl">
-          <h1 className="mb-4 sm:mb-6 text-display-md sm:text-display-lg md:text-display-xl font-bold leading-tight text-balance">
+        <div className="animate-fade-in max-w-4xl rounded-2xl bg-black/40 backdrop-blur-md px-6 py-8 sm:px-10 sm:py-10 shadow-2xl border border-white/10">
+          <h1 className="mb-4 sm:mb-6 text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight drop-shadow-lg">
             {isDark ? (
               <>
-                Ta réservation mérite mieux que la poubelle.
-                <br className="hidden sm:block" />
-                <span className="text-primary">Ne la gâche pas, Trok-la !</span>
+                Voyage annulé ?{" "}
+                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Trok-la !</span>
               </>
             ) : (
               <>
-                Parce que payer pour rien, c'est du gâchis.
-                <br className="hidden sm:block" />
-                <span className="text-primary">Libère ta réservation !</span>
+                Ne perds plus ton argent.{" "}
+                <span className="text-primary drop-shadow-[0_0_20px_rgba(45,212,191,0.5)]">Revends-le !</span>
               </>
             )}
           </h1>
-          <p className="mx-auto mb-8 sm:mb-10 max-w-2xl text-base sm:text-lg text-white/85 px-2 leading-relaxed">
-            Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés ou trouvez des offres exceptionnelles jusqu'à -70%.
+          <p className="mx-auto mb-0 max-w-xl text-sm sm:text-base md:text-lg text-white/90 leading-relaxed">
+            Vols, hôtels, activités : revendez vos réservations non utilisées ou trouvez des offres jusqu'à -70%.
           </p>
         </div>
 
-        <div className="w-full max-w-3xl animate-slide-up px-1">
+        <div className="w-full max-w-3xl animate-slide-up px-1 mt-8 sm:mt-10">
           <div className="mb-5 sm:mb-6 flex flex-wrap justify-center gap-3 sm:gap-4">
             {travelTypes.map((type) => (
               <Button
