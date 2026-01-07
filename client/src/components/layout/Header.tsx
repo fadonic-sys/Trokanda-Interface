@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle } from "lucide-react";
+import { Menu, X, LogIn, User, LayoutDashboard, LogOut, Plus, MessageCircle, ShoppingBag } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import logoImage from "@assets/trokanda-logo.png";
 
@@ -23,7 +23,7 @@ export function Header() {
   const navLinks = [
     { href: "/", label: "Accueil" },
     { href: "/search", label: "Explorer" },
-    { href: "/sell", label: "Vendre" },
+    { href: "/how-it-works", label: "Comment ça marche" },
   ];
 
   return (
@@ -54,16 +54,20 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-2">
+          <Link href="/search" className="hidden sm:block">
+            <Button size="sm" className="gap-1.5" data-testid="button-buy-header">
+              <ShoppingBag className="h-4 w-4" />
+              <span className="hidden md:inline">Acheter</span>
+            </Button>
+          </Link>
+          <Link href="/sell" className="hidden sm:block">
+            <Button size="sm" variant="outline" className="gap-1.5" data-testid="button-sell-header">
+              <Plus className="h-4 w-4" />
+              <span className="hidden md:inline">Vendre</span>
+            </Button>
+          </Link>
           {isAuthenticated && user && (
-            <>
-              <Link href="/sell" className="hidden sm:block">
-                <Button size="sm" className="gap-1.5" data-testid="button-new-listing-header">
-                  <Plus className="h-4 w-4" />
-                  <span className="hidden md:inline">Vendre</span>
-                </Button>
-              </Link>
-              <NotificationBell />
-            </>
+            <NotificationBell />
           )}
           
           <ThemeToggle />
@@ -165,24 +169,32 @@ export function Header() {
                 </a>
               </div>
             )}
+            <div className="mt-3 flex flex-col gap-2 border-t pt-4">
+              <Link href="/search">
+                <Button className="w-full" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-acheter">
+                  <ShoppingBag className="mr-2 h-4 w-4" />
+                  Acheter
+                </Button>
+              </Link>
+              <Link href="/sell">
+                <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)} data-testid="link-mobile-vendre">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Vendre
+                </Button>
+              </Link>
+            </div>
             {isAuthenticated && (
               <div className="mt-3 flex flex-col gap-2 border-t pt-4">
                 <Link href="/dashboard">
-                  <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                  <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)}>
                     <LayoutDashboard className="mr-2 h-4 w-4" />
                     Tableau de bord
                   </Button>
                 </Link>
                 <Link href="/messagerie">
-                  <Button variant="outline" className="w-full" onClick={() => setIsMenuOpen(false)}>
+                  <Button variant="ghost" className="w-full justify-start" onClick={() => setIsMenuOpen(false)}>
                     <MessageCircle className="mr-2 h-4 w-4" />
                     Messagerie
-                  </Button>
-                </Link>
-                <Link href="/sell">
-                  <Button className="w-full" onClick={() => setIsMenuOpen(false)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Nouvelle annonce
                   </Button>
                 </Link>
               </div>
