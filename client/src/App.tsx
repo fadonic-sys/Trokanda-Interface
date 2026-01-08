@@ -29,6 +29,8 @@ import EditListingPage from "@/pages/edit-listing";
 import AnalyticsPage from "@/pages/analytics";
 import WalletPage from "@/pages/wallet";
 import ContactPage from "@/pages/contact";
+import BlogPage from "@/pages/blog";
+import PartnershipPage from "@/pages/partnership";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -59,6 +61,8 @@ function Router() {
       <Route path="/analytics" component={AnalyticsPage} />
       <Route path="/wallet" component={WalletPage} />
       <Route path="/contact" component={ContactPage} />
+      <Route path="/blog" component={BlogPage} />
+      <Route path="/partnership" component={PartnershipPage} />
       <Route component={NotFound} />
     </Switch>
   );

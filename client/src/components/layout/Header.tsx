@@ -24,6 +24,7 @@ export function Header() {
     { href: "/", label: "Accueil" },
     { href: "/search", label: "Explorer" },
     { href: "/how-it-works", label: "Comment ça marche" },
+    { href: "/blog", label: "Blog" },
   ];
 
   return (

@@ -15,8 +15,10 @@ export function Footer() {
     { label: "Explorer", href: "/search" },
     { label: "Vendre", href: "/sell" },
     { label: "Comment ça marche", href: "/how-it-works" },
+    { label: "Blog", href: "/blog" },
     { label: "FAQ", href: "/faq" },
     { label: "Contact", href: "/contact" },
+    { label: "Partenariat", href: "/partnership" },
   ];
 
   const socialLinks = [

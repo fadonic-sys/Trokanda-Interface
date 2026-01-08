@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,6 +45,8 @@ interface HotelDetails {
   checkOutDate: Date | undefined;
   roomType: string;
   guests: string;
+  isFullCoverage: boolean;
+  touristTaxIncluded: boolean;
 }
 
 interface ActivityDetails {
@@ -189,6 +192,8 @@ export function CreateListingForm() {
       checkOutDate: undefined,
       roomType: "double",
       guests: "2",
+      isFullCoverage: false,
+      touristTaxIncluded: false,
     },
     activityDetails: {
       activityName: "",
@@ -746,6 +751,67 @@ export function CreateListingForm() {
             />
           </div>
         </div>
+      </div>
+
+      <div className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+        <div className="flex items-center gap-2">
+          <Info className="h-4 w-4 text-muted-foreground" />
+          <span className="text-sm font-medium">Options de prise en charge</span>
+        </div>
+        
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="isFullCoverage"
+            checked={formData.hotelDetails.isFullCoverage}
+            onCheckedChange={(checked) => {
+              updateHotelDetails({ 
+                isFullCoverage: checked === true,
+                touristTaxIncluded: checked === true ? true : false
+              });
+            }}
+            data-testid="checkbox-full-coverage"
+          />
+          <div className="grid gap-1.5 leading-none">
+            <label
+              htmlFor="isFullCoverage"
+              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+            >
+              Prise en charge totale (PEC)
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Tous les frais sont inclus (petit-dejeuner, taxe de sejour, etc.)
+            </p>
+          </div>
+        </div>
+
+        {!formData.hotelDetails.isFullCoverage && (
+          <div className="flex items-start gap-3 border-t border-border pt-4">
+            <Checkbox
+              id="touristTaxIncluded"
+              checked={formData.hotelDetails.touristTaxIncluded}
+              onCheckedChange={(checked) => updateHotelDetails({ touristTaxIncluded: checked === true })}
+              data-testid="checkbox-tourist-tax"
+            />
+            <div className="grid gap-1.5 leading-none">
+              <label
+                htmlFor="touristTaxIncluded"
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+              >
+                Taxe de sejour incluse
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Cochez si la taxe de sejour est deja incluse dans le prix. Sinon, l'acheteur devra la payer sur place.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {formData.hotelDetails.isFullCoverage && (
+          <div className="rounded-md bg-primary/10 p-3 text-xs text-primary flex items-start gap-2">
+            <Check className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>La taxe de sejour est automatiquement incluse avec la prise en charge totale.</span>
+          </div>
+        )}
       </div>
     </div>
   );
