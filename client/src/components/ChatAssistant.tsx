@@ -199,13 +199,15 @@ export function ChatAssistant() {
 
         <div className="p-3 border-t shrink-0">
           {messages.length > 0 && (
-            <button
+            <Button
+              variant="link"
+              size="sm"
               onClick={handleClearHistory}
-              className="text-xs text-muted-foreground hover:text-foreground mb-2 block"
+              className="text-xs text-muted-foreground h-auto p-0 mb-2"
               data-testid="button-clear-chat"
             >
               Effacer l'historique
-            </button>
+            </Button>
           )}
           <div className="flex gap-2">
             <Input
