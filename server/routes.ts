@@ -14,6 +14,7 @@ import fs from "fs";
 import { ObjectStorageService, ObjectNotFoundError, registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { supabaseStorageService } from "./supabaseStorageService";
 import { sendPushNotification, getNotificationPayload, type NotificationType } from "./push-service";
+import { handleSupportChat } from "./ai/chat";
 
 // Initialize object storage service (legacy - kept for backward compatibility)
 const objectStorageService = new ObjectStorageService();
@@ -65,6 +66,25 @@ export async function registerRoutes(
   
   // Register object storage routes
   registerObjectStorageRoutes(app);
+
+  // Support Chat API endpoint
+  app.post("/api/support/chat", async (req: any, res) => {
+    try {
+      const { messages } = req.body;
+      
+      if (!Array.isArray(messages) || messages.length === 0) {
+        return res.status(400).json({ error: "Messages array is required" });
+      }
+      
+      const userId = req.user?.claims?.sub;
+      const response = await handleSupportChat(messages, userId);
+      
+      res.json({ response });
+    } catch (error) {
+      console.error("[support-chat] Error:", error);
+      res.status(500).json({ error: "Failed to process chat request" });
+    }
+  });
 
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {

@@ -34,6 +34,7 @@ import BlogArticlePage from "@/pages/blog-article";
 import PartnershipPage from "@/pages/partnership";
 import FlexibleSearchPage from "@/pages/flexible-search";
 import NotFound from "@/pages/not-found";
+import { ChatAssistant } from "@/components/ChatAssistant";
 
 function Router() {
   return (
@@ -79,6 +80,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
+          <ChatAssistant />
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
