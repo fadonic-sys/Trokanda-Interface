@@ -821,42 +821,59 @@ export function CreateListingForm() {
               </div>
             </div>
 
-            {formData.hotelDetails.touristTaxNotIncluded && (
-              <div className="ml-6 space-y-3 rounded-md bg-amber-500/10 p-3">
-                <div>
-                  <Label htmlFor="touristTaxPerPerson" className="text-sm">
-                    Montant de la taxe de sejour par personne
-                  </Label>
-                  <div className="relative mt-1.5">
-                    <Input
-                      id="touristTaxPerPerson"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="Ex: 2.50"
-                      value={formData.hotelDetails.touristTaxPerPerson}
-                      onChange={(e) => updateHotelDetails({ touristTaxPerPerson: e.target.value })}
-                      className="pr-8"
-                      data-testid="input-tourist-tax-per-person"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                      EUR
-                    </span>
+            {formData.hotelDetails.touristTaxNotIncluded && (() => {
+              const guests = parseInt(formData.hotelDetails.guests) || 0;
+              const taxPerPerson = parseFloat(formData.hotelDetails.touristTaxPerPerson) || 0;
+              const nights = formData.hotelDetails.checkInDate && formData.hotelDetails.checkOutDate
+                ? Math.ceil((formData.hotelDetails.checkOutDate.getTime() - formData.hotelDetails.checkInDate.getTime()) / (1000 * 60 * 60 * 24))
+                : 0;
+              const totalTax = taxPerPerson * guests * nights;
+
+              return (
+                <div className="ml-6 space-y-3 rounded-md bg-amber-500/10 p-3">
+                  <div>
+                    <Label htmlFor="touristTaxPerPerson" className="text-sm">
+                      Montant de la taxe de sejour par personne / par nuit
+                    </Label>
+                    <div className="relative mt-1.5">
+                      <Input
+                        id="touristTaxPerPerson"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Ex: 2.50"
+                        value={formData.hotelDetails.touristTaxPerPerson}
+                        onChange={(e) => updateHotelDetails({ touristTaxPerPerson: e.target.value })}
+                        className="pr-8"
+                        data-testid="input-tourist-tax-per-person"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                        EUR
+                      </span>
+                    </div>
                   </div>
+                  
+                  {taxPerPerson > 0 && guests > 0 && nights > 0 && (
+                    <div className="space-y-1 text-sm border-t border-amber-500/20 pt-2">
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <span>Calcul :</span>
+                        <span>{taxPerPerson.toFixed(2)} EUR x {guests} pers. x {nights} nuit{nights > 1 ? "s" : ""}</span>
+                      </div>
+                      <div className="flex items-center justify-between font-medium">
+                        <span>Total taxe de sejour :</span>
+                        <span>{totalTax.toFixed(2)} EUR</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {(!formData.hotelDetails.checkInDate || !formData.hotelDetails.checkOutDate) && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      Veuillez selectionner les dates d'arrivee et de depart pour calculer le total.
+                    </p>
+                  )}
                 </div>
-                
-                {formData.hotelDetails.touristTaxPerPerson && parseInt(formData.hotelDetails.guests) > 0 && (
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      Total taxe de sejour ({formData.hotelDetails.guests} personne{parseInt(formData.hotelDetails.guests) > 1 ? "s" : ""}) :
-                    </span>
-                    <span className="font-medium">
-                      {(parseFloat(formData.hotelDetails.touristTaxPerPerson) * parseInt(formData.hotelDetails.guests)).toFixed(2)} EUR
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
       </div>
