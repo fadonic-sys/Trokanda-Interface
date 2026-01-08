@@ -6,6 +6,10 @@ TROKANDA is a B2C travel marketplace where users can buy and resell unused trave
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+## Reference Documents
+- **`docs/patterns.md`**: Comprehensive patterns and coding conventions (design system, React patterns, backend conventions, anti-patterns to avoid). MUST be consulted for all modifications.
+- **`design_guidelines.md`**: Detailed visual design system (colors, typography, spacing, components).
+
 ## System Architecture
 
 ### Frontend
@@ -14,7 +18,7 @@ Preferred communication style: Simple, everyday language.
 - **State Management**: TanStack React Query
 - **Styling**: Tailwind CSS with shadcn/ui (New York style)
 - **Build Tool**: Vite
-- **Fonts**: Poppins (body), Bebas Neue (headlines)
+- **Fonts**: Inter (primary font for all text)
 - **UI/UX**: Ocean Teal primary, Golden Sunset accent, Warm Ivory background. Features consistent section styling, optimized animations, and enhanced accessibility. Includes a NotificationBell component and an avatar dropdown in the header.
 
 ### Backend
@@ -46,7 +50,7 @@ Preferred communication style: Simple, everyday language.
 - **Reviews**: Post-transaction rating system (1-5 stars) for buyers and sellers, with reply and reporting functionalities.
 - **Notifications**: Real-time user notification system for various events (messages, document status, transactions, disputes, reviews). **Push Notifications** via Web Push API with service worker (`client/public/sw.js`) for real-time browser/mobile alerts.
 - **Admin System**: Dispute management with detailed analytics, resolution workflows (refund processing), and audit logging. Document verification workflow. **Finance tab** for wallet management (view all wallets, approve/reject withdrawals, manual balance adjustments with full audit trail).
-- **Advanced Search**: Filter listings by type (flight/hotel/activity), destination, price range (0-5000€), and travel dates.
+- **Advanced Search**: Filter listings by type (flight/hotel/activity), destination, price range (0-50000€), and travel dates.
 
 ### Mobile Optimization
 - Responsive design with mobile-first approach
