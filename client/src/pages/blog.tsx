@@ -8,6 +8,7 @@ import {
   Clock, CreditCard, FileCheck, AlertTriangle, CheckCircle2, BookOpen,
   ArrowRight, Calendar, User
 } from "lucide-react";
+import { Link } from "wouter";
 
 const blogPosts = [
   {
@@ -241,45 +242,47 @@ export default function BlogPage() {
           <div className="container mx-auto max-w-7xl px-4">
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {blogPosts.map((post) => (
-                <Card key={post.id} className="group overflow-hidden hover-elevate" data-testid={`card-blog-${post.id}`}>
-                  <CardHeader className="pb-3">
-                    <div className="mb-3 flex items-center justify-between">
-                      <Badge variant="secondary" className={post.color}>
-                        <post.icon className="mr-1.5 h-3.5 w-3.5" />
-                        {post.category}
-                      </Badge>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" />
-                        {post.readTime}
-                      </div>
-                    </div>
-                    <CardTitle className="text-lg leading-tight">{post.title}</CardTitle>
-                    <CardDescription className="line-clamp-2">{post.description}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {post.content.slice(0, 2).map((item, idx) => (
-                        <div key={idx} className="flex items-start gap-2">
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                          <div>
-                            <p className="text-sm font-medium">{item.subtitle}</p>
-                            <p className="text-xs text-muted-foreground line-clamp-2">{item.text}</p>
-                          </div>
+                <Link key={post.id} href={`/blog/${post.id}`}>
+                  <Card className="group cursor-pointer overflow-visible hover-elevate h-full" data-testid={`card-blog-${post.id}`}>
+                    <CardHeader className="pb-3">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <Badge variant="secondary" className={post.color}>
+                          <post.icon className="mr-1.5 h-3.5 w-3.5" />
+                          {post.category}
+                        </Badge>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Clock className="h-3.5 w-3.5" />
+                          {post.readTime}
                         </div>
-                      ))}
-                    </div>
-                    <div className="mt-4 flex items-center justify-between border-t pt-4">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {post.date}
                       </div>
-                      <Button variant="ghost" size="sm" className="gap-1" data-testid={`button-read-${post.id}`}>
-                        Lire plus
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                      <CardTitle className="text-lg leading-tight">{post.title}</CardTitle>
+                      <CardDescription className="line-clamp-2">{post.description}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {post.content.slice(0, 2).map((item, idx) => (
+                          <div key={idx} className="flex items-start gap-2">
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                            <div>
+                              <p className="text-sm font-medium">{item.subtitle}</p>
+                              <p className="text-xs text-muted-foreground line-clamp-2">{item.text}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t pt-4">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {post.date}
+                        </div>
+                        <Button variant="ghost" size="sm" className="gap-1" data-testid={`button-read-${post.id}`}>
+                          Lire plus
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
               ))}
             </div>
           </div>

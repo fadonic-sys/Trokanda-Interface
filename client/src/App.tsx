@@ -30,6 +30,7 @@ import AnalyticsPage from "@/pages/analytics";
 import WalletPage from "@/pages/wallet";
 import ContactPage from "@/pages/contact";
 import BlogPage from "@/pages/blog";
+import BlogArticlePage from "@/pages/blog-article";
 import PartnershipPage from "@/pages/partnership";
 import NotFound from "@/pages/not-found";
 
@@ -62,6 +63,7 @@ function Router() {
       <Route path="/wallet" component={WalletPage} />
       <Route path="/contact" component={ContactPage} />
       <Route path="/blog" component={BlogPage} />
+      <Route path="/blog/:id" component={BlogArticlePage} />
       <Route path="/partnership" component={PartnershipPage} />
       <Route component={NotFound} />
     </Switch>
