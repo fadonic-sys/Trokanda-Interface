@@ -300,13 +300,19 @@ export async function registerRoutes(
         };
       });
       
+      // Filter out listings that exceed budget by more than 10%
+      const budgetFilteredListings = scoredListings.filter(listing => {
+        const price = parseFloat(listing.sellingPrice);
+        return price <= budgetMax * 1.1; // Allow 10% tolerance
+      });
+      
       // Sort by relevance score
-      scoredListings.sort((a, b) => b.relevanceScore - a.relevanceScore);
+      budgetFilteredListings.sort((a, b) => b.relevanceScore - a.relevanceScore);
       
       // Filter by bestOnly if specified
-      let results = scoredListings;
+      let results = budgetFilteredListings;
       if (bestOnly === "true") {
-        results = scoredListings.filter(l => l.relevanceScore >= 50);
+        results = budgetFilteredListings.filter(l => l.relevanceScore >= 50);
       }
       
       // Return top results
