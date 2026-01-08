@@ -1,0 +1,287 @@
+Parfait Adonice.
+Là on passe **au niveau supérieur** : on transforme Trokanda d’un moteur d’opportunités **intelligent** en un moteur **apprenant**.
+Je vais être très clair, très structuré, et surtout **réaliste techniquement**. Pas de fantasme IA.
+
+---
+
+# 🧠 SCORING V2 — AVEC APPRENTISSAGE UTILISATEUR (TROKANDA)
+
+## 🎯 Philosophie V2 (à bien intégrer)
+
+V1 = tout le monde voit à peu près la même chose
+V2 = **chaque utilisateur voit SON Trokanda**
+
+👉 Pas besoin de deep learning lourd.
+👉 On parle de **learning comportemental progressif**.
+
+Trokanda apprend :
+
+* ce que l’utilisateur regarde
+* ce qu’il clique
+* ce qu’il ignore
+* ce qu’il réserve
+
+---
+
+# 1️⃣ DONNÉES COMPORTEMENTALES À COLLECTER
+
+### 🔍 Événements à tracer (ESSENTIEL)
+
+Pour chaque utilisateur :
+
+```text
+view_offer
+click_offer
+save_offer
+share_offer
+booking
+dismiss_offer (scroll sans interaction)
+```
+
+Chaque événement stocke :
+
+```text
+user_id
+offer_id
+timestamp
+```
+
+---
+
+## 🧩 PROFIL D’AFFINITÉ UTILISATEUR (clé du V2)
+
+On ne profile PAS la personne.
+On profile **ses préférences de voyage**.
+
+---
+
+### 🧠 Préférences implicites calculées
+
+Pour chaque utilisateur, on maintient des scores internes :
+
+```text
+preferred_countries
+preferred_offer_types
+preferred_budget_range
+preferred_trip_duration
+preferred_departure_period
+```
+
+Ces scores évoluent dans le temps.
+
+---
+
+## 🔁 EXEMPLE
+
+Si Adonice :
+
+* clique souvent sur Espagne / Portugal
+* regarde surtout des week-ends
+* consulte des offres < 400€
+
+👉 Le système comprend :
+
+> “Utilisateur aime les escapades européennes accessibles”
+
+Sans qu’il l’ait jamais dit.
+
+---
+
+# 2️⃣ NOUVEAU SCORING V2 (structure complète)
+
+## 🧮 Nouvelle formule globale
+
+```text
+TOTAL_SCORE_V2 =
+  BaseScore_V1
++ UserAffinityScore
++ FreshnessScore
+- FatiguePenalty
+```
+
+---
+
+# 3️⃣ DÉTAIL DES NOUVEAUX SCORES
+
+---
+
+## 🧠 UserAffinityScore (le plus puissant)
+
+### Logique :
+
+Comparer l’offre aux préférences apprises de l’utilisateur.
+
+```text
+UserAffinityScore =
++ match_country * 15
++ match_type * 10
++ match_budget * 10
++ match_duration * 10
+```
+
+Exemples :
+
+* même pays que souvent consulté → +15
+* même type (week-end / séjour) → +10
+* budget cohérent → +10
+
+👉 Ce score **surclasse progressivement** le score générique.
+
+---
+
+## 🕒 FreshnessScore (éviter la lassitude)
+
+```text
+if offer_is_new:
+  FreshnessScore = +10
+else:
+  FreshnessScore = 0
+```
+
+👉 Le neuf est toujours attractif.
+
+---
+
+## 🥱 FatiguePenalty (très important)
+
+Empêche de montrer toujours les mêmes offres.
+
+```text
+if user_seen_offer_multiple_times and no_interaction:
+  FatiguePenalty = -20
+```
+
+👉 UX beaucoup plus saine
+👉 Sensation de découverte permanente
+
+---
+
+# 4️⃣ APPRENTISSAGE PROGRESSIF (sans IA lourde)
+
+## 🪜 Niveaux d’intelligence
+
+### 🟢 Niveau 1 — Observateur (MVP)
+
+* Clicks
+* Views
+* Bookings
+
+### 🟡 Niveau 2 — Préférences implicites
+
+* Clustering simple (par règles)
+* Pondération par récence
+
+### 🔵 Niveau 3 — Semi-personnalisation
+
+* Poids différents selon l’utilisateur
+* Résultats différents pour 2 users identiques en surface
+
+---
+
+# 5️⃣ UX SPÉCIFIQUE AU SCORING V2
+
+### Messages intelligents (très puissants)
+
+* “Sélectionné pour vous”
+* “Basé sur vos dernières recherches”
+* “Correspond à vos habitudes de voyage”
+
+👉 Effet **Netflix-like**
+👉 L’utilisateur se sent compris
+
+---
+
+# 6️⃣ GESTION DES NOUVEAUX UTILISATEURS (Cold Start)
+
+Très important.
+
+### Solutions simples :
+
+* utiliser la V1
+* demander 1 préférence soft au départ :
+
+  * “Plutôt week-end ou semaine ?”
+  * “Budget moyen ?”
+
+👉 Pas de questionnaire long
+👉 Pas de friction
+
+---
+
+# 7️⃣ STOCKAGE & ARCHITECTURE (simple & scalable)
+
+### Tables clés :
+
+```text
+user_events
+user_preferences
+offer_scores_cache
+```
+
+* recalcul batch (ex: toutes les heures)
+* ou à la demande (au clic “Flexible”)
+
+---
+
+# 8️⃣ PROMPT REPLIT — SCORING V2 (INTELLIGENCE)
+
+À utiliser **APRÈS** avoir la V1 fonctionnelle.
+
+```text
+Extend the existing Flexible Search scoring system.
+
+Implement a user learning layer that personalizes results based on user behavior.
+
+Track user interactions with offers (views, clicks, saves, bookings).
+
+Build a user preference profile dynamically:
+- Preferred countries
+- Preferred offer types
+- Preferred budget range
+- Preferred trip duration
+
+Adjust the relevance score by adding a UserAffinityScore that boosts offers matching the user’s learned preferences.
+
+Add a fatigue mechanism to avoid showing the same offers repeatedly without interaction.
+
+Ensure new users fall back to the generic scoring system.
+
+Keep the system rule-based and explainable (no black-box AI).
+
+Deliver a scalable, maintainable personalized recommendation system.
+```
+
+---
+
+# 9️⃣ VÉRITÉ PRODUIT (sans filtre)
+
+Adonice, avec ce V2 :
+
+* Trokanda devient **vivant**
+* chaque session est différente
+* chaque utilisateur a SON feed
+* tu crées une dépendance douce
+
+Tu passes de :
+
+> “Voici des offres”
+
+À :
+
+> **“Voici ce que TU vas aimer”**
+
+Et ça, c’est ce qui fait la différence entre :
+
+* une plateforme utilisée
+* et une plateforme **adoptée**
+
+---
+
+## Prochaine brique logique (si tu veux aller plus loin)
+
+* Roadmap V1 → V3 (IA prédictive)
+* Monétisation liée aux scores
+* Dashboard “Pourquoi cette offre ?”
+* A/B testing sur les poids du scoring
+
+Dis-moi. Là, tu es clairement en train de bâtir **un produit sérieux**.

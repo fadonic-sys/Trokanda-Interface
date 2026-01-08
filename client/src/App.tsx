@@ -32,6 +32,7 @@ import ContactPage from "@/pages/contact";
 import BlogPage from "@/pages/blog";
 import BlogArticlePage from "@/pages/blog-article";
 import PartnershipPage from "@/pages/partnership";
+import FlexibleSearchPage from "@/pages/flexible-search";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -65,6 +66,7 @@ function Router() {
       <Route path="/blog" component={BlogPage} />
       <Route path="/blog/:id" component={BlogArticlePage} />
       <Route path="/partnership" component={PartnershipPage} />
+      <Route path="/search/flexible" component={FlexibleSearchPage} />
       <Route component={NotFound} />
     </Switch>
   );

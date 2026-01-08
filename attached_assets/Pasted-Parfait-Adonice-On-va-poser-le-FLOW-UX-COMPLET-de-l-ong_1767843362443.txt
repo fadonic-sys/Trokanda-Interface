@@ -1,0 +1,277 @@
+Parfait Adonice.
+On va poser **le FLOW UX COMPLET de l’onglet “Flexible”**, étape par étape, comme si tu briefais à la fois **un designer**, **un dev**, et **un investisseur**.
+Je vais être très concret, très structuré, et orienté **usage réel**, pas théorie.
+
+---
+
+# 🧭 FLOW UX COMPLET — ONGLET « FLEXIBLE » (TROKANDA)
+
+## 🎯 Objectif UX (fondamental)
+
+> Permettre à un utilisateur **qui ne connaît ni ses dates exactes ni sa destination**
+> de découvrir rapidement **des opportunités de voyage pertinentes**.
+
+👉 On remplace la logique :
+
+* “je sais ce que je veux”
+  par :
+* **“montre-moi ce qui vaut le coup pour moi”**
+
+---
+
+## 1️⃣ POINT D’ENTRÉE — Barre de recherche (nouvelle logique)
+
+### Structure visible partout sur le site :
+
+```
+[ Dates précises ] | [ ✨ Flexible ]
+```
+
+* **Flexible** est un onglet cliquable, légèrement mis en avant
+* Icône ✨ ou 🧭 pour marquer la différence mentale
+
+🧠 Micro-copy sous l’onglet (important) :
+
+> *“Pas de dates précises ? Laissez-vous inspirer.”*
+
+---
+
+## 2️⃣ ÉCRAN 1 — Mode Flexible activé
+
+Quand l’utilisateur clique sur **Flexible**,
+👉 le calendrier classique DISPARAÎT.
+
+À la place, une interface **en 3 blocs simples**.
+
+---
+
+## 3️⃣ BLOC A — Lieu de départ (OBLIGATOIRE)
+
+### Titre
+
+**D’où partez-vous ?**
+
+### Champ
+
+* Input avec autocomplete :
+
+  * Ville
+  * Région
+  * Pays
+
+Exemples :
+
+* Paris
+* Lyon
+* Bruxelles
+* Abidjan
+
+🧠 Pourquoi c’est obligatoire :
+
+* Toute la logique de recommandation repose là-dessus
+* Sans ça, pas de distance, pas de pertinence
+
+---
+
+## 4️⃣ BLOC B — Quand pourriez-vous partir ? (CŒUR DU FLOW)
+
+### Titre
+
+**Quand pourriez-vous partir ?**
+
+⚠️ On ne parle PAS de dates
+⚠️ On parle de **temporalité**
+
+---
+
+### Choix principal (boutons larges)
+
+```
+[ Week-end ]   [ Semaine ]   [ Mois ]
+```
+
+👉 Boutons clairs, accessibles, non techniques.
+
+---
+
+### 🟢 Si l’utilisateur choisit « WEEK-END »
+
+Affichage immédiat :
+
+* Prochain week-end
+* Les prochains week-ends
+* Un week-end ce mois-ci
+
+🧠 Copy UX :
+
+> “Parfait pour une escapade rapide.”
+
+---
+
+### 🟢 Si l’utilisateur choisit « SEMAINE »
+
+Options proposées :
+
+* Prochaine semaine
+* Dans les 30 prochains jours
+
+🧠 Copy UX :
+
+> “Idéal pour une vraie coupure.”
+
+---
+
+### 🟢 Si l’utilisateur choisit « MOIS »
+
+Options :
+
+* Sélecteur de mois (Janvier → Décembre)
+* Bouton spécial :
+
+  * ⭐ **Le mois le plus intéressant**
+
+🧠 Là tu reproduis la magie Google Flights :
+
+> “On ne choisit pas quand, on choisit malin.”
+
+---
+
+## 5️⃣ BLOC C — Budget (amélioré & intelligent)
+
+### Titre
+
+**Quel est votre budget maximum ?**
+
+### Slider simple
+
+* 0 € → 1 500 € (ou + selon ton positionnement)
+* Valeur visible en gros chiffres
+
+### Option clé (case à cocher)
+
+☑️ **Afficher uniquement les meilleures opportunités dans ce budget**
+
+👉 Cette option active le mode recommandation prioritaire.
+
+🧠 Micro-copy :
+
+> “Nous privilégions les offres au meilleur rapport valeur/prix.”
+
+---
+
+## 6️⃣ FILTRES SECONDAIRES (facultatifs mais puissants)
+
+Placés sous forme de **“Affiner les résultats”**.
+
+### 🌍 Filtre Pays
+
+* Multi-sélection
+* Groupé par :
+
+  * France
+  * Europe
+  * Afrique
+  * International
+
+Exemples :
+
+* France uniquement
+* Espagne + Portugal
+* Europe du Sud
+
+---
+
+### 🏷️ Type d’offre
+
+* Vol
+* Séjour
+* Hôtel
+* Expérience
+
+---
+
+## 7️⃣ ACTION — Bouton principal
+
+Bouton large, clair, engageant :
+
+**🎯 Trouver des opportunités**
+
+🧠 Copy secondaire sous le bouton :
+
+> “Aucune date fixe requise.”
+
+---
+
+## 8️⃣ ÉCRAN RÉSULTATS — Mode “Découverte”
+
+⚠️ Très important :
+On ne dit PAS “Résultats de recherche”.
+
+### Titre dynamique
+
+**Des opportunités qui correspondent à votre flexibilité**
+
+Sous-titre :
+
+> “Sélectionnées selon votre lieu de départ, votre budget et la période.”
+
+---
+
+## 9️⃣ AFFICHAGE DES OFFRES (adapté au Flexible)
+
+### Ordre par défaut
+
+* Score de pertinence (pas prix, pas date)
+
+### Badge sur chaque carte
+
+* “Parfait pour un week-end”
+* “Idéal en mars”
+* “À moins de 3h de Paris”
+
+👉 Ça rassure l’utilisateur :
+
+> “Pourquoi on me propose ça ?”
+
+---
+
+## 🔟 UX BONUS (très fort)
+
+### Bloc en haut des résultats
+
+**Vous êtes flexible → vous économisez plus**
+
+Exemples :
+
+* “En étant flexible, vous économisez jusqu’à 35%”
+* “Ces offres ne seraient pas visibles avec des dates fixes”
+
+👉 Tu valorises la flexibilité comme un super-pouvoir.
+
+---
+
+# 🧠 Résumé CEO (important)
+
+Adonice, ce flow :
+
+* ne complique rien
+* réduit la friction
+* transforme l’indécision en exploration
+* colle parfaitement à l’ADN Trokanda
+
+Tu ne demandes plus :
+
+> “Quand partez-vous ?”
+
+Tu proposes :
+
+> **“Voici ce qui vaut vraiment le coup pour vous.”**
+
+---
+
+## Prochain step logique
+
+👉 **2️⃣ le pseudo-algorithme de recommandation**
+pour que ce flow ne soit pas juste joli, mais **intelligent**.
+
+Quand tu veux, on enchaîne.

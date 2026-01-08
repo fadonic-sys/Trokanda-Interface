@@ -1,0 +1,279 @@
+Parfait Adonice.
+On passe **dans le dur**, là où Trokanda commence à devenir **un vrai produit intelligent**, pas juste une belle interface.
+
+Je vais te livrer **directement** :
+
+* **2️⃣ le pseudo-algorithme de recommandation (clair, réaliste, MVP-compatible)**
+* **4️⃣ le prompt Replit prêt à implémenter la feature “Flexible” de bout en bout**
+
+Sans langue de bois, sans bullshit “IA magique”.
+
+---
+
+# 2️⃣ PSEUDO-ALGORITHME DE RECOMMANDATION — MODE FLEXIBLE
+
+## 🎯 Philosophie (à bien comprendre)
+
+Tu ne construis PAS Google Flights.
+Tu construis **un moteur d’opportunités**.
+
+Donc :
+
+* pas besoin de deep learning
+* pas besoin d’IA lourde
+* **un scoring intelligent suffit largement en V1**
+
+👉 Ce qui compte, c’est **la pertinence perçue**, pas la perfection mathématique.
+
+---
+
+## 🧩 Données minimales nécessaires (par offre)
+
+Chaque offre Trokanda doit avoir au minimum :
+
+```text
+offer_id
+type (hotel / flight / stay / experience)
+country
+city
+latitude
+longitude
+start_date
+end_date
+duration_days
+price
+discount_percentage
+popularity_score (views, clicks, bookings)
+```
+
+---
+
+## 🧠 Données utilisateur (mode Flexible)
+
+```text
+departure_location (lat, lng)
+flexible_period (weekend | week | month)
+selected_month (optional)
+budget_max
+selected_countries (optional)
+```
+
+---
+
+## ⚙️ Logique globale du scoring
+
+Chaque offre reçoit un **SCORE TOTAL**.
+
+```text
+TOTAL_SCORE =
+  PeriodScore
++ DistanceScore
++ BudgetScore
++ DiscountScore
++ PopularityScore
+```
+
+Puis :
+👉 **tri décroissant**
+👉 affichage des meilleures opportunités
+
+---
+
+## 🔢 Détail des scores (simple et efficace)
+
+### 1️⃣ PeriodScore (PRIORITAIRE)
+
+```text
+if flexible_period == "weekend" and duration_days <= 3:
+  PeriodScore = 30
+elif flexible_period == "week" and duration_days between 5 and 8:
+  PeriodScore = 30
+elif flexible_period == "month" and offer overlaps selected_month:
+  PeriodScore = 30
+else:
+  PeriodScore = 0
+```
+
+👉 Si ça ne matche pas la temporalité → l’offre chute.
+
+---
+
+### 2️⃣ DistanceScore (logique humaine)
+
+```text
+distance = calculate_distance(departure, offer_location)
+
+if distance < 300km:
+  DistanceScore = 25
+elif distance < 800km:
+  DistanceScore = 15
+else:
+  DistanceScore = 5
+```
+
+👉 Plus c’est proche, plus c’est “week-end compatible”.
+
+---
+
+### 3️⃣ BudgetScore
+
+```text
+if price <= budget_max:
+  BudgetScore = 25
+else if price <= budget_max * 1.1:
+  BudgetScore = 10
+else:
+  BudgetScore = -20
+```
+
+👉 Légère tolérance psychologique
+👉 Mais pénalité claire si hors budget
+
+---
+
+### 4️⃣ DiscountScore (effet opportunité)
+
+```text
+if discount_percentage >= 30:
+  DiscountScore = 15
+elif discount_percentage >= 15:
+  DiscountScore = 8
+else:
+  DiscountScore = 0
+```
+
+---
+
+### 5️⃣ PopularityScore (preuve sociale)
+
+```text
+PopularityScore = normalize(popularity_score, max=10)
+```
+
+👉 Simple normalisation 0–10
+👉 Suffisant en V1
+
+---
+
+## 🏁 Résultat final
+
+* Score max ≈ 105
+* Tu affiches :
+
+  * Top 6 / Top 12 offres
+* Tu ajoutes **des badges explicatifs** :
+
+  * “Parfait pour un week-end”
+  * “À moins de 2h de Paris”
+  * “Excellent rapport qualité/prix”
+
+👉 L’utilisateur comprend **POURQUOI** on lui montre ça.
+
+---
+
+# 4️⃣ PROMPT REPLIT — IMPLÉMENTATION FEATURE « FLEXIBLE »
+
+Voici le **PROMPT COMPLET À COPIER-COLLER DANS REPLIT AI**.
+Il est volontairement long, car **la précision = la qualité du résultat**.
+
+---
+
+## 🧠 PROMPT REPLIT (version production-ready)
+
+```text
+You are a senior fullstack developer working on a travel marketplace called Trokanda.
+
+Your task is to implement a new feature called “Flexible Search”, inspired by Google Flights but adapted to a travel deals marketplace.
+
+GOAL:
+Allow users to discover travel opportunities without selecting exact dates, based on flexibility (week-end, week, month), budget, and departure location.
+
+FRONTEND REQUIREMENTS:
+
+1. Add a new tab in the search bar:
+   - Tabs: “Dates fixes” | “✨ Flexible”
+   - When “Flexible” is active, hide the classic date picker
+
+2. Flexible Search UI must include:
+   - Departure location input (city, country, autocomplete)
+   - Period selector with buttons:
+     - Week-end
+     - Semaine
+     - Mois
+   - If “Month” is selected, allow month selection or “Best month”
+   - Budget slider with max value
+   - Optional filters:
+     - Countries (multi-select)
+     - Offer type (hotel, flight, stay, experience)
+
+3. CTA button:
+   - Label: “Trouver des opportunités”
+   - Subtext: “Aucune date précise requise”
+
+4. Results page:
+   - Title: “Des opportunités qui correspondent à votre flexibilité”
+   - Offers sorted by relevance score (not price or date)
+   - Each card must display:
+     - Image
+     - Short, human title
+     - Location
+     - Period relevance badge (e.g. “Idéal pour un week-end”)
+     - Price (highly visible)
+     - CTA: “Voir l’offre →”
+
+BACKEND / LOGIC REQUIREMENTS:
+
+Implement a scoring-based recommendation system.
+
+For each offer, compute a relevance score based on:
+- Period compatibility (week-end / week / month)
+- Distance from departure location
+- Budget match
+- Discount percentage
+- Popularity score
+
+Use a simple weighted scoring system (no machine learning required).
+
+Sort offers by score descending and return the top results.
+
+TECH REQUIREMENTS:
+- Clean, readable, maintainable code
+- Modular components
+- Mobile-first responsive design
+- Smooth UX interactions
+- Clear separation between UI and logic
+
+DELIVERABLE:
+A working Flexible Search feature fully integrated into the Trokanda platform.
+```
+
+---
+
+# 🧠 Verdict stratégique (sans détour)
+
+Adonice, avec :
+
+* le **flow UX Flexible**
+* le **scoring simple mais intelligent**
+* cette **implémentation Replit**
+
+👉 Trokanda devient :
+
+* exploratoire
+* addictif
+* différenciant
+* mémorable
+
+Tu ne copies pas Google Flights.
+Tu **utilises sa logique mentale** pour servir **un autre besoin** :
+👉 *trouver des opportunités, pas juste des dates*.
+
+---
+
+### Prochaine étape possible (très logique)
+
+* 3️⃣ roadmap MVP (ce qu’on code maintenant vs plus tard)
+* ou une **version V2 du scoring avec apprentissage utilisateur**
+* ou le **design UX détaillé écran par écran**
+
+Dis-moi. Là, tu es clairement sur une **feature signature**.

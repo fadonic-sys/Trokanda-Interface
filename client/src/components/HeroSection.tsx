@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Search, MapPin, Calendar as CalendarIcon, Plane, Building2, Compass, Shield, Zap, BadgePercent, X, ShoppingBag, Tag } from "lucide-react";
+import { Search, MapPin, Calendar as CalendarIcon, Plane, Building2, Compass, Shield, Zap, BadgePercent, X, ShoppingBag, Tag, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { useTheme } from "@/components/ThemeProvider";
 import { themeImages } from "@/lib/themeImages";
@@ -13,6 +13,9 @@ import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
+import { FlexibleSearchForm } from "./FlexibleSearchForm";
+
+type SearchMode = "precise" | "flexible";
 
 const popularDestinations = [
   // France
@@ -202,6 +205,7 @@ const popularDestinations = [
 
 export function HeroSection() {
   const [, navigate] = useLocation();
+  const [searchMode, setSearchMode] = useState<SearchMode>("precise");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -323,126 +327,169 @@ export function HeroSection() {
         </div>
 
         <div className="w-full max-w-3xl animate-slide-up px-1 mt-8 sm:mt-10">
-          <div className="mb-5 sm:mb-6 flex flex-wrap justify-center gap-3 sm:gap-4">
-            {travelTypes.map((type) => (
-              <Button
-                key={type.id}
-                variant={selectedType === type.id ? "default" : "outline"}
-                className={`gap-2 sm:gap-3 backdrop-blur-sm transition-all duration-200 text-sm sm:text-base px-4 sm:px-5 ${
-                  selectedType === type.id
-                    ? ""
-                    : "border-white/30 bg-white/10 text-white"
+          <div className="mb-4 flex justify-center">
+            <div className="inline-flex rounded-lg bg-black/30 backdrop-blur-sm p-1 border border-white/10">
+              <button
+                type="button"
+                onClick={() => setSearchMode("precise")}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+                  searchMode === "precise"
+                    ? "bg-white/20 text-white shadow-sm"
+                    : "text-white/70 hover:text-white hover:bg-white/10"
                 }`}
-                onClick={() => setSelectedType(selectedType === type.id ? null : type.id)}
-                data-testid={`button-type-${type.id}`}
+                data-testid="tab-precise-dates"
               >
-                <type.icon className="h-5 w-5 sm:h-6 sm:w-6" />
-                {type.label}
-              </Button>
-            ))}
+                <CalendarIcon className="h-4 w-4" />
+                Dates précises
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchMode("flexible")}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+                  searchMode === "flexible"
+                    ? "bg-primary/80 text-white shadow-sm"
+                    : "text-white/70 hover:text-white hover:bg-white/10"
+                }`}
+                data-testid="tab-flexible"
+              >
+                <Sparkles className="h-4 w-4" />
+                Flexible
+              </button>
+            </div>
           </div>
 
-          <div className="glass flex flex-col gap-2 sm:gap-3 rounded-lg sm:rounded-xl p-3 sm:p-4 shadow-2xl sm:flex-row">
-            <Popover open={destinationOpen} onOpenChange={setDestinationOpen}>
-              <PopoverTrigger asChild>
-                <div className="relative flex-1 cursor-pointer">
-                  <MapPin className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground z-10" />
-                  <input
-                    type="text"
-                    placeholder="Où voulez-vous aller ?"
-                    className="w-full h-10 sm:h-12 pl-9 sm:pl-10 pr-3 text-sm rounded-md border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      if (!destinationOpen) setDestinationOpen(true);
-                    }}
-                    onFocus={() => setDestinationOpen(true)}
-                    data-testid="input-destination"
-                  />
-                </div>
-              </PopoverTrigger>
-              <PopoverContent 
-                className="w-[300px] p-0" 
-                align="start"
-                onOpenAutoFocus={(e) => e.preventDefault()}
-              >
-                <Command>
-                  <CommandList>
-                    <CommandEmpty>Aucune destination trouvée</CommandEmpty>
-                    <CommandGroup heading="Destinations populaires">
-                      {filteredDestinations.map((destination) => (
-                        <CommandItem
-                          key={destination}
-                          value={destination}
-                          onSelect={() => handleSelectDestination(destination)}
-                          className="cursor-pointer"
-                          data-testid={`destination-option-${destination.replace(/[^a-zA-Z0-9]/g, "-")}`}
-                        >
-                          <MapPin className="mr-2 h-4 w-4 text-muted-foreground" />
-                          {destination}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+          {searchMode === "flexible" && (
+            <p className="text-center text-xs text-white/70 mb-4">
+              Pas de dates précises ? Laissez-vous inspirer.
+            </p>
+          )}
 
-            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="relative flex-1 h-10 sm:h-12 pl-9 sm:pl-10 pr-8 text-sm rounded-md border border-input bg-background text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
-                  data-testid="input-dates"
-                >
-                  <CalendarIcon className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground" />
-                  <span className={formattedDateRange ? "text-foreground" : "text-muted-foreground"}>
-                    {formattedDateRange || "Dates de voyage"}
-                  </span>
-                  {dateRange?.from && (
+          {searchMode === "precise" ? (
+            <>
+              <div className="mb-5 sm:mb-6 flex flex-wrap justify-center gap-3 sm:gap-4">
+                {travelTypes.map((type) => (
+                  <Button
+                    key={type.id}
+                    variant={selectedType === type.id ? "default" : "outline"}
+                    className={`gap-2 sm:gap-3 backdrop-blur-sm transition-all duration-200 text-sm sm:text-base px-4 sm:px-5 ${
+                      selectedType === type.id
+                        ? ""
+                        : "border-white/30 bg-white/10 text-white"
+                    }`}
+                    onClick={() => setSelectedType(selectedType === type.id ? null : type.id)}
+                    data-testid={`button-type-${type.id}`}
+                  >
+                    <type.icon className="h-5 w-5 sm:h-6 sm:w-6" />
+                    {type.label}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="glass flex flex-col gap-2 sm:gap-3 rounded-lg sm:rounded-xl p-3 sm:p-4 shadow-2xl sm:flex-row">
+                <Popover open={destinationOpen} onOpenChange={setDestinationOpen}>
+                  <PopoverTrigger asChild>
+                    <div className="relative flex-1 cursor-pointer">
+                      <MapPin className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground z-10" />
+                      <input
+                        type="text"
+                        placeholder="Où voulez-vous aller ?"
+                        className="w-full h-10 sm:h-12 pl-9 sm:pl-10 pr-3 text-sm rounded-md border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          if (!destinationOpen) setDestinationOpen(true);
+                        }}
+                        onFocus={() => setDestinationOpen(true)}
+                        data-testid="input-destination"
+                      />
+                    </div>
+                  </PopoverTrigger>
+                  <PopoverContent 
+                    className="w-[300px] p-0" 
+                    align="start"
+                    onOpenAutoFocus={(e) => e.preventDefault()}
+                  >
+                    <Command>
+                      <CommandList>
+                        <CommandEmpty>Aucune destination trouvée</CommandEmpty>
+                        <CommandGroup heading="Destinations populaires">
+                          {filteredDestinations.map((destination) => (
+                            <CommandItem
+                              key={destination}
+                              value={destination}
+                              onSelect={() => handleSelectDestination(destination)}
+                              className="cursor-pointer"
+                              data-testid={`destination-option-${destination.replace(/[^a-zA-Z0-9]/g, "-")}`}
+                            >
+                              <MapPin className="mr-2 h-4 w-4 text-muted-foreground" />
+                              {destination}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+
+                <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                  <PopoverTrigger asChild>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDateRange(undefined);
-                      }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-muted rounded"
-                      data-testid="button-clear-dates"
+                      className="relative flex-1 h-10 sm:h-12 pl-9 sm:pl-10 pr-8 text-sm rounded-md border border-input bg-background text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
+                      data-testid="input-dates"
                     >
-                      <X className="h-4 w-4 text-muted-foreground" />
+                      <CalendarIcon className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground" />
+                      <span className={formattedDateRange ? "text-foreground" : "text-muted-foreground"}>
+                        {formattedDateRange || "Dates de voyage"}
+                      </span>
+                      {dateRange?.from && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDateRange(undefined);
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-muted rounded"
+                          data-testid="button-clear-dates"
+                        >
+                          <X className="h-4 w-4 text-muted-foreground" />
+                        </button>
+                      )}
                     </button>
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  initialFocus
-                  mode="range"
-                  defaultMonth={dateRange?.from}
-                  selected={dateRange}
-                  onSelect={(range) => {
-                    setDateRange(range);
-                    if (range?.from && range?.to) {
-                      setCalendarOpen(false);
-                    }
-                  }}
-                  numberOfMonths={2}
-                  locale={fr}
-                  disabled={(date) => date < new Date()}
-                  data-testid="calendar-date-range"
-                />
-              </PopoverContent>
-            </Popover>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      initialFocus
+                      mode="range"
+                      defaultMonth={dateRange?.from}
+                      selected={dateRange}
+                      onSelect={(range) => {
+                        setDateRange(range);
+                        if (range?.from && range?.to) {
+                          setCalendarOpen(false);
+                        }
+                      }}
+                      numberOfMonths={2}
+                      locale={fr}
+                      disabled={(date) => date < new Date()}
+                      data-testid="calendar-date-range"
+                    />
+                  </PopoverContent>
+                </Popover>
 
-            <Button
-              className="h-10 sm:h-12 gap-2 px-6 sm:px-8"
-              onClick={handleSearch}
-              data-testid="button-search-hero"
-            >
-              <Search className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span className="sm:inline">Rechercher</span>
-            </Button>
-          </div>
+                <Button
+                  className="h-10 sm:h-12 gap-2 px-6 sm:px-8"
+                  onClick={handleSearch}
+                  data-testid="button-search-hero"
+                >
+                  <Search className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span className="sm:inline">Rechercher</span>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <FlexibleSearchForm />
+          )}
         </div>
 
         <div className="mt-6 sm:mt-10 grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-8 text-[10px] sm:text-body-sm text-white/90">

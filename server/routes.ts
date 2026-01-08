@@ -170,6 +170,153 @@ export async function registerRoutes(
     }
   });
 
+  // Flexible search endpoint with scoring algorithm
+  app.get("/api/listings/flexible", async (req, res) => {
+    try {
+      const { departure, period, month, budget, bestOnly, types, countries } = req.query;
+      
+      const budgetMax = parseFloat(budget as string) || 1500;
+      const typeFilter = types ? (types as string).split(",").filter(Boolean) : [];
+      const countryFilter = countries ? (countries as string).split(",").filter(Boolean) : [];
+      
+      // Get all active listings
+      const allListings = await storage.getListings({ status: "active" });
+      
+      // Filter by type if specified
+      let filteredListings = allListings;
+      if (typeFilter.length > 0) {
+        filteredListings = filteredListings.filter(l => typeFilter.includes(l.type));
+      }
+      
+      // Filter by country if specified
+      if (countryFilter.length > 0) {
+        filteredListings = filteredListings.filter(l => {
+          const dest = l.destination.toLowerCase();
+          return countryFilter.some(c => dest.includes(c.toLowerCase()));
+        });
+      }
+      
+      // Calculate scores for each listing
+      const scoredListings = filteredListings.map(listing => {
+        let totalScore = 0;
+        const badges: string[] = [];
+        
+        const price = parseFloat(listing.sellingPrice);
+        const originalPrice = parseFloat(listing.originalPrice);
+        const discountPercent = ((originalPrice - price) / originalPrice) * 100;
+        
+        // Parse travel date to calculate duration hints
+        const travelDate = listing.travelDate;
+        
+        // 1. Period Score (max 30 points)
+        if (period === "weekend") {
+          // Weekend trips are typically short stays
+          badges.push("Parfait pour un week-end");
+          totalScore += 30;
+        } else if (period === "week") {
+          badges.push("Idéal pour une semaine");
+          totalScore += 30;
+        } else if (period === "month" && month) {
+          if (month === "best") {
+            // Best month - prioritize highest discounts
+            if (discountPercent >= 30) {
+              totalScore += 30;
+              badges.push("Meilleur rapport qualité/prix");
+            } else {
+              totalScore += 15;
+            }
+          } else {
+            // Specific month - check if travel date matches
+            const monthNames: Record<string, number> = {
+              "01": 0, "02": 1, "03": 2, "04": 3, "05": 4, "06": 5,
+              "07": 6, "08": 7, "09": 8, "10": 9, "11": 10, "12": 11
+            };
+            const monthStr = month as string;
+            const targetMonth = monthNames[monthStr];
+            if (travelDate) {
+              try {
+                const dateMatch = travelDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+                if (dateMatch) {
+                  const listingMonth = parseInt(dateMatch[2]) - 1;
+                  if (listingMonth === targetMonth) {
+                    totalScore += 30;
+                    badges.push("Correspond à votre période");
+                  }
+                }
+              } catch (e) {
+                // Date parsing failed, no bonus
+              }
+            }
+          }
+        }
+        
+        // 2. Budget Score (max 25 points)
+        if (price <= budgetMax) {
+          totalScore += 25;
+        } else if (price <= budgetMax * 1.1) {
+          totalScore += 10;
+          badges.push("Légèrement au-dessus du budget");
+        } else {
+          totalScore -= 20;
+        }
+        
+        // 3. Discount Score (max 15 points)
+        if (discountPercent >= 30) {
+          totalScore += 15;
+          badges.push(`-${Math.round(discountPercent)}% de réduction`);
+        } else if (discountPercent >= 15) {
+          totalScore += 8;
+        }
+        
+        // 4. Distance Score placeholder (max 25 points)
+        // In production, this would use actual geocoding
+        // For now, we use destination-based heuristics
+        const dest = listing.destination.toLowerCase();
+        const dep = (departure as string || "").toLowerCase();
+        
+        if (dep.includes("paris") || dep.includes("france")) {
+          if (dest.includes("france") || dest.includes("paris") || dest.includes("lyon")) {
+            totalScore += 25;
+            badges.push("Proche de vous");
+          } else if (dest.includes("espagne") || dest.includes("italie") || dest.includes("allemagne") || dest.includes("belgique")) {
+            totalScore += 15;
+            badges.push("Europe proche");
+          } else {
+            totalScore += 5;
+          }
+        } else {
+          // Default moderate distance score
+          totalScore += 10;
+        }
+        
+        // 5. Popularity Score placeholder (max 10 points)
+        // In production, this would use actual view/click data
+        totalScore += 5;
+        
+        return {
+          ...listing,
+          relevanceScore: totalScore,
+          badges: badges.slice(0, 3), // Max 3 badges
+        };
+      });
+      
+      // Sort by relevance score
+      scoredListings.sort((a, b) => b.relevanceScore - a.relevanceScore);
+      
+      // Filter by bestOnly if specified
+      let results = scoredListings;
+      if (bestOnly === "true") {
+        results = scoredListings.filter(l => l.relevanceScore >= 50);
+      }
+      
+      // Return top results
+      res.json(results.slice(0, 24));
+    } catch (error) {
+      console.error("Error fetching flexible listings:", error);
+      res.status(500).json({ message: "Failed to fetch flexible listings" });
+    }
+  });
+
   app.get("/api/listings/:id", async (req, res) => {
     try {
       const listing = await storage.getListing(req.params.id);
