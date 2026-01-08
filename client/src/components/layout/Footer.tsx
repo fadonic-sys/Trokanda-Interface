@@ -63,29 +63,16 @@ export function Footer() {
             </div>
           </div>
 
-          <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 md:gap-x-6">
+          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 md:gap-x-6">
             {mainLinks.map((link) => (
-              link.label === "Blog" || link.label === "FAQ" ? (
-                <Link key={link.href} href={link.href}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="text-sm font-medium"
-                    data-testid={`link-footer-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
-                  >
-                    {link.label}
-                  </Button>
-                </Link>
-              ) : (
-                <Link 
-                  key={link.href} 
-                  href={link.href} 
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                  data-testid={`link-footer-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
-                >
-                  {link.label}
-                </Link>
-              )
+              <Link 
+                key={link.href} 
+                href={link.href} 
+                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                data-testid={`link-footer-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
+              >
+                {link.label}
+              </Link>
             ))}
           </nav>
 
