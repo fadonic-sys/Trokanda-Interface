@@ -18,9 +18,35 @@ import {
   Plane,
   Building2,
   Compass,
-  Star
+  Star,
+  Search,
+  Sliders,
+  Globe
 } from "lucide-react";
 import type { Listing as DBListing } from "@shared/schema";
+
+const noResultsMessages = [
+  "Oups ! On n'a rien trouvé pour vos dates flexibles. Essayons d'autres options ?",
+  "Il semble que rien ne corresponde pour l'instant. Voulez-vous élargir votre recherche ?",
+  "Aucun séjour n'est disponible pour ces critères... mais nous pouvons trouver d'autres merveilles pour vous !",
+  "Pas de chance cette fois ! Essayons avec d'autres dates ou destinations ?",
+  "Aucun séjour ne correspond pour l'instant... mais votre aventure idéale vous attend ailleurs !",
+  "Rien trouvé... et si on laissait la magie vous surprendre en explorant d'autres dates ?",
+  "Votre séjour parfait n'apparaît pas encore... peut-être que d'autres options vont vous séduire !",
+  "Aucune correspondance pour ces dates flexibles. Essayez d'autres dates ou lieux.",
+  "Pas de résultats... mais votre aventure parfaite vous attend ailleurs !",
+  "Aucune correspondance pour le moment. Pourquoi ne pas élargir votre recherche ?",
+  "Rien trouvé... peut-être que d'autres dates vous surprendront !",
+  "Votre séjour idéal n'est pas encore disponible... explorons d'autres possibilités !",
+  "On n'a rien trouvé pour ces dates... mais il y a plein d'autres destinations à découvrir !",
+  "Résultat vide... et si on ajustait vos dates pour plus d'options ?",
+  "Aucun séjour ne correspond à votre recherche. Laissez-nous vous montrer d'autres merveilles !",
+  "Rien pour ces dates... mais la prochaine aventure pourrait être à portée de clic !",
+  "Pas de correspondance pour le moment... mais votre voyage idéal est encore à découvrir !",
+  "Votre recherche est trop stricte... essayons de la rendre plus flexible ?",
+  "Aucun séjour disponible. Mais nous avons plein d'autres idées pour vous !",
+  "Rien trouvé pour vos critères actuels... mais vous pourriez aimer ces alternatives !",
+];
 
 interface FlexibleResult extends DBListing {
   relevanceScore: number;
@@ -30,6 +56,10 @@ interface FlexibleResult extends DBListing {
 export default function FlexibleSearchPage() {
   const searchParams = useSearch();
   const [, navigate] = useLocation();
+  
+  const randomMessage = useMemo(() => {
+    return noResultsMessages[Math.floor(Math.random() * noResultsMessages.length)];
+  }, []);
 
   const params = new URLSearchParams(searchParams);
   const departure = params.get("departure") || "";
@@ -188,17 +218,27 @@ export default function FlexibleSearchPage() {
               ))}
             </div>
           ) : results.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Sparkles className="mb-4 h-12 w-12 text-muted-foreground/50" />
-              <h3 className="mb-2 text-lg font-medium">Aucune opportunité trouvée</h3>
-              <p className="text-muted-foreground mb-4">
-                Essayez d'ajuster vos critères ou d'augmenter votre budget
+            <div className="flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-6">
+                <Search className="h-8 w-8 text-muted-foreground" />
+              </div>
+              <p className="text-lg text-foreground mb-6 leading-relaxed">
+                {randomMessage}
               </p>
-              <Link href="/">
-                <Button data-testid="button-new-search">
-                  Nouvelle recherche flexible
-                </Button>
-              </Link>
+              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <Link href="/recherche">
+                  <Button variant="default" className="gap-2 w-full sm:w-auto" data-testid="button-see-all-options">
+                    <Globe className="h-4 w-4" />
+                    Voir toutes les options disponibles
+                  </Button>
+                </Link>
+                <Link href="/">
+                  <Button variant="outline" className="gap-2 w-full sm:w-auto" data-testid="button-adjust-dates">
+                    <Sliders className="h-4 w-4" />
+                    Ajuster mes dates
+                  </Button>
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
