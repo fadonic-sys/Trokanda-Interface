@@ -39,17 +39,13 @@ export function Header() {
           <span className="font-serif text-lg font-bold tracking-tight text-primary sm:text-xl">TROKANDA</span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-2 lg:flex">
           {navLinks.map((link) => (
             <Link key={link.href} href={link.href}>
               <Button
-                variant="ghost"
+                variant={location === link.href ? "default" : "secondary"}
                 size="sm"
-                className={`text-sm font-medium transition-colors ${
-                  location === link.href 
-                    ? "bg-primary/10 text-primary" 
-                    : "text-foreground/70 hover:text-primary hover:bg-primary/5"
-                }`}
+                className="text-sm font-medium"
                 data-testid={`link-nav-${link.label.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 {link.label}
