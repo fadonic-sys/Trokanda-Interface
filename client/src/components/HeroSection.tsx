@@ -317,23 +317,9 @@ export function HeroSection() {
               </>
             )}
           </h1>
-          <p className="mx-auto mb-4 sm:mb-5 max-w-2xl text-sm sm:text-base md:text-lg text-white/90 leading-relaxed">
+          <p className="mx-auto max-w-2xl text-sm sm:text-base md:text-lg text-white/90 leading-relaxed">
             Revendez vos billets d'avion, nuits d'hôtel et activités non utilisés ou trouvez des offres exceptionnelles jusqu'à -70%.
           </p>
-          <div className="flex flex-wrap justify-center gap-3 sm:gap-4">
-            <Link href="/search">
-              <Button size="lg" className="gap-2 px-6 sm:px-8" data-testid="button-hero-buy">
-                <ShoppingBag className="h-5 w-5" />
-                Acheter
-              </Button>
-            </Link>
-            <Link href="/sell">
-              <Button size="lg" variant="outline" className="gap-2 px-6 sm:px-8 border-white/40 bg-white/10 text-white" data-testid="button-hero-sell">
-                <Tag className="h-5 w-5" />
-                Vendre
-              </Button>
-            </Link>
-          </div>
         </div>
 
         <div className="w-full max-w-3xl animate-slide-up px-1 mt-8 sm:mt-10">
