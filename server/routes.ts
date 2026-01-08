@@ -16,6 +16,31 @@ import { supabaseStorageService } from "./supabaseStorageService";
 import { sendPushNotification, getNotificationPayload, type NotificationType } from "./push-service";
 import { handleSupportChat, validateChatRequest } from "./ai/chat";
 
+// Simple in-memory cache for listings (TTL: 30 seconds)
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+}
+const listingsCache: Map<string, CacheEntry<any>> = new Map();
+const CACHE_TTL = 30 * 1000; // 30 seconds
+
+function getCachedListings(key: string): any | null {
+  const entry = listingsCache.get(key);
+  if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
+    return entry.data;
+  }
+  listingsCache.delete(key);
+  return null;
+}
+
+function setCachedListings(key: string, data: any): void {
+  listingsCache.set(key, { data, timestamp: Date.now() });
+}
+
+export function invalidateListingsCache(): void {
+  listingsCache.clear();
+}
+
 // Initialize object storage service (legacy - kept for backward compatibility)
 const objectStorageService = new ObjectStorageService();
 
@@ -184,7 +209,16 @@ export async function registerRoutes(
       if (dateFrom) filters.dateFrom = dateFrom as string;
       if (dateTo) filters.dateTo = dateTo as string;
       
+      // Generate cache key from filters
+      const cacheKey = JSON.stringify(filters);
+      const cached = getCachedListings(cacheKey);
+      
+      if (cached) {
+        return res.json(cached);
+      }
+      
       const listings = await storage.getListings(filters);
+      setCachedListings(cacheKey, listings);
       res.json(listings);
     } catch (error) {
       console.error("Error fetching listings:", error);
@@ -377,6 +411,7 @@ export async function registerRoutes(
       });
       
       const listing = await storage.createListing(validatedData);
+      invalidateListingsCache();
       res.status(201).json(listing);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -401,6 +436,7 @@ export async function registerRoutes(
       }
       
       const updated = await storage.updateListing(req.params.id, req.body);
+      invalidateListingsCache();
       res.json(updated);
     } catch (error) {
       console.error("Error updating listing:", error);
@@ -422,6 +458,7 @@ export async function registerRoutes(
       }
       
       await storage.deleteListing(req.params.id);
+      invalidateListingsCache();
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting listing:", error);
