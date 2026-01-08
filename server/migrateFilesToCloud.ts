@@ -213,7 +213,6 @@ async function migrateLocalFilesToCloud() {
         .set({ imageUrl: objectPath })
         .where(eq(listings.id, listing.id));
       
-      console.log(`  Migrated ${filename} -> ${objectPath}`);
       migratedCount++;
       
     } catch (error) {
