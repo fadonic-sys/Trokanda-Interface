@@ -126,7 +126,7 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
       <div className="glass rounded-lg sm:rounded-xl p-4 sm:p-6 shadow-2xl space-y-5">
         <div className="space-y-4">
           <div className="space-y-2">
-            <label className="flex items-center gap-2 text-sm font-medium text-white/90">
+            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
               <MapPin className="h-4 w-4" />
               D'où partez-vous ?
             </label>
@@ -176,7 +176,7 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-white/90">
+            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Calendar className="h-4 w-4" />
               Quand pourriez-vous partir ?
             </label>
@@ -191,8 +191,8 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
                   }}
                   className={`relative flex flex-col items-center justify-center gap-1 p-3 rounded-md border transition-all text-sm ${
                     selectedPeriod === period.id
-                      ? "border-primary bg-primary/20 text-white"
-                      : "border-white/20 bg-white/5 text-white/80 hover:bg-white/10"
+                      ? "border-primary bg-primary/15 text-primary font-semibold"
+                      : "border-border bg-muted/50 text-foreground hover:bg-muted"
                   }`}
                   data-testid={`button-period-${period.id}`}
                 >
@@ -202,7 +202,7 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
             </div>
 
             {selectedPeriod && (
-              <p className="text-xs text-white/70 pl-1">
+              <p className="text-xs text-muted-foreground pl-1">
                 {periodOptions.find((p) => p.id === selectedPeriod)?.description}
               </p>
             )}
@@ -214,8 +214,8 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
                   onClick={() => setSelectedMonth("best")}
                   className={`col-span-4 flex items-center justify-center gap-2 p-2.5 rounded-md border transition-all text-sm ${
                     selectedMonth === "best"
-                      ? "border-accent bg-accent/20 text-white"
-                      : "border-white/20 bg-white/5 text-white/80 hover:bg-white/10"
+                      ? "border-accent bg-accent/15 text-accent-foreground font-semibold"
+                      : "border-border bg-muted/50 text-foreground hover:bg-muted"
                   }`}
                   data-testid="button-best-month"
                 >
@@ -229,8 +229,8 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
                     onClick={() => setSelectedMonth(month.id)}
                     className={`p-2 rounded-md border transition-all text-xs ${
                       selectedMonth === month.id
-                        ? "border-primary bg-primary/20 text-white"
-                        : "border-white/20 bg-white/5 text-white/80 hover:bg-white/10"
+                        ? "border-primary bg-primary/15 text-primary font-semibold"
+                        : "border-border bg-muted/50 text-foreground hover:bg-muted"
                     }`}
                     data-testid={`button-month-${month.id}`}
                   >
@@ -242,7 +242,7 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-white/90">
+            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Wallet className="h-4 w-4" />
               Quel est votre budget maximum ?
             </label>
@@ -257,9 +257,9 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
                 data-testid="slider-budget"
               />
               <div className="flex justify-between items-center mt-2">
-                <span className="text-xs text-white/60">0 €</span>
-                <span className="text-lg font-bold text-white">{budgetMax} €</span>
-                <span className="text-xs text-white/60">3 000 €</span>
+                <span className="text-xs text-muted-foreground">0 €</span>
+                <span className="text-lg font-bold text-foreground">{budgetMax} €</span>
+                <span className="text-xs text-muted-foreground">3 000 €</span>
               </div>
             </div>
             <div className="flex items-center gap-2 pt-1">
@@ -267,10 +267,9 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
                 id="best-only"
                 checked={showBestOnly}
                 onCheckedChange={(checked) => setShowBestOnly(checked === true)}
-                className="border-white/40 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                 data-testid="checkbox-best-only"
               />
-              <label htmlFor="best-only" className="text-xs text-white/80 cursor-pointer">
+              <label htmlFor="best-only" className="text-xs text-muted-foreground cursor-pointer">
                 Afficher uniquement les meilleures opportunités
               </label>
             </div>
@@ -280,7 +279,7 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
         <button
           type="button"
           onClick={() => setShowFilters(!showFilters)}
-          className="flex items-center gap-2 text-xs text-white/70 hover:text-white/90 transition-colors"
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
           data-testid="button-toggle-filters"
         >
           <ChevronDown className={`h-3 w-3 transition-transform ${showFilters ? "rotate-180" : ""}`} />
@@ -288,19 +287,15 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
         </button>
 
         {showFilters && (
-          <div className="space-y-4 pt-2 border-t border-white/10">
+          <div className="space-y-4 pt-2 border-t border-border">
             <div className="space-y-2">
-              <span className="text-xs font-medium text-white/80">Type d'offre</span>
+              <span className="text-xs font-medium text-foreground">Type d'offre</span>
               <div className="flex flex-wrap gap-2">
                 {travelTypes.map((type) => (
                   <Badge
                     key={type.id}
                     variant={selectedTypes.includes(type.id) ? "default" : "outline"}
-                    className={`cursor-pointer gap-1.5 ${
-                      selectedTypes.includes(type.id)
-                        ? ""
-                        : "border-white/30 bg-white/5 text-white/80"
-                    }`}
+                    className="cursor-pointer gap-1.5"
                     onClick={() => toggleType(type.id)}
                     data-testid={`badge-type-${type.id}`}
                   >
@@ -312,21 +307,17 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs font-medium text-white/80">Pays</span>
+              <span className="text-xs font-medium text-foreground">Pays</span>
               <div className="space-y-3">
                 {countryGroups.map((group) => (
                   <div key={group.label} className="space-y-1.5">
-                    <span className="text-[10px] uppercase tracking-wider text-white/50">{group.label}</span>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{group.label}</span>
                     <div className="flex flex-wrap gap-1.5">
                       {group.countries.map((country) => (
                         <Badge
                           key={country}
                           variant={selectedCountries.includes(country) ? "default" : "outline"}
-                          className={`cursor-pointer text-xs ${
-                            selectedCountries.includes(country)
-                              ? ""
-                              : "border-white/20 bg-white/5 text-white/70"
-                          }`}
+                          className="cursor-pointer text-xs"
                           onClick={() => toggleCountry(country)}
                           data-testid={`badge-country-${country.replace(/[^a-zA-Z0-9]/g, "-")}`}
                         >
@@ -351,7 +342,7 @@ export function FlexibleSearchForm({ className = "", onSearch }: FlexibleSearchF
             <Search className="h-5 w-5" />
             Trouver des opportunités
           </Button>
-          <p className="text-center text-xs text-white/60 mt-2">
+          <p className="text-center text-xs text-muted-foreground mt-2">
             Aucune date fixe requise
           </p>
         </div>
