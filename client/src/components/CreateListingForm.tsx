@@ -46,7 +46,8 @@ interface HotelDetails {
   roomType: string;
   guests: string;
   isFullCoverage: boolean;
-  touristTaxIncluded: boolean;
+  touristTaxNotIncluded: boolean;
+  touristTaxPerPerson: string;
 }
 
 interface ActivityDetails {
@@ -193,7 +194,8 @@ export function CreateListingForm() {
       roomType: "double",
       guests: "2",
       isFullCoverage: false,
-      touristTaxIncluded: false,
+      touristTaxNotIncluded: false,
+      touristTaxPerPerson: "",
     },
     activityDetails: {
       activityName: "",
@@ -766,7 +768,8 @@ export function CreateListingForm() {
             onCheckedChange={(checked) => {
               updateHotelDetails({ 
                 isFullCoverage: checked === true,
-                touristTaxIncluded: checked === true ? true : false
+                touristTaxNotIncluded: false,
+                touristTaxPerPerson: ""
               });
             }}
             data-testid="checkbox-full-coverage"
@@ -784,32 +787,76 @@ export function CreateListingForm() {
           </div>
         </div>
 
-        {!formData.hotelDetails.isFullCoverage && (
-          <div className="flex items-start gap-3 border-t border-border pt-4">
-            <Checkbox
-              id="touristTaxIncluded"
-              checked={formData.hotelDetails.touristTaxIncluded}
-              onCheckedChange={(checked) => updateHotelDetails({ touristTaxIncluded: checked === true })}
-              data-testid="checkbox-tourist-tax"
-            />
-            <div className="grid gap-1.5 leading-none">
-              <label
-                htmlFor="touristTaxIncluded"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-              >
-                Taxe de sejour incluse
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Cochez si la taxe de sejour est deja incluse dans le prix. Sinon, l'acheteur devra la payer sur place.
-              </p>
-            </div>
-          </div>
-        )}
-
         {formData.hotelDetails.isFullCoverage && (
           <div className="rounded-md bg-primary/10 p-3 text-xs text-primary flex items-start gap-2">
             <Check className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>La taxe de sejour est automatiquement incluse avec la prise en charge totale.</span>
+            <span>Tous les frais sont inclus avec la prise en charge totale.</span>
+          </div>
+        )}
+
+        {!formData.hotelDetails.isFullCoverage && (
+          <div className="space-y-4 border-t border-border pt-4">
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="touristTaxNotIncluded"
+                checked={formData.hotelDetails.touristTaxNotIncluded}
+                onCheckedChange={(checked) => {
+                  updateHotelDetails({ 
+                    touristTaxNotIncluded: checked === true,
+                    touristTaxPerPerson: checked === true ? formData.hotelDetails.touristTaxPerPerson : ""
+                  });
+                }}
+                data-testid="checkbox-tourist-tax-not-included"
+              />
+              <div className="grid gap-1.5 leading-none">
+                <label
+                  htmlFor="touristTaxNotIncluded"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  Taxe de sejour NON incluse
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  Cochez si la taxe de sejour n'est pas incluse. L'acheteur devra la payer sur place.
+                </p>
+              </div>
+            </div>
+
+            {formData.hotelDetails.touristTaxNotIncluded && (
+              <div className="ml-6 space-y-3 rounded-md bg-amber-500/10 p-3">
+                <div>
+                  <Label htmlFor="touristTaxPerPerson" className="text-sm">
+                    Montant de la taxe de sejour par personne
+                  </Label>
+                  <div className="relative mt-1.5">
+                    <Input
+                      id="touristTaxPerPerson"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="Ex: 2.50"
+                      value={formData.hotelDetails.touristTaxPerPerson}
+                      onChange={(e) => updateHotelDetails({ touristTaxPerPerson: e.target.value })}
+                      className="pr-8"
+                      data-testid="input-tourist-tax-per-person"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                      EUR
+                    </span>
+                  </div>
+                </div>
+                
+                {formData.hotelDetails.touristTaxPerPerson && parseInt(formData.hotelDetails.guests) > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      Total taxe de sejour ({formData.hotelDetails.guests} personne{parseInt(formData.hotelDetails.guests) > 1 ? "s" : ""}) :
+                    </span>
+                    <span className="font-medium">
+                      {(parseFloat(formData.hotelDetails.touristTaxPerPerson) * parseInt(formData.hotelDetails.guests)).toFixed(2)} EUR
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
