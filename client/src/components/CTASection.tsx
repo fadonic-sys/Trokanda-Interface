@@ -58,7 +58,7 @@ function DesktopCTA() {
               <Sparkles className="h-4 w-4" />
               Rejoignez +10 000 voyageurs
             </div>
-            <h2 className="mb-3 font-serif text-2xl md:text-3xl font-bold text-white leading-tight tracking-tight">
+            <h2 className="mb-3 font-serif text-xl md:text-2xl font-bold text-white leading-tight tracking-tight">
               Prêt à donner une <span className="text-accent">seconde vie</span> à vos voyages ?
             </h2>
             <p className="text-sm text-white/90 leading-relaxed">
