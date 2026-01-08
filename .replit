@@ -44,7 +44,4 @@ integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_database:1.0.
 [userenv]
 
 [userenv.shared]
-ENCRYPTION_KEY = "36350469c562edb7bb655f8cc86c24edc4ba57201a1aa0b6dec829fc027abe21"
-VAPID_PUBLIC_KEY = "BOGfyrFyGb0umycbMp4RRHCXMPy_JfWCtRHA5iqR2LapsjkmXXZT-sK6TOaYoMzGHi3FRMZ6YlU7lC0UNH6VE7E"
-VAPID_PRIVATE_KEY = "YCyMjhCl7mM3FQUGUt4XIkCx8fiwTnjcbqYq1Zk_B_I"
 VAPID_SUBJECT = "mailto:contact@trokanda.com"
