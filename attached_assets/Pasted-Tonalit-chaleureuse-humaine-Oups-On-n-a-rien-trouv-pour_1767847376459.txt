@@ -1,0 +1,37 @@
+Tonalité chaleureuse / humaine
+« Oups ! On n’a rien trouvé pour vos dates flexibles. Essayons d’autres options ? »
+« Il semble que rien ne corresponde pour l’instant. Voulez-vous élargir votre recherche ? »
+« Aucun séjour n’est disponible pour ces critères… mais nous pouvons trouver d’autres merveilles pour vous ! »
+« Pas de chance cette fois ! Essayons avec d’autres dates ou destinations ? »
+Tonalité inspirante / positive
+« Aucun séjour ne correspond pour l’instant… mais votre aventure idéale vous attend ailleurs ! »
+« Rien trouvé… et si on laissait la magie vous surprendre en explorant d’autres dates ? »
+« Votre séjour parfait n’apparaît pas encore… peut-être que d’autres options vont vous séduire ! »
+Tonalité neutre / directe
+« Aucun résultat trouvé. Veuillez modifier vos critères de recherche. »
+« Aucune correspondance pour ces dates flexibles. Essayez d’autres dates ou lieux. »
+« Résultat vide. Changez vos paramètres de recherche pour voir plus d’options. » « Oups ! Aucun séjour ne correspond à vos dates flexibles. »
+« Il semble que rien ne soit disponible pour ces critères… essayons autre chose ? »
+« Pas de résultats… mais votre aventure parfaite vous attend ailleurs ! »
+« Aucune correspondance pour le moment. Pourquoi ne pas élargir votre recherche ? »
+« Rien trouvé… peut-être que d’autres dates vous surprendront ! »
+« Aucun séjour disponible pour ces dates flexibles. »
+« Pas de chance cette fois ! Essayez d’autres options ou lieux. »
+« Votre séjour idéal n’est pas encore disponible… explorons d’autres possibilités ! »
+« Aucun résultat trouvé. Essayez de modifier vos critères de recherche. »
+« On n’a rien trouvé pour ces dates… mais il y a plein d’autres destinations à découvrir ! »
+« Résultat vide… et si on ajustait vos dates pour plus d’options ? »
+« Aucun séjour ne correspond à votre recherche. Laissez-nous vous montrer d’autres merveilles ! »
+« Rien pour ces dates… mais la prochaine aventure pourrait être à portée de clic ! »
+« Aucun résultat. Pourquoi ne pas explorer des dates proches ou d’autres destinations ? »
+« Pas de correspondance pour le moment… mais votre voyage idéal est encore à découvrir ! »
+« Votre recherche est trop stricte… essayons de la rendre plus flexible ? »
+« Aucun séjour disponible. Mais nous avons plein d’autres idées pour vous ! »
+« Rien trouvé pour vos critères actuels… mais vous pourriez aimer ces alternatives ! »
+« Pas de résultat… pourquoi ne pas tenter des dates ou lieux différents ? »
+« Aucun séjour ne correspond pour l’instant. L’aventure continue ailleurs ! »
+💡 Astuce UX supplémentaire : Tu peux aussi ajouter un petit bouton sous le message :
+« Voir toutes les options disponibles »
+« Ajuster mes dates »
+« Explorer des destinations proches »
+Ça permet de ne pas laisser l’utilisateur bloqué et le guide vers une action concrète

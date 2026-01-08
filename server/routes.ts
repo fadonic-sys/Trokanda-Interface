@@ -170,7 +170,9 @@ export async function registerRoutes(
     }
   });
 
-  // Flexible search endpoint with scoring algorithm
+  // Flexible search endpoint with STRICT filtering
+  // Only returns listings that actually match the criteria
+  // Returns empty array if no match -> frontend shows no-results message
   app.get("/api/listings/flexible", async (req, res) => {
     try {
       const { departure, period, month, budget, bestOnly, types, countries } = req.query;
@@ -179,28 +181,78 @@ export async function registerRoutes(
       const typeFilter = types ? (types as string).split(",").filter(Boolean) : [];
       const countryFilter = countries ? (countries as string).split(",").filter(Boolean) : [];
       
-      console.log(`[flexible-search] Budget max: ${budgetMax}€, Types: ${typeFilter.join(",")}, Countries: ${countryFilter.join(",")}`);
+      console.log(`[flexible-search] Strict filtering - Budget: ${budgetMax}€, Period: ${period}, Month: ${month}`);
       
       // Get all active listings
       const allListings = await storage.getListings({ status: "active" });
       console.log(`[flexible-search] Total active listings: ${allListings.length}`);
       
-      // Filter by type if specified
-      let filteredListings = allListings;
+      // STRICT FILTER 1: Budget (REQUIRED - no tolerance for flexible search)
+      let strictFiltered = allListings.filter(listing => {
+        const price = parseFloat(listing.sellingPrice);
+        return price <= budgetMax;
+      });
+      console.log(`[flexible-search] After strict budget filter (${budgetMax}€): ${strictFiltered.length} remain`);
+      
+      // STRICT FILTER 2: Type filter (if specified)
       if (typeFilter.length > 0) {
-        filteredListings = filteredListings.filter(l => typeFilter.includes(l.type));
+        strictFiltered = strictFiltered.filter(l => typeFilter.includes(l.type));
+        console.log(`[flexible-search] After type filter: ${strictFiltered.length} remain`);
       }
       
-      // Filter by country if specified
+      // STRICT FILTER 3: Country filter (if specified)
       if (countryFilter.length > 0) {
-        filteredListings = filteredListings.filter(l => {
+        strictFiltered = strictFiltered.filter(l => {
           const dest = l.destination.toLowerCase();
           return countryFilter.some(c => dest.includes(c.toLowerCase()));
         });
+        console.log(`[flexible-search] After country filter: ${strictFiltered.length} remain`);
       }
       
-      // Calculate scores for each listing
-      const scoredListings = filteredListings.map(listing => {
+      // STRICT FILTER 4: Period/Month filter (if specified)
+      if (period === "month" && month && month !== "best") {
+        const monthMap: Record<string, number> = {
+          "01": 0, "02": 1, "03": 2, "04": 3, "05": 4, "06": 5,
+          "07": 6, "08": 7, "09": 8, "10": 9, "11": 10, "12": 11
+        };
+        const targetMonth = monthMap[month as string];
+        
+        if (targetMonth !== undefined) {
+          strictFiltered = strictFiltered.filter(listing => {
+            const travelDate = listing.travelDate;
+            if (!travelDate) return false;
+            
+            // Try multiple date formats
+            // Format: DD/MM/YYYY or DD/MM/YY
+            let dateMatch = travelDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+            if (dateMatch) {
+              const listingMonth = parseInt(dateMatch[2]) - 1;
+              return listingMonth === targetMonth;
+            }
+            
+            // Format: "XX janv. 2025" or "XX déc. - XX déc. 2025"
+            const monthNames = ["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"];
+            for (let i = 0; i < monthNames.length; i++) {
+              if (travelDate.toLowerCase().includes(monthNames[i])) {
+                return i === targetMonth;
+              }
+            }
+            
+            return false;
+          });
+          console.log(`[flexible-search] After month filter (${month}): ${strictFiltered.length} remain`);
+        }
+      }
+      
+      // If no listings match strict criteria, return empty array
+      // Frontend will show the no-results message with action buttons
+      if (strictFiltered.length === 0) {
+        console.log(`[flexible-search] No matches found - returning empty array`);
+        return res.json([]);
+      }
+      
+      // Now score the remaining listings for sorting
+      const scoredListings = strictFiltered.map(listing => {
         let totalScore = 0;
         const badges: string[] = [];
         
@@ -208,123 +260,70 @@ export async function registerRoutes(
         const originalPrice = parseFloat(listing.originalPrice);
         const discountPercent = ((originalPrice - price) / originalPrice) * 100;
         
-        // Parse travel date to calculate duration hints
-        const travelDate = listing.travelDate;
-        
-        // 1. Period Score (max 30 points)
-        if (period === "weekend") {
-          // Weekend trips are typically short stays
-          badges.push("Parfait pour un week-end");
-          totalScore += 30;
-        } else if (period === "week") {
-          badges.push("Idéal pour une semaine");
-          totalScore += 30;
-        } else if (period === "month" && month) {
-          if (month === "best") {
-            // Best month - prioritize highest discounts
-            if (discountPercent >= 30) {
-              totalScore += 30;
-              badges.push("Meilleur rapport qualité/prix");
-            } else {
-              totalScore += 15;
-            }
-          } else {
-            // Specific month - check if travel date matches
-            const monthNames: Record<string, number> = {
-              "01": 0, "02": 1, "03": 2, "04": 3, "05": 4, "06": 5,
-              "07": 6, "08": 7, "09": 8, "10": 9, "11": 10, "12": 11
-            };
-            const monthStr = month as string;
-            const targetMonth = monthNames[monthStr];
-            if (travelDate) {
-              try {
-                const dateMatch = travelDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-                if (dateMatch) {
-                  const listingMonth = parseInt(dateMatch[2]) - 1;
-                  if (listingMonth === targetMonth) {
-                    totalScore += 30;
-                    badges.push("Correspond à votre période");
-                  }
-                }
-              } catch (e) {
-                // Date parsing failed, no bonus
-              }
-            }
-          }
-        }
-        
-        // 2. Budget Score (max 25 points)
-        if (price <= budgetMax) {
+        // Budget efficiency score
+        const budgetEfficiency = ((budgetMax - price) / budgetMax) * 100;
+        if (budgetEfficiency >= 50) {
           totalScore += 25;
-        } else if (price <= budgetMax * 1.1) {
-          totalScore += 10;
-          badges.push("Légèrement au-dessus du budget");
+          badges.push("Excellent rapport budget");
+        } else if (budgetEfficiency >= 25) {
+          totalScore += 15;
         } else {
-          totalScore -= 20;
+          totalScore += 5;
         }
         
-        // 3. Discount Score (max 15 points)
+        // Discount score
         if (discountPercent >= 30) {
-          totalScore += 15;
+          totalScore += 30;
           badges.push(`-${Math.round(discountPercent)}% de réduction`);
         } else if (discountPercent >= 15) {
-          totalScore += 8;
+          totalScore += 15;
+          badges.push(`-${Math.round(discountPercent)}% de réduction`);
         }
         
-        // 4. Distance Score placeholder (max 25 points)
-        // In production, this would use actual geocoding
-        // For now, we use destination-based heuristics
+        // Period match badge
+        if (period === "weekend") {
+          badges.push("Parfait pour un week-end");
+          totalScore += 20;
+        } else if (period === "week") {
+          badges.push("Idéal pour une semaine");
+          totalScore += 20;
+        } else if (period === "month") {
+          badges.push("Correspond à votre période");
+          totalScore += 20;
+        }
+        
+        // Proximity score (basic)
         const dest = listing.destination.toLowerCase();
         const dep = (departure as string || "").toLowerCase();
-        
-        if (dep.includes("paris") || dep.includes("france")) {
-          if (dest.includes("france") || dest.includes("paris") || dest.includes("lyon")) {
-            totalScore += 25;
-            badges.push("Proche de vous");
-          } else if (dest.includes("espagne") || dest.includes("italie") || dest.includes("allemagne") || dest.includes("belgique")) {
+        if (dep && (dest.includes("france") || dest.includes("paris"))) {
+          if (dep.includes("france") || dep.includes("paris")) {
             totalScore += 15;
-            badges.push("Europe proche");
-          } else {
-            totalScore += 5;
+            badges.push("Proche de vous");
           }
-        } else {
-          // Default moderate distance score
-          totalScore += 10;
         }
-        
-        // 5. Popularity Score placeholder (max 10 points)
-        // In production, this would use actual view/click data
-        totalScore += 5;
         
         return {
           ...listing,
           relevanceScore: totalScore,
-          badges: badges.slice(0, 3), // Max 3 badges
+          badges: badges.slice(0, 3),
         };
       });
       
-      // Filter out listings that exceed budget by more than 10%
-      const budgetFilteredListings = scoredListings.filter(listing => {
-        const price = parseFloat(listing.sellingPrice);
-        const passes = price <= budgetMax * 1.1; // Allow 10% tolerance
-        if (!passes) {
-          console.log(`[flexible-search] Filtered out: "${listing.title}" (${price}€ > ${budgetMax * 1.1}€)`);
-        }
-        return passes;
-      });
-      
-      console.log(`[flexible-search] After budget filter: ${budgetFilteredListings.length} listings remain`);
-      
       // Sort by relevance score
-      budgetFilteredListings.sort((a, b) => b.relevanceScore - a.relevanceScore);
+      scoredListings.sort((a, b) => b.relevanceScore - a.relevanceScore);
       
-      // Filter by bestOnly if specified
-      let results = budgetFilteredListings;
+      // Filter by bestOnly if specified (minimum score threshold)
+      let results = scoredListings;
       if (bestOnly === "true") {
-        results = budgetFilteredListings.filter(l => l.relevanceScore >= 50);
+        results = scoredListings.filter(l => l.relevanceScore >= 40);
+        // If bestOnly filters everything, return empty for no-results message
+        if (results.length === 0) {
+          console.log(`[flexible-search] bestOnly filtered all - returning empty array`);
+          return res.json([]);
+        }
       }
       
-      // Return top results
+      console.log(`[flexible-search] Returning ${Math.min(results.length, 24)} results`);
       res.json(results.slice(0, 24));
     } catch (error) {
       console.error("Error fetching flexible listings:", error);
