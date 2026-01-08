@@ -204,10 +204,10 @@ export function ChatAssistant() {
         <div className="p-3 border-t shrink-0">
           {messages.length > 0 && (
             <Button
-              variant="link"
+              variant="ghost"
               size="sm"
               onClick={handleClearHistory}
-              className="text-xs text-muted-foreground h-auto p-0 mb-2"
+              className="text-xs text-muted-foreground h-auto px-2 py-1 mb-2"
               data-testid="button-clear-chat"
             >
               Effacer l'historique

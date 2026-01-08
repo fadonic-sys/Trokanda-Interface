@@ -305,10 +305,12 @@ export default function ListingDetailPage() {
 
           <div className="grid gap-8 lg:grid-cols-3">
             <div className="lg:col-span-2">
-              <div className="relative mb-6 overflow-hidden rounded-xl">
+              <div className="relative mb-6 overflow-hidden rounded-xl bg-muted">
                 <img
                   src={imageUrl}
                   alt={listing.title}
+                  loading="eager"
+                  decoding="async"
                   className="aspect-video w-full object-cover"
                 />
                 <div className="absolute left-4 top-4 flex gap-2">

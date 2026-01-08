@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Plane, Building2, Compass, MapPin, Calendar, ArrowRight, Heart } from "lucide-react";
-import { useState } from "react";
+import { useState, memo } from "react";
 import defaultHotelImage from "@assets/stock_images/luxury_hotel_room_in_174d1b80.jpg";
 import defaultFlightImage from "@assets/stock_images/airplane_flying_in_b_5740bde0.jpg";
 import defaultActivityImage from "@assets/stock_images/adventure_travel_act_cd6a2bf5.jpg";
@@ -43,7 +43,7 @@ const typeConfig = {
   activity: { icon: Compass, label: "Activité", className: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
 };
 
-export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
+export const ListingCard = memo(function ListingCard({ listing, onViewDetails }: ListingCardProps) {
   const [isFavorite, setIsFavorite] = useState(false);
   const config = typeConfig[listing.type];
   const TypeIcon = config.icon;
@@ -52,10 +52,12 @@ export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
 
   return (
     <Card className="card-hover group overflow-hidden border-card-border bg-card">
-      <div className="relative aspect-[16/10] overflow-hidden">
+      <div className="relative aspect-[16/10] overflow-hidden bg-muted">
         <img
           src={imageUrl}
           alt={listing.title}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
@@ -124,4 +126,4 @@ export function ListingCard({ listing, onViewDetails }: ListingCardProps) {
       </div>
     </Card>
   );
-}
+});

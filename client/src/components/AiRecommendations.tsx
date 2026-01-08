@@ -70,10 +70,12 @@ export function AiRecommendations() {
                   <Card className="h-full cursor-pointer hover-elevate transition-all" data-testid={`card-recommendation-${listing.id}`}>
                     <CardContent className="p-4">
                       {listing.imageUrl && (
-                        <div className="relative mb-3 rounded-md overflow-hidden">
+                        <div className="relative mb-3 rounded-md overflow-hidden bg-muted">
                           <img
                             src={listing.imageUrl}
                             alt={listing.title}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-32 object-cover"
                           />
                           {discount > 0 && (
