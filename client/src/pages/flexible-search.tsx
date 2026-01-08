@@ -226,7 +226,7 @@ export default function FlexibleSearchPage() {
                 {randomMessage}
               </p>
               <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                <Link href="/recherche">
+                <Link href="/search">
                   <Button variant="default" className="gap-2 w-full sm:w-auto" data-testid="button-see-all-options">
                     <Globe className="h-4 w-4" />
                     Voir toutes les options disponibles
