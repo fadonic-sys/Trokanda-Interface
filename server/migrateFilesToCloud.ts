@@ -285,7 +285,6 @@ async function migrateListingDocumentsToCloud() {
         })
         .where(eq(listingDocuments.id, doc.id));
       
-      console.log(`  Migrated ${doc.originalName} -> ${cloudFilePath}`);
       migratedCount++;
       
     } catch (error) {
