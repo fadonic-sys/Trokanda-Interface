@@ -34,7 +34,7 @@ export default function SearchPage() {
   const [sortBy, setSortBy] = useState("recent");
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string | null>(initialType || null);
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 50000]);
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000]);
   const [dateFrom, setDateFrom] = useState<Date | undefined>(() => parseDate(initialDateFrom));
   const [dateTo, setDateTo] = useState<Date | undefined>(() => parseDate(initialDateTo));
 
@@ -43,7 +43,7 @@ export default function SearchPage() {
     if (typeFilter) queryParams.set("type", typeFilter);
     if (searchQuery) queryParams.set("destination", searchQuery);
     if (priceRange[0] > 0) queryParams.set("minPrice", priceRange[0].toString());
-    if (priceRange[1] < 50000) queryParams.set("maxPrice", priceRange[1].toString());
+    if (priceRange[1] < 5000) queryParams.set("maxPrice", priceRange[1].toString());
     if (dateFrom) queryParams.set("dateFrom", format(dateFrom, "yyyy-MM-dd"));
     if (dateTo) queryParams.set("dateTo", format(dateTo, "yyyy-MM-dd"));
     return queryParams.toString();
