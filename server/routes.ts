@@ -492,6 +492,7 @@ export async function registerRoutes(
         moderatedBy: null,
         moderatedAt: null,
       } as any);
+      invalidateListingsCache();
       
       res.json({ success: true, listing: updated });
     } catch (error) {
@@ -1059,6 +1060,7 @@ export async function registerRoutes(
       
       const updated = await storage.completeTransaction(req.params.id);
       await storage.updateListingStatus(transaction.listingId, "sold");
+      invalidateListingsCache();
       
       res.json(updated);
     } catch (error) {
@@ -1404,6 +1406,7 @@ export async function registerRoutes(
       // Complete the transaction
       const completed = await storage.completeTransaction(req.params.id);
       await storage.updateListingStatus(transaction.listingId, "sold");
+      invalidateListingsCache();
       
       // Add completion to status history
       await storage.addStatusHistory({
@@ -2275,6 +2278,7 @@ export async function registerRoutes(
       }
 
       const updated = await storage.moderateListing(req.params.id, "approved", userId);
+      invalidateListingsCache();
 
       await storage.createNotification({
         userId: listing.sellerId,
@@ -2318,6 +2322,7 @@ export async function registerRoutes(
       }
 
       const updated = await storage.moderateListing(req.params.id, "rejected", userId, reason);
+      invalidateListingsCache();
 
       await storage.createNotification({
         userId: listing.sellerId,
@@ -2358,6 +2363,7 @@ export async function registerRoutes(
 
       // Update listing status to archived
       await storage.updateListingStatus(req.params.id, "archived");
+      invalidateListingsCache();
 
       // Notify the seller
       await storage.createNotification({
@@ -2497,6 +2503,7 @@ export async function registerRoutes(
       
       // Delete the listing
       await storage.deleteListing(listingId);
+      invalidateListingsCache();
 
       // Notify the seller
       await storage.createNotification({
