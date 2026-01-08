@@ -179,8 +179,11 @@ export async function registerRoutes(
       const typeFilter = types ? (types as string).split(",").filter(Boolean) : [];
       const countryFilter = countries ? (countries as string).split(",").filter(Boolean) : [];
       
+      console.log(`[flexible-search] Budget max: ${budgetMax}€, Types: ${typeFilter.join(",")}, Countries: ${countryFilter.join(",")}`);
+      
       // Get all active listings
       const allListings = await storage.getListings({ status: "active" });
+      console.log(`[flexible-search] Total active listings: ${allListings.length}`);
       
       // Filter by type if specified
       let filteredListings = allListings;
@@ -303,8 +306,14 @@ export async function registerRoutes(
       // Filter out listings that exceed budget by more than 10%
       const budgetFilteredListings = scoredListings.filter(listing => {
         const price = parseFloat(listing.sellingPrice);
-        return price <= budgetMax * 1.1; // Allow 10% tolerance
+        const passes = price <= budgetMax * 1.1; // Allow 10% tolerance
+        if (!passes) {
+          console.log(`[flexible-search] Filtered out: "${listing.title}" (${price}€ > ${budgetMax * 1.1}€)`);
+        }
+        return passes;
       });
+      
+      console.log(`[flexible-search] After budget filter: ${budgetFilteredListings.length} listings remain`);
       
       // Sort by relevance score
       budgetFilteredListings.sort((a, b) => b.relevanceScore - a.relevanceScore);

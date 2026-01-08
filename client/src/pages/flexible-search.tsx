@@ -86,6 +86,8 @@ export default function FlexibleSearchPage() {
       if (!response.ok) throw new Error("Failed to fetch flexible listings");
       return response.json();
     },
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const periodLabel = useMemo(() => {
